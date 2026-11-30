@@ -11,6 +11,7 @@ import {
   ALL_PATCHES,
   targetFiles,
   patchStatus,
+  patchStatusDetail,
   patchDrift,
 } from "../lib/core.js";
 import { rollupLayers } from "../lib/selfcheck.js";
@@ -170,12 +171,17 @@ test("another app cannot satisfy missing selected shell; unsupported source rema
   }
 });
 
-test("NEXT's declared shell entry is excluded from official updater writes", () => {
+test("NEXT preserves shared shell targets and reports official-only patches as inapplicable", async () => {
   const f = fixture();
   try {
-    f.write("package.json", JSON.stringify({ name: "dsh-desktop-next", main: "./main.js" }));
-    f.write("main.js", "// vendor shell");
-    assert.equal(resolveDesktopEntry(f.app).state, "not_applicable");
-    assert.ok(!targetFiles(f.host, f.home)["desktop-shell"]);
+    f.write("package.json", JSON.stringify({ name: "dsh-desktop-next", main: "main.js" }));
+    const entry = f.write("main.js", "// vendor shell");
+    assert.equal(targetFiles(f.host, f.home)["desktop-shell"], entry);
+    const ids = [45, 46, 82, 83, 84, 92];
+    const {status} = await patchStatusDetail(f.host, ALL_PATCHES.filter(p => ids.includes(p.id)), {
+      surface: "desktop", dshHome: f.home
+    });
+    for (const id of [45, 46, 83, 84]) assert.equal(status[id], "na", String(id));
+    for (const id of [82, 92]) assert.notEqual(status[id], "na", String(id));
   } finally { f.close(); }
 });
