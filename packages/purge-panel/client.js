@@ -58,7 +58,8 @@ var page_default = '/* \u6574\u9875\uFF08\u5DE6\u4FA7\u680F\u5165\u53E3\uFF09\u6
 
 // src/shared/runtime-error.js
 function runtimeRepairDetails(report) {
-  if (!report || report.ok !== false || report.notApplicable === true) return [];
+  if (!report || report.ok !== false || report.notApplicable === true)
+    return [];
   const text = (value) => typeof value === "string" ? value.replace(/[\r\n\t]+/g, " ").slice(0, 1200) : "";
   const details = [];
   const add = (label, value) => {
