@@ -58,25 +58,56 @@ function PurgeGlyphIcon({ size = 16 } = {}) {
 }
 
 // The host also renders the row contribution as a compact list item.
+function useCompactNotice() {
+  const query = "(max-width: 720px), (pointer: coarse)";
+  const [compact, setCompact] = react.useState(
+    () => !!window.matchMedia?.(query).matches,
+  );
+  react.useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media) return;
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
+function NoticePage() {
+  if (!useCompactNotice()) return h(PurgePage);
+  return h(
+    WelcomeNotice,
+    {
+      inline: true,
+      repo: __COMMUNITY__
+        ? "https://github.com/kingcharleslzy-ai/dsh-purge"
+        : undefined,
+    },
+    h(PurgePage),
+  );
+}
+
 function DetailSettings({ view } = {}) {
   if (view === "summary")
     return h("span", null, "Purge · " + __PANEL_VERSION__);
-  return h("div", { className: "dshpp-detail-settings" }, h(PurgePage));
+  return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 
 export function PanelOverlays() {
   const st = useDock();
+  const compact = useCompactNotice();
   return h(
     react.Fragment,
     null,
     h("style", null, PURGE_CSS),
-    // Restored from 1.1.71 apply(): shell.overlay carried the welcome notice
-    // and the red-team environment gate next to the dock.
-    h(WelcomeNotice, {
-      repo: __COMMUNITY__
-        ? "https://github.com/kingcharleslzy-ai/dsh-purge"
-        : undefined,
-    }),
+    compact
+      ? null
+      : h(WelcomeNotice, {
+          repo: __COMMUNITY__
+            ? "https://github.com/kingcharleslzy-ai/dsh-purge"
+            : undefined,
+        }),
     h(EnvAdaptSendGate),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null,
   );
@@ -131,7 +162,7 @@ export function apply(ctx) {
         key: "dsh-purge",
         inject: () => ({ t }),
       },
-      PurgePage,
+      NoticePage,
     ),
   );
   ctx.slots.inject("plugins.bundle.config", () =>

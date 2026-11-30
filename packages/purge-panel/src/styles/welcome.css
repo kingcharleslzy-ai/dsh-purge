@@ -125,3 +125,12 @@
     margin-top: 10px;
   }
 }
+
+/* On touch and narrow screens the notice occupies the plugin page only. */
+.dshpp-welcome-mask.is-inline {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  padding: 12px;
+  background: transparent;
+}

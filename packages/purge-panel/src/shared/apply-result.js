@@ -24,7 +24,10 @@ export function incompleteApplyDetail(result, t) {
   if (result.host_written === false) parts.push(t("restart.incomplete.host"));
   if (result.hook_restore_failed === true)
     parts.push(t("restart.incomplete.restore"));
-  if (result.cli_repair?.ok === false)
+  if (
+    result.cli_repair?.ok === false &&
+    result.cli_repair.notApplicable !== true
+  )
     parts.push(
       t("restart.incomplete.runtime"),
       ...runtimeRepairDetails(result.cli_repair),

@@ -247,3 +247,17 @@ test("Apply HTTP 500 displays runtime details without restart or leaking respons
     await act(async () => tree.unmount());
   }
 });
+
+test("an inapplicable NEXT runtime does not obscure an independent failure", () => {
+  const h = harness({});
+  const detail = h.incompleteApplyDetail(
+    {
+      failed: 1,
+      failed_items: [{ id: 45 }],
+      cli_repair: { ok: false, notApplicable: true },
+    },
+    h.tr,
+  );
+  assert.match(detail, /45/);
+  assert.doesNotMatch(detail, /CLI/);
+});

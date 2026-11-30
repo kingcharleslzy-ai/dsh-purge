@@ -169,3 +169,13 @@ test("another app cannot satisfy missing selected shell; unsupported source rema
     f.close();
   }
 });
+
+test("NEXT's declared shell entry is excluded from official updater writes", () => {
+  const f = fixture();
+  try {
+    f.write("package.json", JSON.stringify({ name: "dsh-desktop-next", main: "./main.js" }));
+    f.write("main.js", "// vendor shell");
+    assert.equal(resolveDesktopEntry(f.app).state, "not_applicable");
+    assert.ok(!targetFiles(f.host, f.home)["desktop-shell"]);
+  } finally { f.close(); }
+});
