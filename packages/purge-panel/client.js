@@ -58,7 +58,8 @@ var page_default = '/* \u6574\u9875\uFF08\u5DE6\u4FA7\u680F\u5165\u53E3\uFF09\u6
 
 // src/shared/runtime-error.js
 function runtimeRepairDetails(report) {
-  if (!report || report.ok !== false) return [];
+  if (!report || report.ok !== false || report.notApplicable === true)
+    return [];
   const text = (value) => typeof value === "string" ? value.replace(/[\r\n\t]+/g, " ").slice(0, 1200) : "";
   const details = [];
   const add = (label, value) => {
@@ -11116,7 +11117,7 @@ function incompleteApplyDetail(result, t) {
   if (result.host_written === false) parts.push(t("restart.incomplete.host"));
   if (result.hook_restore_failed === true)
     parts.push(t("restart.incomplete.restore"));
-  if (result.cli_repair?.ok === false)
+  if (result.cli_repair?.ok === false && result.cli_repair.notApplicable !== true)
     parts.push(
       t("restart.incomplete.runtime"),
       ...runtimeRepairDetails(result.cli_repair)
@@ -14043,7 +14044,8 @@ function StatusStrip({ info }) {
         className: "dshpp-dot " + (ok ? "is-ok" : level ? "is-warn" : "")
       }),
       "DSH ",
-      h("b", null, compat.host_version || "\u2026")
+      h("b", null, compat.host_version || "\u2026"),
+      compat.cli_version && compat.cli_version !== "unknown" && compat.cli_version !== compat.host_version ? h("small", null, " \xB7 CLI ", compat.cli_version) : null
     ),
     h(
       "span",
@@ -14783,7 +14785,7 @@ function installRewindDraftSync(ctx) {
 var rd3 = __toESM(require("react-dom"), 1);
 
 // src/styles/welcome.css
-var welcome_default = "/* The first-run dialog is rendered before any settings page. It must own its\n   styles and cannot depend on the optional drill vendor stylesheet. */\n.dshpp-welcome-mask {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  display: grid;\n  place-items: center;\n  padding: 24px;\n  overflow: auto;\n  box-sizing: border-box;\n  background: rgb(0 0 0 / 35%);\n  color: var(--dsw-alias-label-primary, #171717);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.6;\n  text-align: left;\n}\n.dshpp-welcome-card {\n  width: min(600px, 100%);\n  max-height: calc(100dvh - 48px);\n  overflow: auto;\n  box-sizing: border-box;\n  padding: 24px;\n  border: 1px solid var(--dsw-alias-border-l1, #ddd);\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, #fff);\n  box-shadow: 0 16px 64px rgb(0 0 0 / 18%);\n}\n.dshpp-welcome-card h2 {\n  margin: 0 0 6px;\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n}\n.dshpp-welcome-card h3 {\n  margin: 16px 0 6px;\n  font: inherit;\n  font-weight: 600;\n}\n.dshpp-welcome-lead {\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-welcome-warn {\n  margin: 16px 0;\n  padding: 12px;\n  border-radius: 8px;\n  background: var(--dsw-alias-bg-layer-2, #f5f5f5);\n}\n.dshpp-welcome-legal p {\n  margin: 10px 0;\n}\n.dshpp-welcome-legal a {\n  color: var(--dsw-alias-label-brand, #436ee8);\n  overflow-wrap: anywhere;\n}\n.dshpp-welcome-check {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n  margin-top: 20px;\n  cursor: pointer;\n}\n.dshpp-welcome-check input {\n  flex: 0 0 auto;\n  width: 16px;\n  height: 16px;\n  margin: 4px 0 0;\n  accent-color: var(--dsw-alias-label-brand, #436ee8);\n}\n.dshpp-welcome-ops {\n  display: flex;\n  justify-content: flex-end;\n  margin-top: 20px;\n}\n.dshpp-welcome-ops button {\n  min-height: 36px;\n  padding: 8px 16px;\n  border: 0;\n  border-radius: 8px;\n  background: var(--dsw-alias-label-primary, #171717);\n  color: var(--dsw-alias-bg-base, #fff);\n  font: inherit;\n  cursor: pointer;\n}\n.dshpp-welcome-ops button:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n.dshpp-welcome-ops button:focus-visible,\n.dshpp-welcome-check input:focus-visible {\n  outline: 2px solid var(--dsw-alias-label-brand, #436ee8);\n  outline-offset: 3px;\n}\n@media (max-height: 600px) {\n  .dshpp-welcome-mask {\n    padding: 12px;\n  }\n  .dshpp-welcome-card {\n    max-height: calc(100dvh - 24px);\n    padding: 18px;\n  }\n}\n\n/* Phone WebViews can put native navigation over the top-left of the page.\n   Reserve its row; keep a single scroll region for long notice text. */\n@media (max-width: 600px) and (min-height: 500px) {\n  .dshpp-welcome-mask {\n    padding: max(76px, env(safe-area-inset-top)) 12px\n      max(20px, env(safe-area-inset-bottom));\n    grid-template: minmax(0, 1fr) / minmax(0, 1fr);\n  }\n  .dshpp-welcome-card {\n    display: grid;\n    grid-template-rows: auto minmax(0, 1fr) auto auto;\n    max-height: 100%;\n    padding: 16px;\n  }\n  .dshpp-welcome-copy {\n    overflow: auto;\n    overscroll-behavior: contain;\n  }\n  .dshpp-welcome-check,\n  .dshpp-welcome-ops {\n    margin-top: 10px;\n  }\n}\n";
+var welcome_default = "/* The first-run dialog is rendered before any settings page. It must own its\n   styles and cannot depend on the optional drill vendor stylesheet. */\n.dshpp-welcome-mask {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  display: grid;\n  place-items: center;\n  padding: 24px;\n  overflow: auto;\n  box-sizing: border-box;\n  background: rgb(0 0 0 / 35%);\n  color: var(--dsw-alias-label-primary, #171717);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.6;\n  text-align: left;\n}\n.dshpp-welcome-card {\n  width: min(600px, 100%);\n  max-height: calc(100dvh - 48px);\n  overflow: auto;\n  box-sizing: border-box;\n  padding: 24px;\n  border: 1px solid var(--dsw-alias-border-l1, #ddd);\n  border-radius: 16px;\n  background: var(--dsw-alias-bg-layer-1, #fff);\n  box-shadow: 0 16px 64px rgb(0 0 0 / 18%);\n}\n.dshpp-welcome-card h2 {\n  margin: 0 0 6px;\n  font: inherit;\n  font-size: 20px;\n  font-weight: 600;\n}\n.dshpp-welcome-card h3 {\n  margin: 16px 0 6px;\n  font: inherit;\n  font-weight: 600;\n}\n.dshpp-welcome-lead {\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-welcome-warn {\n  margin: 16px 0;\n  padding: 12px;\n  border-radius: 8px;\n  background: var(--dsw-alias-bg-layer-2, #f5f5f5);\n}\n.dshpp-welcome-legal p {\n  margin: 10px 0;\n}\n.dshpp-welcome-legal a {\n  color: var(--dsw-alias-label-brand, #436ee8);\n  overflow-wrap: anywhere;\n}\n.dshpp-welcome-check {\n  display: flex;\n  align-items: flex-start;\n  gap: 10px;\n  margin-top: 20px;\n  cursor: pointer;\n}\n.dshpp-welcome-check input {\n  flex: 0 0 auto;\n  width: 16px;\n  height: 16px;\n  margin: 4px 0 0;\n  accent-color: var(--dsw-alias-label-brand, #436ee8);\n}\n.dshpp-welcome-ops {\n  display: flex;\n  justify-content: flex-end;\n  margin-top: 20px;\n}\n.dshpp-welcome-ops button {\n  min-height: 36px;\n  padding: 8px 16px;\n  border: 0;\n  border-radius: 8px;\n  background: var(--dsw-alias-label-primary, #171717);\n  color: var(--dsw-alias-bg-base, #fff);\n  font: inherit;\n  cursor: pointer;\n}\n.dshpp-welcome-ops button:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n.dshpp-welcome-ops button:focus-visible,\n.dshpp-welcome-check input:focus-visible {\n  outline: 2px solid var(--dsw-alias-label-brand, #436ee8);\n  outline-offset: 3px;\n}\n@media (max-height: 600px) {\n  .dshpp-welcome-mask {\n    padding: 12px;\n  }\n  .dshpp-welcome-card {\n    max-height: calc(100dvh - 24px);\n    padding: 18px;\n  }\n}\n\n/* Phone WebViews can put native navigation over the top-left of the page.\n   Reserve its row; keep a single scroll region for long notice text. */\n@media (max-width: 600px) and (min-height: 500px) {\n  .dshpp-welcome-mask {\n    padding: max(76px, env(safe-area-inset-top)) 12px\n      max(20px, env(safe-area-inset-bottom));\n    grid-template: minmax(0, 1fr) / minmax(0, 1fr);\n  }\n  .dshpp-welcome-card {\n    display: grid;\n    grid-template-rows: auto minmax(0, 1fr) auto auto;\n    max-height: 100%;\n    padding: 16px;\n  }\n  .dshpp-welcome-copy {\n    overflow: auto;\n    overscroll-behavior: contain;\n  }\n  .dshpp-welcome-check,\n  .dshpp-welcome-ops {\n    margin-top: 10px;\n  }\n}\n\n/* On touch and narrow screens the notice occupies the plugin page only. */\n.dshpp-welcome-mask.is-inline {\n  position: relative;\n  inset: auto;\n  z-index: auto;\n  padding: 12px;\n  background: transparent;\n}\n";
 
 // src/components/welcome.js
 var WELCOME_KEY = "dsh-purge-user-notice-v1";
@@ -14804,14 +14806,25 @@ function WelcomeNotice(props = {}) {
   const t = useT();
   const [open, setOpen] = useState(() => !readWelcomeAck());
   const [checked, setChecked] = useState(false);
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    let mounted = true;
+    apiJson("/dsh-purge/notice-v1").then((result) => {
+      if (mounted && result?.accepted === true) setOpen(false);
+    }).catch(() => {
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [open]);
+  if (!open) return props.children || null;
   const repo = props.repo || t("welcome.repo");
   const node = h(
     "div",
     {
-      className: "dshpp-welcome-mask",
+      className: props.inline ? "dshpp-welcome-mask is-inline" : "dshpp-welcome-mask",
       role: "dialog",
-      "aria-modal": "true",
+      "aria-modal": props.inline ? void 0 : "true",
       "aria-labelledby": "dshpp-welcome-title"
     },
     h("style", null, welcome_default),
@@ -14873,6 +14886,11 @@ function WelcomeNotice(props = {}) {
             onClick: () => {
               if (!checked) return;
               writeWelcomeAck();
+              void apiJson("/dsh-purge/notice-v1", {
+                method: "POST",
+                headers: { "x-purge-notice": "v1" }
+              }).catch(() => {
+              });
               setOpen(false);
             }
           },
@@ -14881,7 +14899,7 @@ function WelcomeNotice(props = {}) {
       )
     )
   );
-  if (rd3?.createPortal && typeof document !== "undefined" && document.body)
+  if (!props.inline && rd3?.createPortal && typeof document !== "undefined" && document.body)
     return rd3.createPortal(node, document.body);
   return node;
 }
@@ -15310,20 +15328,45 @@ function PurgeGlyphIcon({ size = 16 } = {}) {
   };
   return h("span", { "aria-hidden": true, style: paint });
 }
+function useCompactNotice() {
+  const query = "(max-width: 720px), (pointer: coarse)";
+  const [compact, setCompact] = import_react.default.useState(
+    () => !!window.matchMedia?.(query).matches
+  );
+  import_react.default.useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media) return;
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+function NoticePage() {
+  if (!useCompactNotice()) return h(PurgePage);
+  return h(
+    WelcomeNotice,
+    {
+      inline: true,
+      repo: false ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
+    },
+    h(PurgePage)
+  );
+}
 function DetailSettings({ view } = {}) {
   if (view === "summary")
     return h("span", null, "Purge \xB7 1.1.2");
-  return h("div", { className: "dshpp-detail-settings" }, h(PurgePage));
+  return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays() {
   const st = useDock();
+  const compact = useCompactNotice();
   return h(
     import_react.default.Fragment,
     null,
     h("style", null, base_default),
-    // Restored from 1.1.71 apply(): shell.overlay carried the welcome notice
-    // and the red-team environment gate next to the dock.
-    h(WelcomeNotice, {
+    compact ? null : h(WelcomeNotice, {
       repo: false ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
     }),
     h(EnvAdaptSendGate),
@@ -15382,7 +15425,7 @@ function apply(ctx) {
         key: "dsh-purge",
         inject: () => ({ t })
       },
-      PurgePage
+      NoticePage
     )
   );
   ctx.slots.inject(

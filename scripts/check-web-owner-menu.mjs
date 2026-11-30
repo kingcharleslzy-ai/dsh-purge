@@ -54,6 +54,19 @@ export const name='purge-acceptance'; export function apply(ctx){
   const ownerStatus=()=>page.evaluate(async()=> (await fetch('/dsh-purge/apply')).status);
   await page.waitForFunction(async()=> (await fetch('/dsh-purge/apply')).status===405);
   assert.equal(await ownerStatus(),405);
+  const notice = '/dsh-purge/notice-v1';
+  assert.equal((await fetch(new URL(notice,launch))).status,401);
+  const readNotice=()=>page.evaluate(async url=>(await (await fetch(url)).json()).accepted,notice);
+  assert.equal(await readNotice(),false);
+  assert.equal(await page.evaluate(async url=>(await fetch(url,{method:'POST'})).status,notice),400);
+  assert.equal(await page.evaluate(async url=>(await fetch(url,{method:'POST',headers:{'x-purge-notice':'v1'}})).status,notice),200);
+  await page.evaluate(()=>localStorage.clear());
+  assert.equal(await readNotice(),true);
+  const cookies=await page.context().cookies();
+  const receipt=cookies.find(cookie=>cookie.name.startsWith('dsh_purge_notice_v1_'));
+  assert.ok(receipt?.httpOnly);
+  await page.context().clearCookies({name:receipt.name});
+  assert.equal(await readNotice(),false);
   if(ownerOnly) {
     assert.equal(await page.evaluate(async()=> (await fetch('/dsh-purge/status')).status),200);
     console.log('PASS: real host anonymous 401, authenticated owner 200');

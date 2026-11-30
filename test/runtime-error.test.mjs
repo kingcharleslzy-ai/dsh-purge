@@ -18,6 +18,7 @@ test('real HTTP 500 retains runtime reason, recovery status and known launcher e
 });
 test('runtime errors remain bounded, unknown failures are not reported as successes',()=>{
  assert.deepEqual(runtimeRepairDetails(null),[]);
+ assert.deepEqual(runtimeRepairDetails({ok:false,notApplicable:true,reason:"not_official"}),[]);
  assert.deepEqual(runtimeRepairDetails({ok:true,error:'not an error'}),[]);
  assert.deepEqual(runtimeRepairDetails({ok:false,reason:'unknown_layout',prompt:'PRIVATE'}),['runtime: unknown_layout']);
  assert(runtimeRepairDetails({ok:false,error:'x'.repeat(10000)})[0].length<1300);

@@ -59,6 +59,11 @@ export function StatusStrip({ info }) {
       }),
       "DSH ",
       h("b", null, compat.host_version || "…"),
+      compat.cli_version &&
+        compat.cli_version !== "unknown" &&
+        compat.cli_version !== compat.host_version
+        ? h("small", null, " · CLI ", compat.cli_version)
+        : null,
     ),
     h(
       "span",

@@ -1,7 +1,8 @@
 // Only runtime-repair diagnostics belong in this error. Do not stringify an
 // entire API response: other endpoints can contain prompts or configuration.
 export function runtimeRepairDetails(report) {
-  if (!report || report.ok !== false) return [];
+  if (!report || report.ok !== false || report.notApplicable === true)
+    return [];
   const text = (value) =>
     typeof value === "string"
       ? value.replace(/[\r\n\t]+/g, " ").slice(0, 1200)
