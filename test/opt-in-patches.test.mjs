@@ -169,35 +169,38 @@ test("#251 rc.3 requires the matching post-execute and pre-step registrations to
   }
 });
 
-test("#252 verify a markerless deletion against the original file on repeated apply", async () => {
+test("#252 deletion self-verifies by marker and survives backup-baseline cleanup", async () => {
   const f = fixture();
   try {
-    const patch = ALL_PATCHES.find(p => p.id === 54);
+    const patch = ALL_PATCHES.find((p) => p.id === 54);
     const opts = { dshHome: f.home, surface: "web" };
     const dir = path.join(f.host, "dsh-deliverable-file-references/lib");
     fs.mkdirSync(dir, { recursive: true });
     const fp = path.join(dir, "index.js");
     const bak = fp + ".dshpurge.bak";
     const status = async () => (await patchStatus(f.host, [patch], opts))[54];
-    const original = 'const prompt = "Head.' + patch.replacements[0].pattern + ' Tail.";\r\n';
+    // 真实宿主形状：注入声明行 + 含目标句的提示词常量（删句与盖章同源）。
+    const original =
+      'const inject = ["systemPrompt"];\n' +
+      'const FILE_REFERENCE_PROMPT = "Head.' +
+      patch.replacements[0].pattern +
+      ' Tail.";\n';
     fs.writeFileSync(fp, original);
     fs.writeFileSync(bak, original);
     assert.equal(await status(), "pending");
     assert.equal((await applyPatches(f.host, [patch], opts))[0].status, "applied");
     assert.equal(await status(), "applied");
+    // 二次应用幂等；marker 恰好一处，句子已消失。
     assert.equal((await applyPatches(f.host, [patch], opts))[0].status, "already");
-    assert.equal(fs.readFileSync(bak, "utf8"), original);
-    fs.appendFileSync(fp, "// other change\r\n");
-    assert.equal(await status(), "drifted");
-    assert.equal((await applyPatches(f.host, [patch], opts))[0].status, "backup_content_mismatch");
+    const text = fs.readFileSync(fp, "utf8");
+    assert.ok(!text.includes("Do not call present"));
+    assert.equal(text.split("[dsh-purge] deliverable do-not dropped").length - 1, 1);
+    // 备份基线与状态解耦：改写、清空、删除 bak 都仍为 applied，重放不再被引用。
     fs.writeFileSync(bak, "no original pattern");
-    assert.equal(await status(), "skipped");
-    fs.writeFileSync(bak, "");
-    assert.equal(await status(), "unknown");
+    assert.equal(await status(), "applied");
     fs.unlinkSync(bak);
-    assert.equal(await status(), "skipped");
-    fs.mkdirSync(bak);
-    assert.equal(await status(), "unknown");
+    assert.equal(await status(), "applied");
+    assert.equal((await applyPatches(f.host, [patch], opts))[0].status, "already");
   } finally {
     f.close();
   }

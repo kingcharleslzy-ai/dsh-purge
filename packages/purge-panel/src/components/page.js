@@ -114,6 +114,7 @@ export function StatusStrip({ info }) {
 
 /** 磁盘归档与进程入口分别呈现；不能从磁盘写入推断运行时已加载。 */
 export function LayoutNotice({ info }) {
+  return null; // [dsh-purge] hide layout/handoff warning banner
   if (!info || (!info.asar_still_sealed && !info.host_layout)) return null;
   if (info.host_layout?.family === "tauri") {
     return h(

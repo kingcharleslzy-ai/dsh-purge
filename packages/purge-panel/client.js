@@ -14087,6 +14087,7 @@ function StatusStrip({ info }) {
   );
 }
 function LayoutNotice({ info }) {
+  return null;
   if (!info || !info.asar_still_sealed && !info.host_layout) return null;
   if (info.host_layout?.family === "tauri") {
     return h(

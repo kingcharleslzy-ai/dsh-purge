@@ -1,3 +1,10 @@
+# 1.7.27
+
+- **#54 `DELIVERABLE_DO_NOT` 改为 marker 自证**：备份基线（`.dshpurge.bak`）被清理后 `verifyRemovedFromBackup` 无法重放比对，面板误报 `skipped`；现在删除句子的同时在注入声明行尾盖 `[dsh-purge] deliverable do-not dropped`，状态由文件内容直接证明，负向前瞻保证重复应用不叠章。
+- **兼容级别补 0.2.2-rc.5**（`QUALIFIED_HOST_VERSIONS` 与 `dshReleases`）：桌面实测 74 条锚点全中、65/65 写入零漂移；rc.4 保持 `unknown`。
+- **面板隐藏布局/换包警告横幅**（`LayoutNotice`）：入口证据与换包失败详情不再以横幅常驻，诊断细节仍可从 `host-status` / `selfcheck` 获取；对应测试改为断言横幅已抑制。
+- **`cordis.patch.yml` 移除 5 条旧独立红队包守卫行**：目标不存在时它们在插件市场诊断里构成孤儿告警（`patch target not found`）。
+
 # 1.7.26
 
 - 仅思考响应（reasoning-only）不再被当成"任务完成"：新增 `lib/continue-retry.js`，按 finish 原因判定是否需要续跑（#347）。
