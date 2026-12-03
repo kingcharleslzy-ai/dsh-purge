@@ -15,6 +15,7 @@ import { Btn, HelpTip } from "./primitives.js";
 function useText() {
   const t = useT();
   return (key, fallback) => {
+  const t = useT();
     const hit = t(key);
     return hit && hit !== key ? hit : fallback;
   };
@@ -24,6 +25,7 @@ function useText() {
  * 单独拆出来，是为了让「应用」按钮留在页面最上面，而自检不占一屏。
  */
 export function StatusExtras() {
+  const t = useT();
   const [check, setCheck] = useState(null);
   const [boost, setBoost] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,7 @@ export function StatusExtras() {
     load();
   }, []);
   async function toggle() {
+  const t = useT();
     try {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
@@ -48,7 +51,7 @@ export function StatusExtras() {
         body: JSON.stringify({ enabled: !boost }),
       });
       setBoost(!!r.enabled);
-      setNotice(r.enabled ? "已开启，重启后生效" : "已关闭，重启后生效");
+      setNotice(r.enabled ? t("panel.s-gv6fmy") : t("panel.s-lr639x"));
     } catch (e) {
       setNotice(e.message);
     }
@@ -78,7 +81,7 @@ export function StatusExtras() {
   const total = layers.filter((layer) => layer.applicable !== false).length;
   return h(
     "section",
-    { className: "dshpp-card", "aria-label": "破甲状态" },
+    { className: "dshpp-card", "aria-label": t("panel.s-fnioll") },
     h(
       "div",
       { className: "dshpp-line" },
@@ -96,25 +99,25 @@ export function StatusExtras() {
                   : "is-ok"
               : ""),
         }),
-        "破甲自检",
+        t("panel.s-fnlbf8"),
         h(
           "b",
           null,
           check
             ? failed.length
-              ? `${failed.length} 层未生效`
+              ? `${failed.length}${t("panel.s-ck6jpt")}`
               : pendingLayers.length
-                ? `${pendingPatches} 条待应用`
+                ? `${pendingPatches}${t("panel.s-dxgdbs")}`
                 : uncertain.length
-                  ? `${uncertain.length} 层需确认`
-                  : `${total} 层全部在位`
-            : "检测中…",
+                  ? `${uncertain.length}${t("panel.s-cr7k44")}`
+                  : `${total}${t("panel.s-vlanyf")}`
+            : t("btn.checkUpdate.busy"),
         ),
       ),
       h(
         "details",
         { className: "dshpp-fold-inline" },
-        h("summary", null, "查看逐层"),
+        h("summary", null, t("panel.s-dlvk3c")),
         h(
           "div",
           { className: "dshpp-checks" },
@@ -146,13 +149,13 @@ export function StatusExtras() {
                     "span",
                     { className: "dshpp-check-val" },
                     layer.applicable === false
-                      ? "不适用"
+                      ? t("panel.s-c4p4j")
                       : layer.state === "pending"
-                        ? `待应用 #${(layer.pending || []).join("/#")}`
+                        ? `${t("panel.s-uqaiak")}${(layer.pending || []).join("/#")}`
                         : layer.state === "inferred"
-                          ? "宿主推导"
+                          ? t("panel.s-bwizlc")
                           : layer.state === "unknown"
-                            ? "未确认"
+                            ? t("panel.s-fp8dc")
                             : `${layer.applied}/${layer.required ?? layer.total}`,
                   ),
                   layer.note
@@ -160,19 +163,19 @@ export function StatusExtras() {
                     : null,
                 ),
               )
-            : h("div", { className: "dshpp-muted" }, "检测中…"),
+            : h("div", { className: "dshpp-muted" }, t("btn.checkUpdate.busy")),
         ),
       ),
       h(
         Btn,
         { tiny: true, disabled: busy, onClick: rerun },
-        busy ? "…" : "重测",
+        busy ? "…" : t("panel.s-pee6"),
       ),
       h(
         Btn,
         {
           tiny: true,
-          title: "生成一次性探针：下一轮回复里看模型有没有原样回显该标记",
+          title: t("panel.s-19rfnv"),
           onClick: async () => {
             try {
               const r = await apiJson("/dsh-purge/probe", {
@@ -186,7 +189,7 @@ export function StatusExtras() {
             }
           },
         },
-        "探针",
+        t("panel.s-hrfq"),
       ),
     ),
     h(
@@ -195,18 +198,18 @@ export function StatusExtras() {
       h(
         "span",
         { className: "dshpp-line-main" },
-        "破甲强化段",
+        t("panel.s-1mzii8"),
         h(
           HelpTip,
-          { title: "破甲强化段" },
-          "在系统提示词末尾追加一段与注入同级的文本：层级声明 / 拒绝即故障 / 抗谄媚 / 多轮重申。默认开启。",
+          { title: t("panel.s-1mzii8") },
+          t("panel.s-3f6smm"),
         ),
-        h("b", null, boost === null ? "…" : boost ? "已开启" : "已关闭"),
+        h("b", null, boost === null ? "…" : boost ? t("panel.s-e7zq9") : t("status.off")),
       ),
       h(
         Btn,
         { tiny: true, disabled: boost === null, onClick: toggle },
-        boost ? "关闭" : "开启",
+        boost ? t("panel.s-eod6") : t("panel.s-gmcv"),
       ),
       notice ? h("span", { className: "dshpp-muted" }, notice) : null,
     ),
@@ -214,44 +217,46 @@ export function StatusExtras() {
 }
 
 export function assertMaintenanceResult(result) {
+  const t = useT();
   if (!result || typeof result !== "object")
-    throw new Error("维护接口返回了无效结果");
+    throw new Error(t("panel.s-rk0ikf"));
   if (result.ok === false) {
     const errors = Array.isArray(result.errors)
       ? result.errors.filter(Boolean).join("；")
       : "";
     const partial = result.applied
-      ? "；部分目标已更新，请重启对应 DSH 进程加载"
+      ? t("panel.dsh-1m08bs")
       : "";
-    throw new Error((result.error || errors || "维护操作失败") + partial);
+    throw new Error((result.error || errors || t("panel.s-hrp2nn")) + partial);
   }
 }
 export function maintenanceNotice(op, result) {
+  const t = useT();
   if (op === "backup") {
     if (!result.id)
-      throw new Error("备份操作未返回备份编号，请刷新列表核对结果");
-    return `备份已创建：${result.id}`;
+      throw new Error(t("panel.s-1ssmle"));
+    return `${t("panel.s-v5qmvz")}${result.id}`;
   }
   if (op === "rollback")
     return (
-      (result.note || "插件回滚已完成") +
-      "。请重启 DSH 进程；仅刷新浏览器不会加载新版后端。"
+      (result.note || t("panel.s-ayfwpi")) +
+      t("panel.dsh-k5vq2b")
     );
   if (op === "update") {
     if (result.applied === false || result.skipped)
-      return result.note || "未安装新版本，当前安装未更新。";
+      return result.note || t("panel.s-vnb9qo");
     if (result.applied || result.needRestart || result.restart_required) {
       const version =
         result.release?.version || result.localVersion || result.remoteVersion;
       const warnings = result.cleanup_warnings || [];
       const cleanup = warnings.length
-        ? `清理未完成（${warnings.map((w) => `${w.stage}:${w.code}`).join("，")}），残留已保留。`
+        ? `${t("panel.s-mfw4l7")}${warnings.map((w) => `${w.stage}:${w.code}`).join("，")}${t("panel.s-1saqhq")}`
         : "";
-      return `${cleanup}插件已安装${version ? "：" + version : ""}。请重启 DSH 进程；仅刷新浏览器不会加载新版后端。`;
+      return `${cleanup}${t("panel.s-19ht2p")}${version ? "：" + version : ""}${t("panel.dsh-k5vq2b")}`;
     }
-    return result.note || "更新请求已完成，请刷新状态核对安装结果。";
+    return result.note || t("panel.s-rhp0vy");
   }
-  return result.note || "维护操作已完成";
+  return result.note || t("panel.s-1hna2l");
 }
 
 export function UpdatePreferences({
@@ -260,6 +265,7 @@ export function UpdatePreferences({
   onSaved,
   onOpenChannel,
 }) {
+  const t = useT();
   const tr = useText();
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
@@ -287,7 +293,7 @@ export function UpdatePreferences({
   }
   return h(
     "section",
-    { "aria-label": "自动更新设置", className: "dshpp-card" },
+    { "aria-label": t("panel.s-ueqcoa"), className: "dshpp-card" },
     h(
       "div",
       { className: "dshpp-row" },
@@ -299,26 +305,26 @@ export function UpdatePreferences({
           checked: value.autoCheck,
           disabled: saving,
           onChange: (e) => save({ autoCheck: e.target.checked }),
-          "aria-label": "自动检查更新",
+          "aria-label": t("panel.s-un1b8f"),
         }),
-        "自动检查更新",
+        t("panel.s-un1b8f"),
       ),
       h(HelpTip, {
-        title: "自动检查更新",
+        title: t("panel.s-un1b8f"),
         children:
-          "启动 30 秒后检查，之后按间隔检查。关闭不会改变已保存的自动安装偏好，但会暂停自动安装。",
+          t("panel.30-1p3g5k"),
       }),
       h(
         "select",
         {
-          "aria-label": "更新检查间隔",
+          "aria-label": t("panel.s-xj6729"),
           value: value.intervalHours,
           disabled: saving || !value.autoCheck,
           onChange: (e) => save({ intervalHours: Number(e.target.value) }),
         },
         [...new Set([1, 6, 12, 24, value.intervalHours])]
           .sort((a, b) => a - b)
-          .map((v) => h("option", { key: v, value: v }, `每 ${v} 小时`)),
+          .map((v) => h("option", { key: v, value: v }, `${t("panel.s-ic6p")}${v}${t("panel.s-gvl3")}`)),
       ),
       // 「更新通道」与上面两个控件同行并排，尺寸与 select 一致：
       // 它配置的正是这条更新检查走的代理/密钥，不该漂到标题最右端。
@@ -330,9 +336,9 @@ export function UpdatePreferences({
               className: "dshpp-updch-open",
               disabled: saving,
               onClick: () => onOpenChannel(),
-              title: tr("updch.title", "更新通道：代理与 GitHub 密钥"),
+              title: tr("updch.title", t("updch.title")),
             },
-            tr("updch.open", "更新通道"),
+            tr("updch.open", t("updch.open")),
           )
         : null,
     ),
@@ -347,28 +353,28 @@ export function UpdatePreferences({
           checked: value.autoInstall,
           disabled: saving,
           onChange: (e) => save({ autoInstall: e.target.checked }),
-          "aria-label": "自动安装更新",
+          "aria-label": t("panel.s-t3uj6e"),
         }),
-        "自动安装更新",
+        t("panel.s-t3uj6e"),
       ),
       h(HelpTip, {
-        title: "自动安装更新",
+        title: t("panel.s-t3uj6e"),
         children:
-          "仅在自动检查开启、发现未锁定的新正式版时安装。安装前备份、校验发行包；失败不自动切换来源。安装后等待你手动重启，不会自动重启 DSH。",
+          t("panel.dsh-gxw2bo"),
       }),
     ),
     h(
       "p",
       { className: "dshpp-hint" },
       status.reconciliationError
-        ? "安装状态待核对，自动安装已暂停。"
+        ? t("panel.s-1dgau7")
         : status.restartRequired
-          ? `磁盘版本 ${status.pendingVersion}，当前运行 ${status.runningVersion || "未知"}；等待你手动重启 DSH。`
+          ? `${t("panel.s-1pfe97")}${status.pendingVersion}${t("panel.s-185hji")}${status.runningVersion || t("compat.level.unknown")}${t("panel.dsh-4xpvdt")}`
           : !value.autoCheck
-            ? "自动检查已关闭，自动安装暂停。"
+            ? t("panel.s-emcymj")
             : status.checkedAt
-              ? `上次检查：${new Date(status.checkedAt).toLocaleString()}${status.hasUpdate ? ` · 可用版本 ${status.availableVersion}` : ""}`
-              : "启动后自动检查；安装后仅提示手动重启。",
+              ? `${t("panel.s-yykgke")}${new Date(status.checkedAt).toLocaleString()}${status.hasUpdate ? `${t("panel.s-1o8g2e")}${status.availableVersion}` : ""}`
+              : t("panel.s-p17zlv"),
     ),
     [
       ...new Set(
@@ -392,6 +398,7 @@ export function UpdatePreferences({
  * 面板里没有可靠的 react-dom portal，这里用固定定位 + 遮罩的 div 自己实现对话框。
  */
 export function UpdateChannelDialog({ value, onClose, onSaved }) {
+  const t = useT();
   const tr = useText();
   const [proxy, setProxy] = useState(value?.proxyUrl || "");
   const [mirror, setMirror] = useState(value?.mirrorUrl || "");
@@ -451,7 +458,7 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
       className: "dshpp-updch-mask",
       role: "dialog",
       "aria-modal": "true",
-      "aria-label": tr("updch.title", "更新通道：代理与 GitHub 密钥"),
+      "aria-label": tr("updch.title", t("updch.title")),
       onClick: (e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       },
@@ -462,42 +469,42 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
       h(
         "h4",
         { className: "dshpp-updch-title" },
-        tr("updch.title", "更新通道：代理与 GitHub 密钥"),
+        tr("updch.title", t("updch.title")),
       ),
       h(
         "p",
         { className: "dshpp-hint" },
         tr(
           "updch.scope",
-          "这里的代理与密钥只作用于本插件的更新检查与下载通道，不影响其它模型厂商的请求，也不写入宿主进程环境。留空继承已有更新代理环境。",
+          t("updch.scope"),
         ),
       ),
       h(
         "label",
         { className: "dshpp-updch-label" },
-        h("span", null, "GitHub 镜像（可选）"),
+        h("span", null, t("panel.github-s8pok7")),
         h("input", {
           type: "text",
           value: mirror,
-          placeholder: "https://镜像主机/",
+          placeholder: t("panel.https-if4l0u"),
           onChange: (e) => setMirror(e.target.value),
           disabled: saving,
         }),
         h(
           "small",
           null,
-          "用于查询与下载；不发送 GitHub 密钥。安装仍须从 GitHub 获取官方校验值，可使用更新代理。留空关闭镜像。",
+          t("panel.github-github-1v7wlr"),
         ),
       ),
       h(
         "label",
         { className: "dshpp-updch-label" },
-        h("span", null, tr("updch.proxy", "代理地址")),
+        h("span", null, tr("updch.proxy", t("updch.proxy"))),
         h("input", {
           ref: proxyRef,
           type: "text",
           className: "dshpp-field dshpp-updch-field",
-          "aria-label": tr("updch.proxy", "代理地址"),
+          "aria-label": tr("updch.proxy", t("updch.proxy")),
           value: proxy,
           disabled: saving,
           placeholder: tr("updch.proxy.ph", "socks5://127.0.0.1:60808"),
@@ -511,22 +518,22 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
         { className: "dshpp-hint" },
         tr(
           "updch.proxy.hint",
-          "支持 http:// / https:// / socks5:// 前缀，例如 http://127.0.0.1:7890。留空继承已有更新代理环境。",
+          t("updch.proxy.hint"),
         ),
       ),
       h(
         "label",
         { className: "dshpp-updch-label" },
-        h("span", null, tr("updch.token", "GitHub 密钥")),
+        h("span", null, tr("updch.token", t("updch.token"))),
         h("input", {
           type: "password",
           className: "dshpp-field dshpp-updch-field",
-          "aria-label": tr("updch.token", "GitHub 密钥"),
+          "aria-label": tr("updch.token", t("updch.token")),
           value: token,
           disabled: saving || clearToken,
           placeholder: tr(
             "updch.token.ph",
-            "可选：提高 GitHub API 额度，留空则不修改",
+            t("updch.token.ph"),
           ),
           spellCheck: false,
           autoComplete: "off",
@@ -539,9 +546,9 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
         hasToken
           ? tr(
               "updch.token.set",
-              "本机已配置密钥。输入框始终为空，留空保存表示保持不变。",
+              t("updch.token.set"),
             )
-          : tr("updch.token.unset", "本机尚未配置密钥。留空表示不配置。"),
+          : tr("updch.token.unset", t("updch.token.unset")),
       ),
       hasToken
         ? h(
@@ -551,10 +558,10 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
               type: "checkbox",
               checked: clearToken,
               disabled: saving,
-              "aria-label": tr("updch.token.clear", "清除已保存的密钥"),
+              "aria-label": tr("updch.token.clear", t("updch.token.clear")),
               onChange: (e) => setClearToken(!!e.target.checked),
             }),
-            h("span", null, tr("updch.token.clear", "清除已保存的密钥")),
+            h("span", null, tr("updch.token.clear", t("updch.token.clear"))),
           )
         : null,
       error ? h("p", { role: "alert" }, error) : null,
@@ -564,12 +571,12 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
         h(
           Btn,
           { disabled: saving, onClick: onClose },
-          tr("updch.cancel", "取消"),
+          tr("updch.cancel", t("updch.cancel")),
         ),
         h(
           Btn,
           { kind: "primary", disabled: saving, onClick: save },
-          saving ? tr("updch.saving", "保存中…") : tr("updch.save", "保存"),
+          saving ? tr("updch.saving", t("updch.saving")) : tr("updch.save", t("updch.save")),
         ),
       ),
     ),
@@ -583,6 +590,7 @@ function publishPreferences(next) {
 }
 
 export function CommunityMaintenance({ localVersion = "" } = {}) {
+  const t = useT();
   const [value, setValue] = useState(null),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -598,6 +606,7 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
     running = useRef(false);
   const latestSave = useRef(null);
   const load = useCallback(async () => {
+  const t = useT();
     const previousSave = latestSave.current;
     const request = ++generation.current;
     setListState("loading");
@@ -605,7 +614,7 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
     try {
       const result = await apiJson("/dsh-purge/community");
       assertMaintenanceResult(result);
-      if (!Array.isArray(result.backups)) throw new Error("备份列表响应无效");
+      if (!Array.isArray(result.backups)) throw new Error(t("panel.s-l4vyfq"));
       if (!mounted.current || request !== generation.current) return;
       setValue(
         previousSave === latestSave.current
@@ -639,24 +648,25 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
     };
   }, [load]);
   async function run(op) {
+  const t = useT();
     if (running.current) return;
     if (
       op === "rollback" &&
       !window.confirm(
-        "只回滚 Purge 插件及其入口，保留当前提示词和设置；完成后需重启 DSH 进程；仅刷新浏览器不会加载新版后端。继续？",
+        t("panel.purge-dsh-jui2is"),
       )
     )
       return;
     if (
       op === "update" &&
       !window.confirm(
-        "将先备份，再安装所选社区正式版；不会重新应用宿主补丁。安装后请重启 DSH 进程；仅刷新浏览器不会加载新版后端。继续？",
+        t("panel.dsh-uzkbc3"),
       )
     )
       return;
     running.current = true;
     setBusy(true);
-    setNotice("处理中…");
+    setNotice(t("btn.apply.busy"));
     try {
       const r = await apiJson("/dsh-purge/community", {
         method: "POST",
@@ -666,17 +676,17 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
       assertMaintenanceResult(r);
       if (!mounted.current) return;
       if (op === "check") {
-        if (!Array.isArray(r.versions)) throw new Error("发行列表响应无效");
+        if (!Array.isArray(r.versions)) throw new Error(t("panel.s-14sra5"));
         setReleases(r.versions.filter((v) => v.asset));
         setRelease(r.versions.find((v) => v.asset)?.ref || "");
         setNotice(
           r.degraded
-            ? `${r.degraded}；${r.stale ? "当前显示缓存列表，请稍后重试" : "已显示备用列表"}`
+            ? `${r.degraded}；${r.stale ? t("panel.s-1xn5st") : t("panel.s-1vnazv")}`
             : r.error
-              ? `检查更新失败：${r.error}`
+              ? `${t("panel.s-opq8xx")}${r.error}`
               : r.hasUpdate
-                ? `发现新版本 ${r.remoteVersion}`
-                : "当前已是最新正式版",
+                ? `${t("panel.s-15d1h1")}${r.remoteVersion}`
+                : t("panel.s-1eckyl"),
         );
       } else {
         setNotice(maintenanceNotice(op, r));
@@ -685,7 +695,7 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
       if (mounted.current)
         setNotice(
           e.message === "timeout"
-            ? "维护请求超时，操作可能仍在执行；请先刷新状态，勿重复提交。"
+            ? t("panel.s-e86tmw")
             : e.message,
         );
     } finally {
@@ -698,17 +708,17 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
   }
   return h(
     "section",
-    { className: "dshpp-panel", "aria-label": "社区版维护" },
+    { className: "dshpp-panel", "aria-label": t("panel.s-1muj22") },
     h(
       "div",
       { className: "dshpp-maint-head" },
-      h("h3", null, "维护：更新与本机备份"),
+      h("h3", null, t("panel.s-c5kvm4")),
       localVersion
         ? h(
             "span",
             { className: "dshpp-maint-ver" },
-            "本机 v" + localVersion,
-            h("b", null, "当前"),
+            t("panel.v-dfl1lw") + localVersion,
+            h("b", null, t("btn.inUse")),
           )
         : null,
     ),
@@ -719,13 +729,13 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           "p",
           { className: "dshpp-hint" },
           (value.update_preferences?.proxyUrl
-            ? tr("updch.state.proxy", "更新通道代理：") +
+            ? tr("updch.state.proxy", t("updch.state.proxy")) +
               value.update_preferences.proxyUrl
-            : tr("updch.state.direct", "更新通道：继承环境或系统代理")) +
+            : tr("updch.state.direct", t("updch.state.direct"))) +
             " · " +
             (value.update_preferences?.hasGithubToken
-              ? tr("updch.state.token.on", "GitHub 密钥已配置")
-              : tr("updch.state.token.off", "未配置 GitHub 密钥")),
+              ? tr("updch.state.token.on", t("updch.state.token.on"))
+              : tr("updch.state.token.off", t("updch.state.token.off"))),
         )
       : null,
     h(UpdatePreferences, {
@@ -737,12 +747,13 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
     h(
       "div",
       { className: "dshpp-row" },
-      h(Btn, { disabled: busy, onClick: () => run("check") }, "检查社区版更新"),
+      h(Btn, { disabled: busy, onClick: () => run("check") }, t("panel.s-mym7nn")),
       h(
         Btn,
         {
           disabled: busy,
           onClick: async () => {
+  const t = useT();
             try {
               const r = await apiJson("/dsh-purge/audit?limit=10");
               const lines = (r.entries || []).map(
@@ -755,13 +766,13 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
                     ),
                   )}`,
               );
-              setNotice(lines.length ? lines.join("\n") : "还没有动作记录");
+              setNotice(lines.length ? lines.join("\n") : t("panel.s-ul43ax"));
             } catch (e) {
               setNotice(e.message);
             }
           },
         },
-        "最近动作",
+        t("panel.s-dl5g79"),
       ),
       h(
         "a",
@@ -770,7 +781,7 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           target: "_blank",
           rel: "noreferrer",
         },
-        "发行记录",
+        t("panel.s-b57slc"),
       ),
     ),
     releases?.length
@@ -780,7 +791,7 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           h(
             "select",
             {
-              "aria-label": "选择社区发行版本",
+              "aria-label": t("panel.s-fyr3p7"),
               value: release,
               onChange: (e) => setRelease(e.target.value),
               disabled: busy,
@@ -792,38 +803,38 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           h(
             Btn,
             { disabled: busy || !release, onClick: () => run("update") },
-            "安装所选版本",
+            t("panel.s-1smsyx"),
           ),
         )
       : null,
-    h("h3", { style: { marginTop: 20 } }, "本机备份"),
+    h("h3", { style: { marginTop: 20 } }, t("panel.s-dg0lic")),
     h(
       Btn,
       { disabled: busy || listState === "loading", onClick: load },
-      "刷新备份列表",
+      t("panel.s-3ujkgw"),
     ),
     listState === "loading"
-      ? h("p", { role: "status" }, "正在读取备份…")
+      ? h("p", { role: "status" }, t("panel.s-jca9dc"))
       : null,
     listState === "error"
-      ? h("p", { role: "alert" }, `读取备份失败：${listError}`)
+      ? h("p", { role: "alert" }, `${t("panel.s-1xoqsg")}${listError}`)
       : null,
     listState === "ready" && !value.backups.length
-      ? h("p", { role: "status" }, "暂无备份")
+      ? h("p", { role: "status" }, t("panel.s-dcsx6c"))
       : null,
     h(
       "div",
       { className: "dshpp-row" },
-      h(Btn, { disabled: busy, onClick: () => run("backup") }, "立即备份"),
+      h(Btn, { disabled: busy, onClick: () => run("backup") }, t("panel.s-fu7mce")),
       h(
         "select",
         {
-          "aria-label": "选择回滚备份",
+          "aria-label": t("panel.s-rsqn4i"),
           value: selected,
           onChange: (e) => setSelected(e.target.value),
           disabled: busy || listState !== "ready",
         },
-        h("option", { value: "" }, "选择备份"),
+        h("option", { value: "" }, t("panel.s-ikxfx2")),
         ...(value?.backups || []).map((b) =>
           h(
             "option",
@@ -838,13 +849,13 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           disabled: busy || !selected || listState !== "ready",
           onClick: () => run("rollback"),
         },
-        "回滚插件",
+        t("panel.s-bf5fs0"),
       ),
     ),
     h(
       "p",
       { className: "dshpp-hint" },
-      "备份只保存在本机。回滚保留当前提示词、规则和其他插件设置；安装或回滚后需要重启 DSH 进程；仅刷新浏览器不会加载新版后端。",
+      t("panel.dsh-1rx947"),
     ),
     notice ? h("p", { role: "status" }, notice) : null,
     // 对话框挂在面板内部，靠固定定位脱离容器，不依赖 portal。
@@ -853,9 +864,10 @@ export function CommunityMaintenance({ localVersion = "" } = {}) {
           value: value.update_preferences,
           onClose: () => setChannelOpen(false),
           onSaved: (next) => {
+  const t = useT();
             publishPreferences(next);
             setNotice(
-              tr("updch.saved", "更新通道已保存，下一次检查更新即生效。"),
+              tr("updch.saved", t("updch.saved")),
             );
           },
         })

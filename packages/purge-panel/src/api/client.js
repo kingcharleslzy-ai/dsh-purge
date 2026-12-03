@@ -1,5 +1,8 @@
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
 import { runtimeRepairDetails } from "../shared/runtime-error.js";
+import { translate as __localeTranslate } from "../shared/locale.js";
+
+const t = (key) => __localeTranslate(key);
 
 export function clientGuessSurface() {
   try {
@@ -157,7 +160,7 @@ async function requestJson(p, init) {
     if (isAbortError(e)) throw new Error("timeout");
     const msg = String((e && e.message) || e || "");
     if (!e?.status && /failed to fetch|networkerror|load failed/i.test(msg)) {
-      throw new Error("连不上接口，请确认 dsh 还在跑后 Ctrl+F5");
+      throw new Error(t("panel.dsh-ctrl-f5-4yd7t"));
     }
     throw e;
   } finally {

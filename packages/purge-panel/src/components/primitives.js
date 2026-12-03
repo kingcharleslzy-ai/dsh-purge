@@ -53,6 +53,7 @@ export function Pill({ value, label }) {
  * 这里用同构的轻量实现（不依赖 react-dom portal，右侧栏/整页都能用）。
  */
 export function HelpTip({ title, children, label }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return h(
     "span",
@@ -62,7 +63,7 @@ export function HelpTip({ title, children, label }) {
       {
         type: "button",
         className: "dshpp-help-btn",
-        "aria-label": (label || title || "说明") + "（查看说明）",
+        "aria-label": (label || title || t("panel.s-od5m")) + t("panel.s-9cosgx"),
         "aria-expanded": open ? "true" : "false",
         onMouseEnter: () => setOpen(true),
         onMouseLeave: () => setOpen(false),

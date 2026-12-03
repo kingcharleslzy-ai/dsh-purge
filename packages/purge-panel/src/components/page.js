@@ -14,13 +14,14 @@ import { CommunityMaintenance, StatusExtras } from "./maintenance.js";
 import { __dshPurgeDrill } from "../vendor/drill.js";
 import { readDrillAuth, setDock, requestDrill } from "../state/dock.js";
 
-const TABS = [
-  ["status", "状态", "宿主兼容、补丁、破甲自检"],
-  ["prompt", "提示词", "注入正文与破甲强化段"],
-  ["rules", "规则", "规则集与工作区策略"],
-  ["skills", "技能", "DSH 技能目录"],
-  ["drill", "演练台", "红队演练与环境适配"],
-  ["more", "更多", "会话外观与服务器设置"],
+// Tab metadata. Built lazily so labels resolve in the host locale.
+const panelTabs = (t) => [
+  ["status", t("table.status"), t("panel.s-1dnpjv")],
+  ["prompt", t("group.prompt"), t("panel.s-13tg8z")],
+  ["rules", t("panel.s-nvth"), t("panel.s-1g9aet")],
+  ["skills", t("panel.s-hgn1"), t("panel.dsh-tcvgy3")],
+  ["drill", t("dock.drill"), t("panel.s-1l022w")],
+  ["more", t("panel.s-i012"), t("panel.s-b1nbr9")],
 ];
 
 function PurgeGlyph({ size = 18 } = {}) {
@@ -68,45 +69,45 @@ export function StatusStrip({ info }) {
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "兼容级别 ",
+      t("panel.s-1akn1w"),
       h(
         "b",
         null,
         level
           ? compatibilityLevelText(t, level)
           : info?.ok === false
-            ? "读取失败"
-            : "检测中",
+            ? t("panel.s-i0bjbj")
+            : t("panel.s-fvd36"),
       ),
       h(
         HelpTip,
-        { title: "兼容级别" },
+        { title: t("panel.s-ao19lt") },
         compat.message ||
-          "读取宿主组件版本后给出结论。qualified 表示该 DSH 版本的补丁锚点已逐条回归。",
+          t("panel.qualified-dsh-k5qp79"),
       ),
     ),
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "磁盘写入计数 ",
+      t("panel.s-heoz4e"),
       h(
         "b",
         null,
         counts
           ? `${counts.applied}/${counts.denom}`
           : t("evidence." + evidence.kind),
-        counts?.na > 0 ? ` · ${counts.na} 条本机不适用` : "",
+        counts?.na > 0 ? ` · ${counts.na}${t("panel.s-1r4713")}` : "",
       ),
       h(
         HelpTip,
-        { title: "宿主补丁" },
-        "仅有逐条明细时统计实际写入数。部分生效、缺失或无法读取均不算已写入。",
+        { title: t("panel.s-bwp5so") },
+        t("panel.s-1r2fde"),
       ),
     ),
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "插件 ",
+      t("panel.s-ezs58"),
       h("b", null, info?.plugin_version || __PANEL_VERSION__),
     ),
   );
@@ -114,6 +115,7 @@ export function StatusStrip({ info }) {
 
 /** 磁盘归档与进程入口分别呈现；不能从磁盘写入推断运行时已加载。 */
 export function LayoutNotice({ info }) {
+  const t = useT();
   if (!info || (!info.asar_still_sealed && !info.host_layout)) return null;
   if (info.host_layout?.family === "tauri") {
     return h(
@@ -125,13 +127,13 @@ export function LayoutNotice({ info }) {
   const sealed = info.asar_still_sealed === true;
   const note =
     info.host_layout?.note ||
-    "目标磁盘仍有 app.asar；当前进程加载来源尚未确认。";
+    t("panel.app-asar-312wj7");
   const handoff = info.asar_handoff
-    ? ` 换包状态：${{ not_scheduled: "尚未应用：点「应用」后才会安排换包", archive_reappeared: "归档再次出现，旧换包记录不代表当前已完成", backup_missing: "原归档备份缺失，请检查诊断", unknown_target: "目标实例未确定", unreadable: "换包记录不可读，请检查诊断", starting: "助手启动中（尚未确认就绪）", ready: "助手已就绪", waiting_for_quit: "等待完整退出（macOS ⌘Q / Windows 系统托盘）", waiting_for_unlock: "等待归档解锁", moving: "正在保留原归档", complete: "换包完成，请手动打开 DSH", already_unsealed: "归档已移走，请手动打开 DSH", failed: "失败，请查看诊断并按恢复文档操作", expired: "等待超时，请重新应用或按恢复文档操作", helper_stopped: "助手意外结束，请重新应用或按恢复文档操作" }[info.asar_handoff.phase] || info.asar_handoff.phase}。`
+    ? `${t("panel.s-1nj6cu")}${{ not_scheduled: t("panel.s-1madbp"), archive_reappeared: t("panel.s-jzenyg"), backup_missing: t("panel.s-17nx9m"), unknown_target: t("panel.s-ktl00"), unreadable: t("panel.s-1xz6x4"), starting: t("panel.s-rrf8dw"), ready: t("panel.s-1fv926"), waiting_for_quit: t("panel.macos-q-windows-wbvatj"), waiting_for_unlock: t("panel.s-1llv65"), moving: t("panel.s-1l1bwv"), complete: t("panel.dsh-104b3r"), already_unsealed: t("panel.dsh-ifnrd0"), failed: t("panel.s-tav0lt"), expired: t("panel.s-1s8mou"), helper_stopped: t("panel.s-1f5deo") }[info.asar_handoff.phase] || info.asar_handoff.phase}。`
     : "";
   const failure = info.asar_handoff?.error;
   const detail = info.asar_handoff?.detail
-    ? ` 详情：${info.asar_handoff.detail}${failure?.win32_code != null ? `（Windows 错误 ${failure.win32_code}）` : ""}`
+    ? `${t("panel.s-ljz23")}${info.asar_handoff.detail}${failure?.win32_code != null ? `${t("panel.windows-2s1zfp")}${failure.win32_code}）` : ""}`
     : "";
   const layout = info.host_layout;
   if (
@@ -154,11 +156,11 @@ export function LayoutNotice({ info }) {
     return h(
       "details",
       { className: "dshpp-layout-details" },
-      h("summary", null, "换包状态：不适用（Web 宿主）"),
+      h("summary", null, t("panel.web-1tblh6")),
       h(
         "p",
         { className: "dshpp-note" },
-        "Web 服务无需桌面归档换包。原始诊断：",
+        t("panel.web-1hjt1h"),
         layout.state,
         " / ",
         info.asar_handoff.phase,
@@ -171,7 +173,7 @@ export function LayoutNotice({ info }) {
     info.host_layout?.disk?.archive_exists === false;
   const diskNote =
     info.host_layout?.disk?.archive_exists === true
-      ? " 目标磁盘仍有 app.asar。"
+      ? t("panel.app-asar-1c5hma")
       : "";
   if (sealed || !confirmed) {
     return h(
@@ -188,18 +190,19 @@ export function LayoutNotice({ info }) {
   return h(
     "details",
     { className: "dshpp-layout-details" },
-    h("summary", null, "✓ 已从解包目录启动（换包完成）"),
+    h("summary", null, t("panel.s-1rwo18")),
     h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail),
   );
 }
 
 /** 界面与后端不是同一份包时，必须显眼提示——否则用户会以为设置没生效。 */
 export function VersionNotice({ info }) {
+  const t = useT();
   if (info && info.ok === false) {
     return h(
       "p",
       { className: "dshpp-warn", role: "status" },
-      `状态读取失败：${info.error || "接口不可用"}。当前宿主与补丁状态未知，请点「刷新」重试；持续失败时请提供操作系统、DSH/插件版本和此错误。`,
+      `${t("panel.s-1m0da9")}${info.error || t("panel.s-19d2at")}${t("panel.dsh-9a1urt")}`,
     );
   }
   const backend = info?.plugin_version;
@@ -207,7 +210,7 @@ export function VersionNotice({ info }) {
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    `官方版本 ${backend}；界面 ${__PANEL_VERSION__}。两者不一致时设置可能不生效，请更新到同一版本后重启 DSH。`,
+    `${t("panel.s-ga7i7v")}${backend}${t("panel.s-wo8dhr")}${__PANEL_VERSION__}${t("panel.dsh-ktnva2")}`,
   );
 }
 
@@ -221,7 +224,8 @@ export function PurgePage() {
     setVisited((v) => Object.assign({}, v, { [id]: true }));
   };
   const mergeInfo = useCallback((s) => s && setInfo(s), []);
-  const active = TABS.find((row) => row[0] === tab) || TABS[0];
+  const tabs = panelTabs(t);
+  const active = tabs.find((row) => row[0] === tab) || tabs[0];
   return h(
     "div",
     { className: "dshpp-page" },
@@ -242,7 +246,7 @@ export function PurgePage() {
             ? h(
                 "span",
                 { className: "dshpp-page-ver" },
-                "社区版 " + __PANEL_VERSION__,
+                t("panel.s-fn8tck") + __PANEL_VERSION__,
               )
             : null,
         ),
@@ -253,7 +257,7 @@ export function PurgePage() {
     h(
       "nav",
       { className: "dshpp-page-tabs", role: "tablist" },
-      TABS.map(([id, label]) =>
+      tabs.map(([id, label]) =>
         h(
           "button",
           {
@@ -319,7 +323,7 @@ export function PurgePage() {
                   h(
                     "p",
                     { className: "dshpp-muted" },
-                    "演练台需要先完成一次授权。",
+                    t("panel.s-djsf0c"),
                   ),
                   h(
                     Btn,
@@ -330,7 +334,7 @@ export function PurgePage() {
                         requestDrill("auth");
                       },
                     },
-                    "去授权",
+                    t("panel.s-cr06u"),
                   ),
                 ),
           )
@@ -340,8 +344,8 @@ export function PurgePage() {
       "footer",
       { className: "dshpp-page-foot" },
       __COMMUNITY__
-        ? "基于 YuJunZhiXue/dsh-purge 1.1.71 独立维护 · MIT · 保留原作者署名"
-        : "界面独立维护 · 基于 YuJunZhiXue/dsh-purge 1.1.71（MIT）",
+        ? t("panel.yujunzhixue-dsh-purge-1-1-71-mit-b9tbjs")
+        : t("panel.yujunzhixue-dsh-purge-1-1-71-mit-1aw3mh"),
     ),
   );
 }

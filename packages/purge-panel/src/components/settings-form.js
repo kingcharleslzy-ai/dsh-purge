@@ -419,10 +419,12 @@ export function PurgifySection({
 
   const doAction = useCallback(
     (action, actionKey) => {
+  const t = useT();
       const tr = tRef.current;
       const label = tr(actionKey);
       const ticket = ++actionTicket.current;
       const run = () => {
+  const t = useT();
         setPatchBusy(true);
         setAskRestart(false);
         setNotice({ kind: "idle", text: "" });
@@ -436,6 +438,7 @@ export function PurgifySection({
         })
           .then((r) => r.json())
           .then((d) => {
+  const t = useT();
             if (ticket !== actionTicket.current) return;
             if (responseNeedsPrompt(d)) {
               rejectNeedPrompt(tr);
@@ -480,7 +483,7 @@ export function PurgifySection({
               if (d.manualQuit) {
                 setNotice({
                   kind: "ok",
-                  text: "补丁已写入磁盘，当前进程尚未加载。换包助手等待你完整退出（macOS 用 ⌘Q，Windows 从系统托盘退出）。确认换包完成后再手动打开 DSH，不会自动重启。",
+                  text: t("panel.macos-q-windows-dsh-t3k075"),
                 });
                 setAskRestart(false);
                 refreshStatus();
@@ -516,6 +519,7 @@ export function PurgifySection({
   );
 
   const saveOverride = useCallback(async () => {
+  const t = useT();
     if (promptPending.current) return;
     promptPending.current = true;
     const ticket = ++actionTicket.current;
@@ -537,7 +541,7 @@ export function PurgifySection({
         rejectNeedPrompt(t);
         return;
       }
-      if (!d || !d.ok) throw new Error((d && d.error) || "保存失败");
+      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.s-agg8dr"));
       const unchanged = readPromptBox() === content;
       if (unchanged && typeof d.content === "string") {
         overrideRef.current = d.content;
@@ -547,7 +551,7 @@ export function PurgifySection({
         kind: "ok",
         text: unchanged
           ? t("saved.override")
-          : "已保存提交的版本；当前修改尚未保存。",
+          : t("panel.s-188kmz"),
       });
     } catch (e) {
       if (ticket === actionTicket.current)
@@ -559,6 +563,7 @@ export function PurgifySection({
   }, [t, rejectNeedPrompt]);
 
   const saveOwnServers = async () => {
+  const t = useT();
     if (ownPending.current || !ownLoaded) return;
     ownPending.current = true;
     setOwnBusy(true);
@@ -569,7 +574,7 @@ export function PurgifySection({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      if (!d || !d.ok) throw new Error((d && d.error) || "保存失败");
+      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.s-agg8dr"));
       const unchanged = ownRef.current === content;
       if (unchanged && typeof d.content === "string") {
         ownRef.current = d.content;
@@ -578,7 +583,7 @@ export function PurgifySection({
       setNotice({
         kind: "ok",
         text: !unchanged
-          ? "已保存提交的版本；当前修改尚未保存。"
+          ? t("panel.s-188kmz")
           : d.dropped > 0
             ? t("saved.own.dropped", { n: d.dropped })
             : t("saved.own"),
@@ -592,6 +597,7 @@ export function PurgifySection({
   };
 
   const restoreOverride = useCallback(() => {
+  const t = useT();
     if (!defaultOverride) return;
     const tr = t;
     const ticket = ++actionTicket.current;
@@ -605,6 +611,7 @@ export function PurgifySection({
       body: JSON.stringify({ content: defaultOverride }),
     })
       .then((d) => {
+  const t = useT();
         if (ticket !== actionTicket.current) return;
         if (!d || !d.ok) {
           setNotice({
@@ -622,7 +629,7 @@ export function PurgifySection({
           kind: "ok",
           text: unchanged
             ? tr("saved.restoreInject")
-            : "已恢复默认值；当前修改尚未保存。",
+            : t("panel.s-m9roru"),
         });
       })
       .catch((e) => {
@@ -734,6 +741,7 @@ export function PurgifySection({
   const localVer =
     (s && s.plugin_version) || (updateInfo && updateInfo.localVersion) || "";
   const renderEdition = (id) => {
+  const t = useT();
     const lane = (updateInfo && updateInfo.lanes && updateInfo.lanes[id]) || {};
     const ceiling = listedCeiling(
       versions,
@@ -895,7 +903,7 @@ export function PurgifySection({
         ? h(
             "p",
             { className: "dshpp-status-note" },
-            sealedReady ? "宿主还没解开：点「应用」" : t("metric.unlocated"),
+            sealedReady ? t("panel.s-1l6hoo") : t("metric.unlocated"),
           )
         : null,
       noticeNode(notice),
@@ -928,7 +936,7 @@ export function PurgifySection({
       h(
         "details",
         null,
-        h("summary", null, "高级选项"),
+        h("summary", null, t("panel.s-k2ca73")),
         h(HooksDenySection, { onSaved: refreshStatus }),
       ),
       askUninstall
@@ -1063,7 +1071,7 @@ export function PurgifySection({
       h("textarea", {
         className: "dshpp-area",
         ref: promptAreaRef,
-        "aria-label": "提示词内容",
+        "aria-label": t("panel.s-1eza5y"),
         disabled: !overrideLoaded,
         value: override,
         onChange: (e) => {
@@ -1113,7 +1121,7 @@ export function PurgifySection({
       ),
       h("textarea", {
         className: "dshpp-area",
-        "aria-label": "服务器名单",
+        "aria-label": t("panel.s-1mk16l"),
         disabled: !ownLoaded,
         value: ownServers,
         onChange: (e) => {
