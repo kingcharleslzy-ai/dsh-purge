@@ -2,6 +2,9 @@
 // (MIT). Original block: client.js 1.1.71 lines 2854-3121, from
 // DRAFT_KEY .. openRewoundSession(), plus the module-level host references.
 import { apiJson } from "../api/client.js";
+import { translate as __localeTranslate } from "../shared/locale.js";
+
+const t = (key) => __localeTranslate(key);
 
 export const DRAFT_KEY = "dshp-rewind-draft:";
 export const ARM_KEY = "dshp-rewind-arm:";
@@ -404,7 +407,7 @@ export async function openRewoundSession(sessions, sessionId) {
         } else if (typeof sessions?.open === "function") {
           sessions.open(sessionId);
         } else {
-          throw new Error("打不开回退后的会话");
+          throw new Error(t("panel.s-1s97n7"));
         }
         const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
         if (!workspace || selected === sessionId) {
@@ -421,5 +424,5 @@ export async function openRewoundSession(sessions, sessionId) {
     }
     await waitMs(120);
   }
-  throw new Error((lastError && lastError.message) || "回退后的会话没有打开");
+  throw new Error((lastError && lastError.message) || t("panel.s-1ok9q5"));
 }

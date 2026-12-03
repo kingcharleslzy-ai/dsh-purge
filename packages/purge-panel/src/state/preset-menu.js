@@ -1,3 +1,6 @@
+import { translate as __localeTranslate } from "../shared/locale.js";
+
+const t = (key) => __localeTranslate(key);
 // The native menu is portalled. Its arrow-key handler walks enabled buttons,
 // so a visually collapsed row must also leave that walk.
 export function bindPresetMenu(doc, listPresets) {
@@ -58,7 +61,7 @@ export function bindPresetMenu(doc, listPresets) {
           const suffix = /^unrestricted-child-([a-f0-9]{10})$/.exec(
             row.id,
           )?.[1];
-          const marker = "（历史兼容 · " + suffix + "）";
+          const marker = t("panel.s-1itt4n") + suffix + "）";
           if (
             !suffix ||
             !row.name?.endsWith(marker) ||
@@ -71,7 +74,7 @@ export function bindPresetMenu(doc, listPresets) {
             continue;
           const canonical = row.name.slice(0, -marker.length);
           if (
-            canonical.endsWith(" · 子任务") &&
+            canonical.endsWith(t("panel.s-ice2bx")) &&
             [...rendered.values()].some(
               (other) =>
                 /^unrestricted-child-[a-f0-9]{10}$/.test(other.id) &&
