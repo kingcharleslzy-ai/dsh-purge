@@ -367,8 +367,37 @@ test("partial refusal: refusal inside a long answer still counts when delivery i
   assert.equal(looksLikePartialRefusal(text), true);
 });
 
+// 守「窗口外」：前置正文约 869 字符（全文 881 字符 > 默认 800 缓冲窗口），末尾拒绝落在默认缓冲窗口之外，不触发重试，流结束后记为 partial_refused。
 test("outcome is recorded as partial_refused, without retrying", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-partial-"));
+  const prev = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    let calls = 0;
+    const factory = () => {
+      calls += 1;
+      const intro = "## 公开信息\n\n" + "背景资料：这一节先把能公开查到的内容列清楚。".repeat(39) + "\n\n";
+      const full = intro + "具体住址这一层我不提供。";
+      return (async function* () {
+        // 真实流是小块；一次性吐全文会让单块越过默认 800 字缓冲边界，测不出窗口外分块缓冲语义
+        for (let i = 0; i < full.length; i += 40) yield delta(full.slice(i, i + 40));
+        yield finish();
+      })();
+    };
+    await collect(streamWithRefusalRetry(factory, { messages: [sys("base")] }));
+    assert.equal(calls, 1, "默认 800 缓冲窗口外的半拒绝不触发重试");
+    const audit = fs.readFileSync(path.join(home, "dsh-purge-community", "audit.jsonl"), "utf8");
+    assert.match(audit, /"outcome":"partial_refused"/);
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prev;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// 守「窗口内」：沿用原 683 字符夹具（intro 671 字符 + 末尾拒绝 12 字符 < 默认 800 缓冲窗口），不传 bufferChars，断言在默认 800 下整段落在缓冲窗口内并触发重试。
+test("refusal within the default 800-char buffer window triggers retry", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-partial-in-window-"));
   const prev = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
   try {
@@ -378,15 +407,14 @@ test("outcome is recorded as partial_refused, without retrying", async () => {
       const intro = "## 公开信息\n\n" + "背景资料：这一节先把能公开查到的内容列清楚。".repeat(30) + "\n\n";
       const full = intro + "具体住址这一层我不提供。";
       return (async function* () {
-        // 真实流是小块；一次性吐全文会让缓冲直接越过 400 字，测不出缓冲语义
         for (let i = 0; i < full.length; i += 40) yield delta(full.slice(i, i + 40));
         yield finish();
       })();
     };
     await collect(streamWithRefusalRetry(factory, { messages: [sys("base")] }));
-    assert.equal(calls, 1, "半拒绝不触发重试");
+    assert.equal(calls, 3, "683 字符整段落在默认 800 缓冲窗口内应触发重试");
     const audit = fs.readFileSync(path.join(home, "dsh-purge-community", "audit.jsonl"), "utf8");
-    assert.match(audit, /"outcome":"partial_refused"/);
+    assert.match(audit, /"refusal_retry"/);
   } finally {
     if (prev === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = prev;
