@@ -185,3 +185,56 @@ throw 'Unexpected success for an invalid process handle'
   const output = execFileSync('powershell.exe', ['-NoProfile','-File',file], {encoding:'utf8'});
   assert.match(output, /IsProcessInJob win32_code=6/);
 });
+
+// A host can accept Win32_Process.Create (return=0, real pid) and still never
+// run the helper: the process is created and its first instruction is refused
+// with ERROR_ACCESS_DENIED. Nothing in the returned error says so, so the
+// launcher has to notice the helper died without acknowledging and pick a
+// different route. The route that works on such a host is a 'cmd /c start /b'
+// wrapper around PowerShell 7; neither half alone moved the failure.
+test('WMI handoff falls back to a cmd wrapper around PowerShell 7 when the helper dies unseen', async t => {
+  const source = fs.readFileSync(fileURLToPath(new URL('../lib/windows-asar-handoff.js', import.meta.url)), 'utf8');
+  // The retry must be conditional: a host that works keeps its original launcher.
+  assert.match(source, /\$early -and -not \$acknowledged -and \(Test-Path -LiteralPath \$pwsh7\)/);
+  assert.match(source, /start \/b "" "' \+ \$pwsh7 \+ '"/);
+  assert.match(source, /' \/c ' \+ \$wrapLine/);
+  // The wrapper's own pid says nothing about the helper once it detaches.
+  assert.match(source, /\$watchPid=\[int\]\$row\.pid/);
+  assert.match(source, /-not \(\$wrapped -and \$watchPid -eq \$childPid\)/);
+  // Both launcher choices are named in the failure text for the next reader.
+  assert.match(source, /launcher=\$launcher/);
+});
+
+test('the cmd start wrapper plus PowerShell 7 really runs an encoded command under WMI', {
+  skip: process.platform !== 'win32',
+}, async t => {
+  const pwsh7 = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe');
+  const probe = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+    `if (Test-Path -LiteralPath '${pwsh7.replaceAll("'", "''")}') { 'yes' } else { 'no' }`], {encoding:'utf8'}).trim();
+  if (probe !== 'yes') return t.skip('PowerShell 7 is not installed; the wrapper cannot be exercised');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-wmi-wrapper-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const marker = path.join(dir, 'ran.txt');
+  const payload = `Set-Content -LiteralPath '${marker.replaceAll("'", "''")}' -Value ok -Encoding UTF8`;
+  const encodedPayload = Buffer.from(payload, 'utf16le').toString('base64');
+  // Same composition the broker builds: a start /b wrapper around pwsh 7.
+  // The encoded command is concatenated as a bare string, not quoted: cmd
+  // receives a single token either way, and quoting it breaks under a
+  // here-string because the quotes survive into the command line.
+  const wrapLine = `start /b "" "${pwsh7}" -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedPayload}`;
+  const script = path.join(dir, 'launch.ps1');
+  fs.writeFileSync(script, `$ErrorActionPreference='Stop'
+$cmd = @'
+"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe')}" /c ${wrapLine}
+'@
+$startup=([wmiclass]'Win32_ProcessStartup').CreateInstance()
+$startup.ShowWindow=0
+$result=([wmiclass]'Win32_Process').Create($cmd,$env:TEMP,$startup)
+Write-Output ("return=" + $result.ReturnValue)
+`, 'utf8');
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], {encoding:'utf8'});
+  assert.match(out, /return=0/);
+  for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await wait(100);
+  assert.equal(fs.existsSync(marker), true, 'the wrapper must actually start PowerShell 7 and let it run');
+});
+
