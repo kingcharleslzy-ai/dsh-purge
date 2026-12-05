@@ -187,25 +187,49 @@ throw 'Unexpected success for an invalid process handle'
 });
 
 // A host can accept Win32_Process.Create (return=0, real pid) and still never
-// run the helper: the process is created and its first instruction is refused
-// with ERROR_ACCESS_DENIED. Nothing in the returned error says so, so the
-// launcher has to notice the helper died without acknowledging and pick a
-// different route. The route that works on such a host is a 'cmd /c start /b'
-// wrapper around PowerShell 7; neither half alone moved the failure.
-test('WMI handoff falls back to a cmd wrapper around PowerShell 7 when the helper dies unseen', async t => {
+// run the helper: the process is created and its first instruction is refused.
+// Nothing in the returned error says so, so the launcher has to notice the
+// helper died without acknowledging and pick a different route.
+//
+// Two things are pinned here, and they are separate claims:
+//
+//   1. The first attempt passes -File and names the script on the command line.
+//      A hardened host that refuses the encoded form still runs this one, so the
+//      launcher must not decode through -EncodedCommand first. This assertion is
+//      deliberately independent of the platform: it reads source text, so CI on
+//      Linux checks it too.
+//   2. If that first attempt dies unseen, the retry wraps PowerShell 7 in
+//      'cmd /c start /b' and keeps the same -File arguments.
+test('the handoff launches the helper with -File and keeps a wrapped retry', async t => {
   const source = fs.readFileSync(fileURLToPath(new URL('../lib/windows-asar-handoff.js', import.meta.url)), 'utf8');
-  // The retry must be conditional: a host that works keeps its original launcher.
+  // 1. The first attempt names the script; nothing is decoded at run time.
+  assert.match(source, /const helperArgsText = \[/);
+  assert.match(source, /'-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', argQuote\(script\)/);
+  assert.match(source, /'-StatePath', argQuote\(statePath\), '-Token', argQuote\(token\)/);
+  assert.match(source, /const helperArgs = quote\(helperArgsText\)/);
+  // -EncodedCommand survives only as the broker's own transport, never as the
+  // helper's launcher: the old compose-the-string form must be gone.
+  assert.equal(
+    /quote\('-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' \+ encoded\(invoke\)\)/.test(source),
+    false,
+    'the helper must not be launched through -EncodedCommand',
+  );
+  // 2. The retry is conditional: a host that works keeps its original launcher.
   assert.match(source, /\$early -and -not \$acknowledged -and \(Test-Path -LiteralPath \$pwsh7\)/);
   assert.match(source, /start \/b "" "' \+ \$pwsh7 \+ '"/);
   assert.match(source, /' \/c ' \+ \$wrapLine/);
+  // The retry must carry the same arguments, not a re-encoded copy of them.
+  assert.match(source, /\$wrapLine='start \/b "" "' \+ \$pwsh7 \+ '" ' \+ \$\{quote\(helperArgsText\)\}/);
   // The wrapper's own pid says nothing about the helper once it detaches.
   assert.match(source, /\$watchPid=\[int\]\$row\.pid/);
   assert.match(source, /-not \(\$wrapped -and \$watchPid -eq \$childPid\)/);
   // Both launcher choices are named in the failure text for the next reader.
   assert.match(source, /launcher=\$launcher/);
+  assert.match(source, /launcher=wmi-file/);
+  assert.match(source, /launcher=wmi-pwsh7-file/);
 });
 
-test('the cmd start wrapper plus PowerShell 7 really runs an encoded command under WMI', {
+test('the wrapped PowerShell 7 really runs a -File command under WMI', {
   skip: process.platform !== 'win32',
 }, async t => {
   const pwsh7 = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe');
@@ -215,13 +239,15 @@ test('the cmd start wrapper plus PowerShell 7 really runs an encoded command und
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-wmi-wrapper-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const marker = path.join(dir, 'ran.txt');
-  const payload = `Set-Content -LiteralPath '${marker.replaceAll("'", "''")}' -Value ok -Encoding UTF8`;
-  const encodedPayload = Buffer.from(payload, 'utf16le').toString('base64');
+  // This is the helper's real shape: a script with a param() block, named on the
+  // command line. PowerShell resolves -File itself, so the arguments arrive as
+  // ordinary argv and no text is decoded on the way in.
+  const target = path.join(dir, 'payload.ps1');
+  fs.writeFileSync(target, `param([string]$Marker)\nSet-Content -LiteralPath $Marker -Value ok -Encoding UTF8\n`, 'utf8');
   // Same composition the broker builds: a start /b wrapper around pwsh 7.
-  // The encoded command is concatenated as a bare string, not quoted: cmd
-  // receives a single token either way, and quoting it breaks under a
-  // here-string because the quotes survive into the command line.
-  const wrapLine = `start /b "" "${pwsh7}" -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedPayload}`;
+  // The whole argument list is one quoted string, because the broker hands it to
+  // cmd through a here-string and the inner double quotes must survive.
+  const wrapLine = `start /b "" "${pwsh7}" -NoProfile -ExecutionPolicy Bypass -File "${target}" -Marker "${marker}"`;
   const script = path.join(dir, 'launch.ps1');
   fs.writeFileSync(script, `$ErrorActionPreference='Stop'
 $cmd = @'
