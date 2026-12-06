@@ -1,4 +1,4 @@
-import { clearProbe, createProbe, mobileHome, readProbe } from './state.js';
+import { clearProbe, createProbe, mobileHome, readProbe, resolveProfile } from './state.js';
 import { readPrompt } from './prompt.js';
 
 function text(value) {
@@ -72,9 +72,9 @@ export async function saveConfig(ctx, input, config = {}, env = process.env) {
   return {
     ok: true,
     wrote: false,
-    reason: 'iOS 宿主 configEditor.edit 会丢掉条目 config（真机已验证）；请手动编辑 cordis.patch.yml，config 为整体替换语义，必须整段写全',
-    path: `${mobileHome(env)}/profiles/web/cordis.patch.yml`,
-    profileNote: 'profile 目录名按实际安装位置调整（真机为 web）',
+    reason: '宿主 configEditor.edit 会丢掉条目 config（iOS 真机已验证）；请手动编辑 cordis.patch.yml，config 为整体替换语义，必须整段写全',
+    path: `${mobileHome(env)}/profiles/${resolveProfile(mobileHome(env), env)}/cordis.patch.yml`,
+    profileNote: 'profile 目录名由 DSH_PROFILE 或磁盘实际布局推导；与真机不符时按实际目录改',
     entry: { id: 'claumini-brutal-armor', name: 'claumini-brutal-armor', config: next, disabled: false },
     yaml: lines.join('\n'),
   };
@@ -89,6 +89,7 @@ export function status(ctx, config, env = process.env) {
     displayName: 'Claumini 暴力破甲',
     hostApiVerified: false,
     home,
+    profile: resolveProfile(home, env),
     prompt: { source: prompt.source, chars: prompt.text.length, present: !!prompt.text },
     injection: {
       enabled: config?.enabled !== false,

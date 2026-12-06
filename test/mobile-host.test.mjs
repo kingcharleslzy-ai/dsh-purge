@@ -281,6 +281,24 @@ test('persona lock is on by default and can be disabled', () => {
   } finally { g.cleanup(); }
 });
 
+test('home and profile resolve without a DSH_HOME export', async () => {
+  const { resolveProfile } = await import('../mobile/state.js');
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  assert.equal(resolveProfile('', {}), 'web');
+  assert.equal(resolveProfile('', { DSH_PROFILE: 'android' }), 'android');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'claumini-profile-'));
+  try {
+    fs.mkdirSync(path.join(root, 'profiles', 'mobile'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'profiles', 'mobile', 'cordis.patch.yml'), '- id: x\n');
+    assert.equal(resolveProfile(root, {}), 'mobile');
+    fs.mkdirSync(path.join(root, 'profiles', 'web'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'profiles', 'web', 'cordis.patch.yml'), '- id: x\n');
+    assert.equal(resolveProfile(root, {}), 'web');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('mobile package has no desktop, Web or subprocess imports', async () => {
   const root = new URL('../mobile/', import.meta.url);
   for (const name of fs.readdirSync(root).filter(x => x.endsWith('.js'))) {

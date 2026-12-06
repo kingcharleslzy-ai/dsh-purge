@@ -41,3 +41,18 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 6. 切到后台再回前台，重复状态与探针检查；不要承诺后台持续执行。
 
 电脑命令 `pnpm run test:mobile` 只验证源码契约和 mock Host，不替代上述真机步骤。
+
+
+## Android（dsh-go 手机本机引擎）
+
+同一份 `mobile/` 包按设计跨平台：纯 JS（只用 `node:fs` / `node:path` / `node:os` / `node:crypto`），无原生依赖、无子进程、无 `node:sqlite`、启动不联网。1.7.34 起 `DSH_HOME` 未导出时回退到 `$HOME/.dsh`，profile 目录名由 `DSH_PROFILE` 或磁盘上实际带 `cordis.patch.yml` 的目录推导，不再写死 `web`。
+
+装完后在 Android App 里用 `claumini_status` 逐项核对，以下任一项不符即为引擎差异，需要单独适配：
+
+1. `services.systemPrompt` / `tools` / `configEditor` 三项为 `true`；
+2. `home` 非空且等于 App 实际 profile 根（Android 通常在 App 私有目录，不是 `/home/dsh`）；
+3. `profile` 等于实际目录名（`web` / `default` / 其它）；
+4. `prompt.source` 为 `file`（读到用户正文）或 `bundled`（回退默认），两者都算正常；
+5. `claumini_probe` 生成 nonce 后，新开一轮对话能原样回显。
+
+EACCES 见 [INSTALLATION.md](INSTALLATION.md#android-profile-access)：必须在 App 自己的终端或 App 内插件管理里操作，宿主 root 写出的文件 App 读不到。

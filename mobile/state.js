@@ -1,12 +1,39 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 export const PROBE_TTL_MS = 30 * 60 * 1000;
 
+// Android / iOS hosts differ: some App builds export DSH_HOME, others leave it unset
+// and only guarantee $HOME/.dsh. Fall back rather than failing every path lookup.
 export function mobileHome(env = process.env) {
   const home = String(env.DSH_HOME || '').trim();
-  return path.isAbsolute(home) ? path.normalize(home) : '';
+  if (path.isAbsolute(home)) return path.normalize(home);
+  try {
+    const fallback = path.join(os.homedir(), '.dsh');
+    if (fs.existsSync(fallback)) return fallback;
+  } catch { /* ignore */ }
+  return '';
+}
+
+// Profile directory name is not portable: iOS App uses `web`, Android builds may use
+// `default` or another name. Prefer an explicit hint, then the profile that actually
+// carries a cordis.patch.yml, then the historical `web`.
+export function resolveProfile(home, env = process.env) {
+  const hint = String(env.DSH_PROFILE || env.DSH_PROFILE_NAME || '').trim();
+  if (hint) return hint;
+  if (!home) return 'web';
+  try {
+    const root = path.join(home, 'profiles');
+    const names = fs.readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+      .filter(name => fs.existsSync(path.join(root, name, 'cordis.patch.yml')));
+    if (names.includes('web')) return 'web';
+    if (names.length) return names[0];
+  } catch { /* ignore */ }
+  return 'web';
 }
 
 export function paths(home) {
