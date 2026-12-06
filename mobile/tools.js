@@ -1,6 +1,6 @@
 import { clearProbe, createProbe, mobileHome, readProbe, resolveProfile } from './state.js';
 import { readPrompt } from './prompt.js';
-import { gateDecision, gateView, resolveRoute } from './gate.js';
+import { gateDecision, gateView, lastGate, resolveRoute } from './gate.js';
 
 function text(value) {
   return { type: 'text', text: JSON.stringify(value, null, 2) };
@@ -123,9 +123,10 @@ export function status(ctx, config, env = process.env) {
         route: route.provider || route.host ? route : null,
         allowed: decision.allowed,
         reason: decision.reason,
+        lastStep: lastGate(),
         note: view.mode === 'off'
           ? 'gate 已关闭：任何线路都会注入'
-          : '仅当步骤路由的 provider id 命中 allowProviders、或其 baseURL host 命中 allowHosts 时才注入；两者都取不到时按不注入处理（fail-closed）',
+          : '仅当步骤路由的 provider id 命中 allowProviders、或其 baseURL host 命中 allowHosts 时才注入；无路由证据时默认放行，设 failClosed: true 改为拦截。lastStep 是上一轮组装实际看到的路由',
       };
     })(),
     probe: readProbe(home),

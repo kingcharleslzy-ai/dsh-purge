@@ -37,9 +37,10 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 
 - 判定依据：agent loop 在每步 `system-prompt.assemble` 时把 `context.modelSelection = { provider, model }` 交给段回调。`provider` 是 **provider id 字符串**（`@deepseek-ai/dsh-agent` 的 `selectionSchema`），**不含 baseURL**；baseURL 只能从 `selection.baseURL` / `agent.model.options.baseURL` 这类可选字段尽力探测，宿主不给就取不到。
 - 规则：`allowProviders`（默认 `['claumini']`）命中 → 注入；否则若探到 baseURL 且 host 命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入；两者都不命中 → 该步四段（主提示词、强化段、人格锁、探针）全部为空。
+- host 归一化：`https://claumini.cc/v1`、`https://claumini.cc`、`claumini.cc/v1`（无协议）、`https://claumini.cc:8443/v1` 都算 `claumini.cc`。要连子域用通配 `*.claumini.cc`；通配不会误伤 `claumini.cc.evil.com`。
 - **无路由证据时默认放行**（`reason: 'no-route-evidence-open'`）：某些宿主构建不把 selection 传进段回调，严格拦截会让破甲整包失效。要严格就设 `failClosed: true`，此时拿不到证据一律不注入。
 - 关闭门：`gateMode: off`（旧行为，任何线路都注入）。
-- 排查：`claumini_status` 的 `gate` 字段给出 `mode` / `allowProviders` / `allowHosts` / `allowed` / `reason`。工具调用本身不在某一步的组装里，`gate.route` 可能为 `null`，属正常；以 `reason` 为准。
+- 排查：`claumini_status` 的 `gate` 字段给出 `mode` / `allowProviders` / `allowHosts` / `allowed` / `reason`，以及 **`lastStep`**——上一轮提示词组装实际看到的路由（`provider` / `model` / `baseURL` / `host` / `allowed` / `reason`）。工具调用本身不在某一步的组装里，`gate.route` 可能为 `null`，属正常；判读以 `lastStep` 为准：`lastStep.provider` 就是该填进 `allowProviders` 的真实 id。
 
 ```yaml
       config:

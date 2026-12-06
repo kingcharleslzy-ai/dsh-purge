@@ -22,7 +22,21 @@ function text(value) {
 function hostOf(value) {
   const raw = text(value);
   if (!raw) return '';
-  try { return new URL(raw).hostname.toLowerCase(); } catch { return ''; }
+  try { return new URL(raw).hostname.toLowerCase(); } catch { /* bare host or host/path */ }
+  // Relay docs often quote `claumini.cc/v1` without a scheme; treat that as HTTPS.
+  try { return new URL(`https://${raw.replace(/^\/+/, '')}`).hostname.toLowerCase(); } catch { return ''; }
+}
+
+/** `*.example.com` allows any sub-domain; a bare entry is an exact host match. */
+function hostMatches(host, allowed) {
+  return allowed.some(entry => {
+    const pattern = entry.toLowerCase();
+    if (pattern.startsWith('*.')) {
+      const suffix = pattern.slice(1);
+      return host.endsWith(suffix) && host.length > suffix.length;
+    }
+    return host === pattern;
+  });
 }
 
 // Cordis proxies throw on un-injected property reads, so every context hop goes
@@ -74,7 +88,7 @@ export function gateDecision(config, route) {
   const provider = text(route?.provider).toLowerCase();
   const host = text(route?.host).toLowerCase();
   if (provider && providers.includes(provider)) return { allowed: true, reason: 'provider' };
-  if (host && hosts.includes(host)) return { allowed: true, reason: 'host' };
+  if (host && hostMatches(host, hosts)) return { allowed: true, reason: 'host' };
   // No route on the context means this host build does not expose the selection to
   // section callbacks. Defaulting to "block" would silently kill the armor on such a
   // build, so the default is fail-open and `failClosed: true` opts into strict mode.
@@ -84,6 +98,27 @@ export function gateDecision(config, route) {
       : { allowed: true, reason: 'no-route-evidence-open' };
   }
   return { allowed: false, reason: 'route-not-allowed' };
+}
+
+// Last step actually seen by prompt assembly. Lets `claumini_status` answer "which
+// provider did the previous turn use?" — the one fact needed to fix a wrong gate.
+let lastStep = null;
+
+export function noteGate(route, decision, layer) {
+  lastStep = {
+    at: new Date().toISOString(),
+    layer,
+    provider: route?.provider || null,
+    model: route?.model || null,
+    baseURL: route?.baseURL || null,
+    host: route?.host || null,
+    allowed: decision?.allowed === true,
+    reason: decision?.reason || null,
+  };
+}
+
+export function lastGate() {
+  return lastStep;
 }
 
 export function gateView(config) {

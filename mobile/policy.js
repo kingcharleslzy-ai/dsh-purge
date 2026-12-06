@@ -1,4 +1,4 @@
-import { gateDecision, resolveRoute } from './gate.js';
+import { gateDecision, noteGate, resolveRoute } from './gate.js';
 
 function strings(value, lower = false) {
   if (!Array.isArray(value)) return [];
@@ -32,6 +32,7 @@ export function injectionPolicy(config, context, layer = 'main') {
   const layerOn = config?.layers?.[layer] !== false;
   const route = resolveRoute(context);
   const gate = gateDecision(config, route);
+  if (route.provider || route.host) noteGate(route, gate, layer);
   return {
     preset, sessionId, layer, route, gate,
     allowed: config?.enabled !== false && layerOn && gate.allowed

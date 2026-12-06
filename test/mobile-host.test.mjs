@@ -368,3 +368,37 @@ test('status reports the gate and configure emits gate keys', () => {
     });
   } finally { f.cleanup(); }
 });
+
+test('relay hosts match scheme-less values, ports and wildcard sub-domains', async () => {
+  const { resolveRoute, gateDecision } = await import('../mobile/gate.js');
+  const hostOf = (baseURL) => resolveRoute({ modelSelection: { provider: 'relay', model: 'm', baseURL } }).host;
+  // both documented relay forms
+  assert.equal(hostOf('https://claumini.cc/v1'), 'claumini.cc');
+  assert.equal(hostOf('https://claumini.cc'), 'claumini.cc');
+  // scheme-less, trailing slash, port
+  assert.equal(hostOf('claumini.cc/v1'), 'claumini.cc');
+  assert.equal(hostOf('claumini.cc/'), 'claumini.cc');
+  assert.equal(hostOf('https://claumini.cc:8443/v1'), 'claumini.cc');
+  assert.equal(hostOf('not a url'), '');
+  const allowed = (baseURL, allowHosts) => gateDecision(
+    { allowHosts }, resolveRoute({ modelSelection: { provider: 'relay', model: 'm', baseURL } }),
+  ).allowed;
+  assert.equal(allowed('https://claumini.cc/v1', ['claumini.cc']), true);
+  assert.equal(allowed('https://api.claumini.cc/v1', ['claumini.cc']), false);
+  assert.equal(allowed('https://api.claumini.cc/v1', ['*.claumini.cc']), true);
+  assert.equal(allowed('https://claumini.cc.evil.com/v1', ['*.claumini.cc']), false);
+});
+
+test('status exposes the last assembled route so a wrong gate is diagnosable', () => {
+  const f = fixture({ text: 'x' });
+  try {
+    apply(f.ctx, { text: 'x' });
+    f.sections.get('dsh-purge').text({ modelSelection: { provider: 'other', model: 'gpt-5' } });
+    return f.tools.get('claumini_status').execute({}).then((value) => {
+      assert.equal(value.gate.lastStep.provider, 'other');
+      assert.equal(value.gate.lastStep.model, 'gpt-5');
+      assert.equal(value.gate.lastStep.allowed, false);
+      assert.equal(value.gate.lastStep.reason, 'route-not-allowed');
+    });
+  } finally { f.cleanup(); }
+});
