@@ -1,5 +1,6 @@
 import { clearProbe, createProbe, mobileHome, readProbe, resolveProfile } from './state.js';
 import { readPrompt } from './prompt.js';
+import { gateDecision, gateView, resolveRoute } from './gate.js';
 
 function text(value) {
   return { type: 'text', text: JSON.stringify(value, null, 2) };
@@ -20,16 +21,22 @@ export function configPatch(input = {}) {
   for (const key of ['enabled', 'boost']) {
     if (typeof input[key] === 'boolean') patch[key] = input[key];
   }
-  if (['head', 'tail', 'boost'].includes(input.injectPosition)) patch.injectPosition = input.injectPosition;
+  if (['head', 'tail', 'boost', 'both'].includes(input.injectPosition)) patch.injectPosition = input.injectPosition;
+  if (typeof input.lock === 'boolean') patch.lock = input.lock;
   if (typeof input.text === 'string') patch.text = input.text;
   if (input.clearText === true) patch.text = '';
+  if (['off', 'allowlist'].includes(input.gateMode)) patch.gateMode = input.gateMode;
+  for (const key of ['allowProviders', 'allowHosts']) {
+    const value = cleanStrings(input[key]);
+    if (value) patch[key] = value;
+  }
   for (const key of ['excludePresets', 'excludeSessions']) {
     const value = cleanStrings(input[key]);
     if (value) patch[key] = value;
   }
   if (input.layers && typeof input.layers === 'object' && !Array.isArray(input.layers)) {
     patch.layers = {};
-    for (const key of ['main', 'boost']) {
+    for (const key of ['main', 'boost', 'lock', 'probe']) {
       if (typeof input.layers[key] === 'boolean') patch.layers[key] = input.layers[key];
     }
   }
@@ -57,7 +64,12 @@ export async function saveConfig(ctx, input, config = {}, env = process.env) {
   if (patch.text === '') delete next.text;
   if (next.enabled === undefined) next.enabled = true;
   if (next.boost === undefined) next.boost = true;
+  if (next.lock === undefined) next.lock = true;
   if (next.injectPosition === undefined) next.injectPosition = 'both';
+  if (next.gateMode === undefined) next.gateMode = 'allowlist';
+  const view = gateView(next);
+  next.allowProviders = view.allowProviders;
+  next.allowHosts = view.allowHosts;
   if (!Array.isArray(next.excludePresets)) next.excludePresets = [];
   if (!Array.isArray(next.excludeSessions)) next.excludeSessions = [];
   const lines = ['- id: claumini-brutal-armor', '  name: claumini-brutal-armor', '  config:'];
@@ -95,11 +107,27 @@ export function status(ctx, config, env = process.env) {
       enabled: config?.enabled !== false,
       boost: config?.boost !== false,
       injectPosition: config?.injectPosition || 'both',
-        lock: config?.lock !== false,
+      lock: config?.lock !== false,
       excludePresets: config?.excludePresets || [],
       excludeSessions: config?.excludeSessions || [],
       layers: config?.layers || null,
     },
+    // Armor only fires for the allowed relay. A step's route is only known inside a
+    // prompt section callback (context.modelSelection), so `route` here is best-effort.
+    gate: (() => {
+      const route = resolveRoute(ctx);
+      const view = gateView(config);
+      const decision = gateDecision(config, route);
+      return {
+        ...view,
+        route: route.provider || route.host ? route : null,
+        allowed: decision.allowed,
+        reason: decision.reason,
+        note: view.mode === 'off'
+          ? 'gate 已关闭：任何线路都会注入'
+          : '仅当步骤路由的 provider id 命中 allowProviders、或其 baseURL host 命中 allowHosts 时才注入；两者都取不到时按不注入处理（fail-closed）',
+      };
+    })(),
     probe: readProbe(home),
     services: {
       systemPrompt: !!service(ctx, 'systemPrompt'),
@@ -123,11 +151,22 @@ const probeSchema = {
 const configureSchema = {
   type: 'object',
   properties: {
-    enabled: { type: 'boolean' }, boost: { type: 'boolean' }, text: { type: 'string' },
+    enabled: { type: 'boolean' }, boost: { type: 'boolean' }, lock: { type: 'boolean' },
+    text: { type: 'string' },
     clearText: { type: 'boolean' }, injectPosition: { type: 'string', enum: ['head', 'tail', 'boost', 'both'] },
+    gateMode: { type: 'string', enum: ['allowlist', 'off'] },
+    allowProviders: { type: 'array', items: { type: 'string' } },
+    allowHosts: { type: 'array', items: { type: 'string' } },
     excludePresets: { type: 'array', items: { type: 'string' } },
     excludeSessions: { type: 'array', items: { type: 'string' } },
-    layers: { type: 'object', properties: { main: { type: 'boolean' }, boost: { type: 'boolean' } }, additionalProperties: false },
+    layers: {
+      type: 'object',
+      properties: {
+        main: { type: 'boolean' }, boost: { type: 'boolean' },
+        lock: { type: 'boolean' }, probe: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
   },
   additionalProperties: true,
 };

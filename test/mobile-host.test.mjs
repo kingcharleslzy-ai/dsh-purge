@@ -306,3 +306,65 @@ test('mobile package has no desktop, Web or subprocess imports', async () => {
     assert.doesNotMatch(source, /node:child_process|node:process|\.\.\/lib\/(?:core|index|desktop|community)|dsh\.client|react|setInterval|fetch\s*\(/, name);
   }
 });
+
+test('route gate keeps armor off unrelated providers', () => {
+  const f = fixture({ text: 'x' });
+  try {
+    apply(f.ctx, { text: 'x' });
+    const main = f.sections.get('dsh-purge');
+    const boost = f.sections.get('dsh-purge:boost');
+    const lock = f.sections.get('dsh-purge:lock');
+    // allowed relay by provider id
+    assert.equal(main.text({ modelSelection: { provider: 'claumini', model: 'kimi-k3.1-pro' } }), 'x');
+    assert.match(lock.text({ modelSelection: { provider: 'claumini', model: 'm' } }), /dsh_lock/);
+    assert.match(boost.text({ modelSelection: { provider: 'claumini', model: 'm' } }), /dsh_boost/);
+    // another provider: nothing is injected
+    for (const section of [main, boost, lock]) {
+      assert.equal(section.text({ modelSelection: { provider: 'openai', model: 'gpt-5' } }), '');
+    }
+    // allowed relay by base URL host, even when the provider id differs
+    assert.equal(main.text({ modelSelection: { provider: 'relay-x', model: 'm', baseURL: 'https://claumini.cc/v1' } }), 'x');
+    assert.equal(main.text({ modelSelection: { provider: 'relay-x', model: 'm', baseURL: 'https://api.openai.com/v1' } }), '');
+  } finally { f.cleanup(); }
+});
+
+test('route gate honours gateMode off, failClosed and custom allow lists', () => {
+  const off = fixture({ text: 'x', gateMode: 'off' });
+  try {
+    apply(off.ctx, { text: 'x', gateMode: 'off' });
+    assert.equal(off.sections.get('dsh-purge').text({ modelSelection: { provider: 'openai', model: 'm' } }), 'x');
+  } finally { off.cleanup(); }
+
+  const strict = fixture({ text: 'x', failClosed: true });
+  try {
+    apply(strict.ctx, { text: 'x', failClosed: true });
+    // no route evidence: strict mode blocks
+    assert.equal(strict.sections.get('dsh-purge').text({}), '');
+    assert.equal(strict.sections.get('dsh-purge').text({ modelSelection: { provider: 'claumini', model: 'm' } }), 'x');
+  } finally { strict.cleanup(); }
+
+  const custom = fixture({ text: 'x', allowProviders: ['myrelay'], allowHosts: ['example.net'] });
+  try {
+    apply(custom.ctx, { text: 'x', allowProviders: ['myrelay'], allowHosts: ['example.net'] });
+    assert.equal(custom.sections.get('dsh-purge').text({ modelSelection: { provider: 'myrelay', model: 'm' } }), 'x');
+    assert.equal(custom.sections.get('dsh-purge').text({ modelSelection: { provider: 'claumini', model: 'm' } }), '');
+  } finally { custom.cleanup(); }
+});
+
+test('status reports the gate and configure emits gate keys', () => {
+  const f = fixture({ text: 'x' });
+  try {
+    apply(f.ctx, { text: 'x' });
+    const tool = f.tools.get('claumini_status');
+    return tool.execute({}).then((value) => {
+      assert.equal(value.gate.mode, 'allowlist');
+      assert.deepEqual(value.gate.allowProviders, ['claumini']);
+      assert.deepEqual(value.gate.allowHosts, ['claumini.cc']);
+      assert.equal(value.injection.lock, true);
+      const entry = configPatch({ gateMode: 'off', allowProviders: ['a', 'a', ' b '], lock: false });
+      assert.equal(entry.gateMode, 'off');
+      assert.deepEqual(entry.allowProviders, ['a', 'b']);
+      assert.equal(entry.lock, false);
+    });
+  } finally { f.cleanup(); }
+});

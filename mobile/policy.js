@@ -1,3 +1,5 @@
+import { gateDecision, resolveRoute } from './gate.js';
+
 function strings(value, lower = false) {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter(x => typeof x === 'string').map(x => {
@@ -28,9 +30,11 @@ export function injectionPolicy(config, context, layer = 'main') {
   const preset = presetOf(context);
   const sessionId = sessionIdOf(context);
   const layerOn = config?.layers?.[layer] !== false;
+  const route = resolveRoute(context);
+  const gate = gateDecision(config, route);
   return {
-    preset, sessionId, layer,
-    allowed: config?.enabled !== false && layerOn
+    preset, sessionId, layer, route, gate,
+    allowed: config?.enabled !== false && layerOn && gate.allowed
       && !(excludedPresets.length && !preset)
       && !excludedPresets.includes(preset)
       && !excludedSessions.includes(sessionId),

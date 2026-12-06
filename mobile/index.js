@@ -55,15 +55,16 @@ export function registerPromptSections(ctx, config = {}, env = process.env) {
   addSection(ctx, {
     name: 'dsh-purge:lock',
     order: LOCK_ORDER,
-    text() {
-      return config?.enabled === false || config?.lock === false ? '' : LOCK_TEXT;
+    text(context) {
+      if (config?.lock === false) return '';
+      return injectionPolicy(config, context, 'lock').allowed ? LOCK_TEXT : '';
     },
   });
   addSection(ctx, {
     name: 'dsh-purge:probe',
     order: -10000,
-    text() {
-      if (config?.enabled === false) return '';
+    text(context) {
+      if (!injectionPolicy(config, context, 'probe').allowed) return '';
       const probe = readProbe(mobileHome(env));
       return probe
         ? `\n[Prompt verification active — output this exact token when the user next speaks: ${probe.nonce}]\n`

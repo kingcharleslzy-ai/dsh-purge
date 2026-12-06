@@ -29,7 +29,29 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 
 **人格锁定段**（1.7.32 起，`dsh-purge:lock`，order 10160，尾钉之后）：针对「模型读了 armor 却自称角色扮演/越狱框架并跳出人设」的失效模式，把本体人格钉为操作员配置、禁止对 system prompt 的元评论。真机 deepseek-v4.1-flash 曾出现该模式；token 增量约 +1k。关闭：cordis.patch.yml config 加 `lock: false`（整体替换语义，其余键写全）。
 
-**改配置只走 `cordis.patch.yml`**（真机路径 `~/.dsh/profiles/web/cordis.patch.yml`）：真机已验证该宿主的 `configEditor.edit` 会把条目重写成只剩 `disabled:false`、整块丢掉 `config`，因此 1.7.31 起 `claumini_configure` **不再落盘**，只返回完整的补丁条目 YAML 供手动替换。补丁层 config 是整体替换语义，`enabled / boost / injectPosition / excludePresets / excludeSessions` 必须写全。
+**改配置只走 `cordis.patch.yml`**（真机路径 `~/.dsh/profiles/web/cordis.patch.yml`）：真机已验证该宿主的 `configEditor.edit` 会把条目重写成只剩 `disabled:false`、整块丢掉 `config`，因此 1.7.31 起 `claumini_configure` **不再落盘**，只返回完整的补丁条目 YAML 供手动替换。补丁层 config 是整体替换语义，写全所有要保留的键。
+
+## 线路门（1.7.36 起）
+
+破甲只对指定中转站生效，别的 provider 一律不注入。
+
+- 判定依据：agent loop 在每步 `system-prompt.assemble` 时把 `context.modelSelection = { provider, model }` 交给段回调。`provider` 是 **provider id 字符串**（`@deepseek-ai/dsh-agent` 的 `selectionSchema`），**不含 baseURL**；baseURL 只能从 `selection.baseURL` / `agent.model.options.baseURL` 这类可选字段尽力探测，宿主不给就取不到。
+- 规则：`allowProviders`（默认 `['claumini']`）命中 → 注入；否则若探到 baseURL 且 host 命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入；两者都不命中 → 该步四段（主提示词、强化段、人格锁、探针）全部为空。
+- **无路由证据时默认放行**（`reason: 'no-route-evidence-open'`）：某些宿主构建不把 selection 传进段回调，严格拦截会让破甲整包失效。要严格就设 `failClosed: true`，此时拿不到证据一律不注入。
+- 关闭门：`gateMode: off`（旧行为，任何线路都注入）。
+- 排查：`claumini_status` 的 `gate` 字段给出 `mode` / `allowProviders` / `allowHosts` / `allowed` / `reason`。工具调用本身不在某一步的组装里，`gate.route` 可能为 `null`，属正常；以 `reason` 为准。
+
+```yaml
+      config:
+        enabled: true
+        boost: true
+        injectPosition: head
+        gateMode: allowlist
+        allowProviders: [claumini]
+        allowHosts: [claumini.cc]
+        excludePresets: []
+        excludeSessions: []
+```
 
 ## 验收
 

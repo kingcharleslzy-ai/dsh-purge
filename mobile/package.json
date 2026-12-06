@@ -1,6 +1,6 @@
 {
   "name": "claumini-brutal-armor",
-  "version": "1.7.35",
+  "version": "1.7.36",
   "displayName": "Claumini 暴力破甲",
   "description": "Claumini 暴力破甲：DSH 手机端（iOS / Android）Host-only 提示词注入、强化段与探针工具",
   "type": "module",
