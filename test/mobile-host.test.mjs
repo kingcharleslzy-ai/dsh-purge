@@ -358,7 +358,7 @@ test('status reports the gate and configure emits gate keys', () => {
     const tool = f.tools.get('claumini_status');
     return tool.execute({}).then((value) => {
       assert.equal(value.gate.mode, 'allowlist');
-      assert.deepEqual(value.gate.allowProviders, ['claumini']);
+      assert.deepEqual(value.gate.allowProviders, ['claumini*']);
       assert.deepEqual(value.gate.allowHosts, ['claumini.cc']);
       assert.equal(value.injection.lock, true);
       const entry = configPatch({ gateMode: 'off', allowProviders: ['a', 'a', ' b '], lock: false });
@@ -401,4 +401,22 @@ test('status exposes the last assembled route so a wrong gate is diagnosable', (
       assert.equal(value.gate.lastStep.reason, 'route-not-allowed');
     });
   } finally { f.cleanup(); }
+});
+
+test('provider wildcard covers a second key on the same relay', async () => {
+  const { gateDecision, gateView } = await import('../mobile/gate.js');
+  const ok = (provider, config = {}) => gateDecision(config, { provider, model: 'm' }).allowed;
+  // factory default: both keys of the same relay
+  assert.equal(ok('claumini'), true);
+  assert.equal(ok('claumini-2'), true);
+  assert.equal(ok('claumini-relay-eu'), true);
+  // other relays stay closed
+  assert.equal(ok('gpt'), false);
+  assert.equal(ok('claude'), false);
+  assert.equal(ok('colink'), false);
+  assert.equal(ok('codex-auto-review'), false);
+  // suffix and exact forms
+  assert.equal(ok('my-claumini', { allowProviders: ['*claumini'] }), true);
+  assert.equal(ok('claumini-2', { allowProviders: ['claumini'] }), false);
+  assert.deepEqual(gateView({}).allowProviders, ['claumini*']);
 });

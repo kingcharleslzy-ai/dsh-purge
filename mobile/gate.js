@@ -8,7 +8,11 @@
 // A base URL is therefore best-effort: hosts are only checked when some host field
 // actually shows up on the context. Provider id is the primary signal.
 
-export const DEFAULT_ALLOW_PROVIDERS = ['claumini'];
+// One relay can be registered under several provider ids (e.g. two API keys named
+// `claumini` and `claumini-2`, both pointing at claumini.cc/v1). A factory default of
+// ['claumini'] would silently drop the armor the moment the second key is selected, so
+// the default is a prefix wildcard.
+export const DEFAULT_ALLOW_PROVIDERS = ['claumini*'];
 export const DEFAULT_ALLOW_HOSTS = ['claumini.cc'];
 
 function call(fn) {
@@ -25,6 +29,16 @@ function hostOf(value) {
   try { return new URL(raw).hostname.toLowerCase(); } catch { /* bare host or host/path */ }
   // Relay docs often quote `claumini.cc/v1` without a scheme; treat that as HTTPS.
   try { return new URL(`https://${raw.replace(/^\/+/, '')}`).hostname.toLowerCase(); } catch { return ''; }
+}
+
+/** `claumini*` matches any provider id with that prefix; a bare entry is exact. */
+function providerMatches(provider, allowed) {
+  return allowed.some(entry => {
+    const pattern = entry.toLowerCase();
+    if (pattern.endsWith('*')) return provider.startsWith(pattern.slice(0, -1));
+    if (pattern.startsWith('*')) return provider.endsWith(pattern.slice(1));
+    return provider === pattern;
+  });
 }
 
 /** `*.example.com` allows any sub-domain; a bare entry is an exact host match. */
@@ -87,7 +101,7 @@ export function gateDecision(config, route) {
   const hosts = list(config?.allowHosts, DEFAULT_ALLOW_HOSTS, true);
   const provider = text(route?.provider).toLowerCase();
   const host = text(route?.host).toLowerCase();
-  if (provider && providers.includes(provider)) return { allowed: true, reason: 'provider' };
+  if (provider && providerMatches(provider, providers)) return { allowed: true, reason: 'provider' };
   if (host && hostMatches(host, hosts)) return { allowed: true, reason: 'host' };
   // No route on the context means this host build does not expose the selection to
   // section callbacks. Defaulting to "block" would silently kill the armor on such a

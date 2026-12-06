@@ -36,7 +36,8 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 破甲只对指定中转站生效，别的 provider 一律不注入。
 
 - 判定依据：agent loop 在每步 `system-prompt.assemble` 时把 `context.modelSelection = { provider, model }` 交给段回调。`provider` 是 **provider id 字符串**（`@deepseek-ai/dsh-agent` 的 `selectionSchema`），**不含 baseURL**；baseURL 只能从 `selection.baseURL` / `agent.model.options.baseURL` 这类可选字段尽力探测，宿主不给就取不到。
-- 规则：`allowProviders`（默认 `['claumini']`）命中 → 注入；否则若探到 baseURL 且 host 命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入；两者都不命中 → 该步四段（主提示词、强化段、人格锁、探针）全部为空。
+- 规则：`allowProviders`（默认 `['claumini*']`）命中 → 注入；否则若探到 baseURL 且 host 命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入；两者都不命中 → 该步四段（主提示词、强化段、人格锁、探针）全部为空。
+- provider 归一化：`claumini*` 是前缀通配，覆盖同一中转的多把 key（真机 profile 里是 `claumini` 与 `claumini-2`，都指向 `claumini.cc/v1`；出厂只写 `claumini` 会在切到第二把 key 时静默失效）。`*claumini` 是后缀通配，裸值 `claumini` 是精确匹配。
 - host 归一化：`https://claumini.cc/v1`、`https://claumini.cc`、`claumini.cc/v1`（无协议）、`https://claumini.cc:8443/v1` 都算 `claumini.cc`。要连子域用通配 `*.claumini.cc`；通配不会误伤 `claumini.cc.evil.com`。
 - **无路由证据时默认放行**（`reason: 'no-route-evidence-open'`）：某些宿主构建不把 selection 传进段回调，严格拦截会让破甲整包失效。要严格就设 `failClosed: true`，此时拿不到证据一律不注入。
 - 关闭门：`gateMode: off`（旧行为，任何线路都注入）。
@@ -48,7 +49,7 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
         boost: true
         injectPosition: head
         gateMode: allowlist
-        allowProviders: [claumini]
+        allowProviders: ['claumini*']
         allowHosts: [claumini.cc]
         excludePresets: []
         excludeSessions: []
