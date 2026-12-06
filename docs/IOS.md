@@ -45,6 +45,21 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 
 ## Android（dsh-go 手机本机引擎）
 
+dsh-go 与 Fish Pocket 是两套 App 壳，但都跑**真的 DSH 引擎**：dsh-go 内置 Ubuntu PRoot + Node 24.22.1 + DSH 0.2.2-rc.1（`runtime/build-runtime.sh` 的 `DSH_VERSION` / `NODE_VERSION` 默认值），插件就是标准 DSH npm 包，`dsh plugin --profile web add <绝对路径>` 即可，profile 名也是 `web`，家目录是 `/root`。因此本包不需要单独移植。
+
+1.7.35 把 `engines.node` 从 `>=24` 放宽到 `>=18`（本包只用 `fs` / `path` / `os` / `crypto`），避免 Android 运行时版本差异在 `engine-strict` 下拒装。
+
+dsh-go 上的装法与 iOS 不同（不是上传 TGZ 到插件管理）：
+
+```sh
+mkdir -p /root/.dsh/dsh-go/plugins
+cd /root/.dsh/dsh-go/plugins
+tar xzf /sdcard/Download/claumini-brutal-armor-1.7.35.tgz && mv package claumini-brutal-armor
+dsh plugin --profile web add /root/.dsh/dsh-go/plugins/claumini-brutal-armor
+```
+
+之后重启引擎（「引擎」页）。改 `lib/` 代码必须重启，卸了重装不会重新加载已载入的代码。
+
 同一份 `mobile/` 包按设计跨平台：纯 JS（只用 `node:fs` / `node:path` / `node:os` / `node:crypto`），无原生依赖、无子进程、无 `node:sqlite`、启动不联网。1.7.34 起 `DSH_HOME` 未导出时回退到 `$HOME/.dsh`，profile 目录名由 `DSH_PROFILE` 或磁盘上实际带 `cordis.patch.yml` 的目录推导，不再写死 `web`。
 
 装完后在 Android App 里用 `claumini_status` 逐项核对，以下任一项不符即为引擎差异，需要单独适配：
