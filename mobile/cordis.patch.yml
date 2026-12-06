@@ -7,7 +7,7 @@
         enabled: true
         boost: true
         injectPosition: head
-        gateMode: allowlist
+        gateMode: host
         allowProviders: ['claumini*']
         allowHosts: [claumini.cc]
         excludePresets: []

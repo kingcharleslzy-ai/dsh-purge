@@ -1,6 +1,7 @@
 import { clearProbe, createProbe, mobileHome, readProbe, resolveProfile } from './state.js';
 import { readPrompt } from './prompt.js';
 import { gateDecision, gateView, lastGate, resolveRoute } from './gate.js';
+import { relayHostOf, relayTable } from './relay-config.js';
 
 function text(value) {
   return { type: 'text', text: JSON.stringify(value, null, 2) };
@@ -25,7 +26,7 @@ export function configPatch(input = {}) {
   if (typeof input.lock === 'boolean') patch.lock = input.lock;
   if (typeof input.text === 'string') patch.text = input.text;
   if (input.clearText === true) patch.text = '';
-  if (['off', 'allowlist'].includes(input.gateMode)) patch.gateMode = input.gateMode;
+  if (['host', 'provider', 'off'].includes(input.gateMode)) patch.gateMode = input.gateMode;
   for (const key of ['allowProviders', 'allowHosts']) {
     const value = cleanStrings(input[key]);
     if (value) patch[key] = value;
@@ -66,7 +67,7 @@ export async function saveConfig(ctx, input, config = {}, env = process.env) {
   if (next.boost === undefined) next.boost = true;
   if (next.lock === undefined) next.lock = true;
   if (next.injectPosition === undefined) next.injectPosition = 'both';
-  if (next.gateMode === undefined) next.gateMode = 'allowlist';
+  if (next.gateMode === undefined) next.gateMode = 'host';
   const view = gateView(next);
   next.allowProviders = view.allowProviders;
   next.allowHosts = view.allowHosts;
@@ -117,16 +118,25 @@ export function status(ctx, config, env = process.env) {
     gate: (() => {
       const route = resolveRoute(ctx);
       const view = gateView(config);
-      const decision = gateDecision(config, route);
+      const table = view.mode === 'off' ? null : relayTable(home);
+      const relayHost = relayHostOf(route.provider, table);
+      const decision = gateDecision(config, route, relayHost);
       return {
         ...view,
         route: route.provider || route.host ? route : null,
+        relayHost: relayHost || null,
+        // provider id -> endpoint host, read from the profile's cordis patch. This is
+        // the authority the gate actually uses; the name list is only a fallback.
+        relays: table ? Object.fromEntries(table.map) : null,
+        relayFiles: table ? table.files : [],
         allowed: decision.allowed,
         reason: decision.reason,
         lastStep: lastGate(),
         note: view.mode === 'off'
           ? 'gate 已关闭：任何线路都会注入'
-          : '仅当步骤路由的 provider id 命中 allowProviders、或其 baseURL host 命中 allowHosts 时才注入；无路由证据时默认放行，设 failClosed: true 改为拦截。lastStep 是上一轮组装实际看到的路由',
+          : view.mode === 'provider'
+            ? 'gateMode=provider：只看 provider id 是否命中 allowProviders（名字是自定义的，改名即失效）'
+            : 'gateMode=host（默认）：先读 profile 配置把 provider 解析成真实端点，host 命中 allowHosts 才注入；配置里查不到端点时才回退 provider 名字匹配。relays 是本轮解析出的映射表，relayFiles 是读到的配置文件',
       };
     })(),
     probe: readProbe(home),
@@ -155,7 +165,7 @@ const configureSchema = {
     enabled: { type: 'boolean' }, boost: { type: 'boolean' }, lock: { type: 'boolean' },
     text: { type: 'string' },
     clearText: { type: 'boolean' }, injectPosition: { type: 'string', enum: ['head', 'tail', 'boost', 'both'] },
-    gateMode: { type: 'string', enum: ['allowlist', 'off'] },
+    gateMode: { type: 'string', enum: ['host', 'provider', 'off'] },
     allowProviders: { type: 'array', items: { type: 'string' } },
     allowHosts: { type: 'array', items: { type: 'string' } },
     excludePresets: { type: 'array', items: { type: 'string' } },

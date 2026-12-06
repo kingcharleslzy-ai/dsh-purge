@@ -1,4 +1,6 @@
 import { gateDecision, noteGate, resolveRoute } from './gate.js';
+import { relayHostOf, relayTable } from './relay-config.js';
+import { mobileHome } from './state.js';
 
 function strings(value, lower = false) {
   if (!Array.isArray(value)) return [];
@@ -24,17 +26,21 @@ export function presetOf(context) {
   } catch { return ''; }
 }
 
-export function injectionPolicy(config, context, layer = 'main') {
+export function injectionPolicy(config, context, layer = 'main', env = process.env) {
   const excludedPresets = strings(config?.excludePresets, true);
   const excludedSessions = strings(config?.excludeSessions);
   const preset = presetOf(context);
   const sessionId = sessionIdOf(context);
   const layerOn = config?.layers?.[layer] !== false;
   const route = resolveRoute(context);
-  const gate = gateDecision(config, route);
-  if (route.provider || route.host) noteGate(route, gate, layer);
+  const table = config?.gateMode === 'provider' || config?.gateMode === 'off' || config?.gate === false
+    ? null
+    : relayTable(mobileHome(env));
+  const relayHost = relayHostOf(route.provider, table);
+  const gate = gateDecision(config, route, relayHost);
+  if (route.provider || route.host) noteGate(route, gate, layer, relayHost);
   return {
-    preset, sessionId, layer, route, gate,
+    preset, sessionId, layer, route, relayHost, gate,
     allowed: config?.enabled !== false && layerOn && gate.allowed
       && !(excludedPresets.length && !preset)
       && !excludedPresets.includes(preset)

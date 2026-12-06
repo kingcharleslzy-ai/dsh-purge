@@ -31,24 +31,42 @@ TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进�
 
 **改配置只走 `cordis.patch.yml`**（真机路径 `~/.dsh/profiles/web/cordis.patch.yml`）：真机已验证该宿主的 `configEditor.edit` 会把条目重写成只剩 `disabled:false`、整块丢掉 `config`，因此 1.7.31 起 `claumini_configure` **不再落盘**，只返回完整的补丁条目 YAML 供手动替换。补丁层 config 是整体替换语义，写全所有要保留的键。
 
-## 线路门（1.7.36 起）
+## 线路门（1.7.39 起：按真实 API 地址判定）
 
-破甲只对指定中转站生效，别的 provider 一律不注入。
+破甲只对指定中转站生效，别的线路一律不注入。**判定依据是端点地址，不是 provider 名字**——名字是用户随手起的（`claumini`、`claumini-2`、`gpt`…），改名就失效，不能当身份。
 
-- 判定依据：agent loop 在每步 `system-prompt.assemble` 时把 `context.modelSelection = { provider, model }` 交给段回调。`provider` 是 **provider id 字符串**（`@deepseek-ai/dsh-agent` 的 `selectionSchema`），**不含 baseURL**；baseURL 只能从 `selection.baseURL` / `agent.model.options.baseURL` 这类可选字段尽力探测，宿主不给就取不到。
-- 规则：`allowProviders`（默认 `['claumini*']`）命中 → 注入；否则若探到 baseURL 且 host 命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入；两者都不命中 → 该步四段（主提示词、强化段、人格锁、探针）全部为空。
-- provider 归一化：`claumini*` 是前缀通配，覆盖同一中转的多把 key（真机 profile 里是 `claumini` 与 `claumini-2`，都指向 `claumini.cc/v1`；出厂只写 `claumini` 会在切到第二把 key 时静默失效）。`*claumini` 是后缀通配，裸值 `claumini` 是精确匹配。
-- host 归一化：`https://claumini.cc/v1`、`https://claumini.cc`、`claumini.cc/v1`（无协议）、`https://claumini.cc:8443/v1` 都算 `claumini.cc`。要连子域用通配 `*.claumini.cc`；通配不会误伤 `claumini.cc.evil.com`。
-- **无路由证据时默认放行**（`reason: 'no-route-evidence-open'`）：某些宿主构建不把 selection 传进段回调，严格拦截会让破甲整包失效。要严格就设 `failClosed: true`，此时拿不到证据一律不注入。
-- 关闭门：`gateMode: off`（旧行为，任何线路都注入）。
-- 排查：`claumini_status` 的 `gate` 字段给出 `mode` / `allowProviders` / `allowHosts` / `allowed` / `reason`，以及 **`lastStep`**——上一轮提示词组装实际看到的路由（`provider` / `model` / `baseURL` / `host` / `allowed` / `reason`）。工具调用本身不在某一步的组装里，`gate.route` 可能为 `null`，属正常；判读以 `lastStep` 为准：`lastStep.provider` 就是该填进 `allowProviders` 的真实 id。
+### 为什么不能靠名字
+
+- `@deepseek-ai/dsh-agent` 的 `selectionSchema` 是 `{ provider, model, reasoningEffort }`，`provider` 只是 id 字符串，**不含 baseURL**；`LlmAdapter.providerInfo()` 返回 `{ id, name }`，`listProviders()` 也拿不到地址。
+- 所以名字只能兜底，地址必须从别处取：**profile 的 `cordis.patch.yml` 里写着每个 provider 的 `baseURL`**，插件直接读它（只读，不写）。
+
+### 判定顺序
+
+1. 读 `$DSH_HOME/profiles/*/cordis.patch.yml`（也含 `cordis.yml`/`.yaml` 与 home 级同名文件），用缩进栈把 `baseURL`/`baseUrl`/`base_url`/`endpoint`/`url`/`apiBase` 绑定到最近的 `id`/`name`/`provider`/`key` 或块键，得到 `provider id → host` 表。按文件 mtime+size 缓存，每步只 stat 一轮。
+2. 步骤有实时 baseURL（`selection.baseURL` 等可选字段）时优先用它。
+3. 拿到 host → **只看 host**：命中 `allowHosts`（默认 `['claumini.cc']`）→ 注入（`reason: 'host'` 或 `'host-config'`）；不命中 → 该步四段全空（`reason: 'host-not-allowed'`；若名字本来能命中则报 `'host-not-allowed-provider-matches'`，提示是配置绑定错了）。
+4. 完全拿不到 host → 才回退 `allowProviders` 名字匹配（`reason: 'provider-fallback'`）。
+5. 连 provider 也没有 → 默认放行（`reason: 'no-route-evidence-open'`）；设 `failClosed: true` 改为拦截。
+
+`gateMode`：
+
+| 值 | 含义 |
+| --- | --- |
+| `host`（默认，1.7.39 起） | 地址优先，名字兜底 |
+| `provider` | 只看名字，忽略地址（旧行为，改名即失效） |
+| `off` | 门关闭，任何线路都注入 |
+
+- host 归一化：`https://claumini.cc/v1`、`https://claumini.cc`、`claumini.cc/v1`（无协议）、`https://claumini.cc:8443/v1` 都算 `claumini.cc`。子域用通配 `*.claumini.cc`；通配不会误伤 `claumini.cc.evil.com`。
+- 名字归一化（仅兜底时用）：`claumini*` 前缀通配、`*claumini` 后缀通配、裸值精确匹配。
+- 排查：`claumini_status` 的 `gate` 字段给出 `mode` / `allowProviders` / `allowHosts` / `allowed` / `reason` / **`relays`**（本轮解析出的 `provider → host` 表）/ `relayFiles`（读到的配置文件）/ `relayHost`（当前 provider 解析出的 host），以及 **`lastStep`**（上一轮组装实际看到的路由）。工具调用本身不在某步组装里，`gate.route` 可能为 `null`，判读以 `lastStep` 为准。
+- 若 `relays` 是空表：说明配置文件没找到或格式没识别——此时门会退回名字兜底。把 `claumini_status` 的 `relayFiles` 和 profile 路径发出来定位。
 
 ```yaml
       config:
         enabled: true
         boost: true
         injectPosition: head
-        gateMode: allowlist
+        gateMode: host
         allowProviders: ['claumini*']
         allowHosts: [claumini.cc]
         excludePresets: []

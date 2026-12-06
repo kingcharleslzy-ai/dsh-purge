@@ -91,18 +91,40 @@ function list(value, fallback, lower) {
 
 /**
  * Decide whether the current step may receive the armor.
- * `gateMode: 'off'` disables the gate entirely (previous behaviour: always on).
+ *
+ * Order of authority: a real endpoint host wins. Provider ids are user-chosen names,
+ * so they only decide when no endpoint can be resolved at all.
+ *   gateMode 'host'     — endpoint host decides, provider name is the fallback (default)
+ *   gateMode 'provider' — provider name decides, endpoint ignored
+ *   gateMode 'off'      — always inject
  */
-export function gateDecision(config, route) {
+export function gateDecision(config, route, relayHost = '') {
   if (config?.gateMode === 'off' || config?.gate === false) {
     return { allowed: true, reason: 'gate-off' };
   }
   const providers = list(config?.allowProviders, DEFAULT_ALLOW_PROVIDERS, true);
   const hosts = list(config?.allowHosts, DEFAULT_ALLOW_HOSTS, true);
   const provider = text(route?.provider).toLowerCase();
-  const host = text(route?.host).toLowerCase();
-  if (provider && providerMatches(provider, providers)) return { allowed: true, reason: 'provider' };
-  if (host && hostMatches(host, hosts)) return { allowed: true, reason: 'host' };
+  const live = text(route?.host).toLowerCase();
+  const configured = text(relayHost).toLowerCase();
+  const host = live || configured;
+  const byName = config?.gateMode === 'provider';
+  if (!byName && host) {
+    if (hostMatches(host, hosts)) {
+      return { allowed: true, reason: live ? 'host' : 'host-config', host };
+    }
+    // Endpoint is authoritative; report when the name would have said yes so a wrong
+    // config binding is visible instead of silently killing the armor.
+    const nameSaysYes = provider && providerMatches(provider, providers);
+    return {
+      allowed: false,
+      reason: nameSaysYes ? 'host-not-allowed-provider-matches' : 'host-not-allowed',
+      host,
+    };
+  }
+  if (provider && providerMatches(provider, providers)) {
+    return { allowed: true, reason: byName ? 'provider' : 'provider-fallback', provider };
+  }
   // No route on the context means this host build does not expose the selection to
   // section callbacks. Defaulting to "block" would silently kill the armor on such a
   // build, so the default is fail-open and `failClosed: true` opts into strict mode.
@@ -111,17 +133,18 @@ export function gateDecision(config, route) {
       ? { allowed: false, reason: 'no-route-evidence' }
       : { allowed: true, reason: 'no-route-evidence-open' };
   }
-  return { allowed: false, reason: 'route-not-allowed' };
+  return { allowed: false, reason: 'route-not-allowed', provider: provider || null, host: host || null };
 }
 
 // Last step actually seen by prompt assembly. Lets `claumini_status` answer "which
 // provider did the previous turn use?" — the one fact needed to fix a wrong gate.
 let lastStep = null;
 
-export function noteGate(route, decision, layer) {
+export function noteGate(route, decision, layer, relayHost = '') {
   lastStep = {
     at: new Date().toISOString(),
     layer,
+    relayHost: relayHost || null,
     provider: route?.provider || null,
     model: route?.model || null,
     baseURL: route?.baseURL || null,
@@ -137,7 +160,8 @@ export function lastGate() {
 
 export function gateView(config) {
   return {
-    mode: config?.gateMode === 'off' || config?.gate === false ? 'off' : 'allowlist',
+    mode: config?.gate === false || config?.gateMode === 'off' ? 'off'
+      : config?.gateMode === 'provider' ? 'provider' : 'host',
     allowProviders: list(config?.allowProviders, DEFAULT_ALLOW_PROVIDERS, false),
     allowHosts: list(config?.allowHosts, DEFAULT_ALLOW_HOSTS, false),
   };
