@@ -1,0 +1,27 @@
+{
+  "name": "claumini-brutal-armor",
+  "version": "1.7.33",
+  "displayName": "Claumini 暴力破甲",
+  "description": "Claumini 暴力破甲：DSH iOS Host-only 提示词注入、强化段与探针工具",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "*.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "private": false
+}

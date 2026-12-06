@@ -91,7 +91,25 @@
 
 <a id="c-unknown"></a>
 
-## 6. 已知未知与不适用（写报告时照抄这一节）
+## 6. iOS 原生 App（Claumini 暴力破甲）
+
+| 项 | 值 |
+| --- | --- |
+| 包 | `claumini-brutal-armor`（显示名 **Claumini 暴力破甲**），源码在 `mobile/`，TGZ 文件名 `claumini-brutal-armor-<version>.tgz` |
+| 加载入口 | `mobile/cordis.patch.yml` → `mobile/index.js`，不加载根包 `cordis.patch.yml`、`client.js` 或 `lib/index.js` |
+| 能力 | 主提示词、强化段、首尾双钉、人格锁定、30 分钟探针、`claumini_status/probe/configure` 三个 Host 工具 |
+| 明确不包含 | 74 条宿主补丁、权限修改、`.node` 二进制、Web UI、红队模块、外部进程、更新器、自动重启 |
+| 兼容状态 | iPhone 原生 DSH **1.7.33 真机已验收**（2026-12-06，deepseek-v4.1-flash）：nonce 回显、双钉 token 实测、三工具调用、人格锁定后目标请求正常执行。iPad 未测 |
+
+- iOS App 是否提供 `systemPrompt`、`tools`、`configEditor` 服务，以及这些服务的实际参数与生命周期，必须在目标手机上看 `claumini_status`；桌面 0.2.2-rc.5 的通过结果不能替代真机结论。
+- 安装只走目标 App 实际提供的插件入口；如果安装器不接受本地 TGZ，使用该版本支持的 HTTPS 安装源。不要用根包 TGZ，也不要执行桌面 `apply` / `revert` / `rollback`。
+- 主提示词只读现有 `$DSH_HOME/prompt-inject.md`，没有该文件时使用包内默认正文；启动不创建、不重写用户提示词。只有显式调用探针工具才写 `probe.json`，只有显式调用配置工具才经 `configEditor` 保存。
+- 卸载或禁用只撤销内存中的 section 和工具注册，保留 `prompt-inject.md`、`probe.json` 及其他用户数据；移动包不提供数据清除工具。
+- 真机验收按 [IOS.md](IOS.md#验收) 执行；`hostApiVerified` 固定为 `false` 是“没有内置真机自证”，不是运行失败。只有在目标手机确认服务齐全、提示词 `present: true` 且探针 nonce 原样回显后，才能另写验收记录；此前不得把移动包写成 `compatible`。
+
+<a id="c-unknown"></a>
+
+## 7. 已知未知与不适用（写报告时照抄这一节）
 
 - `unknown` 不等于可用：rc.4、alpha.2、premium、NEXT 家族、第三方桌面都属未验证。
 - 不适用（na）只指**该家族完全未安装**；已安装但组件缺失、YAML 损坏、读取失败都要继续排查。

@@ -1,0 +1,11 @@
+# Claumini 暴力破甲 — standalone iOS Host-only bundle. No Web UI, host patcher, updater or child process.
+- insert:
+    - id: claumini-brutal-armor
+      name: claumini-brutal-armor
+      inject: [systemPrompt, tools]
+      config:
+        enabled: true
+        boost: true
+        injectPosition: head
+        excludePresets: []
+        excludeSessions: []

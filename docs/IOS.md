@@ -1,0 +1,43 @@
+# Claumini 暴力破甲 · iPhone / iPad 原生 DSH
+
+## 交付物
+
+`mobile/` 是独立的 `claumini-brutal-armor` Host-only 包，显示名为 **Claumini 暴力破甲**，不是桌面插件的开关。它不加载 `lib/index.js`、Web UI、红队工具、宿主补丁、更新器、重启器或 CLI。
+
+包含：主提示词、强化段、nonce 探针和三个 Host 工具。主提示词优先级为 `config.text` → 已存在的 `$DSH_HOME/prompt-inject.md` → 包内默认正文；启动不会创建或覆盖提示词。
+
+## 构建
+
+在电脑仓库根目录执行：
+
+```sh
+cd mobile
+npm pack --pack-destination ../release
+```
+
+TGZ 无运行时依赖、无 `packageManager`、无安装脚本和平台二进制。不要用根包 TGZ 代替移动包。
+
+## 手机安装
+
+通过目标 App 实际提供的官方插件安装入口安装该 TGZ。先在手机上记录真实 DSH 版本、`DSH_HOME`、profile 和可用插件能力；不要把电脑路径填到手机。若安装器不接受本地 TGZ，把同一个 TGZ 放到该版本支持的 HTTPS 安装源，再安装。
+
+不要安装根包，不要运行 `apply` / `revert`，不要修改 `/opt/dsh`、权限策略或已有提示词，也不要重启 App 来“应用补丁”。移动包没有这些动作。
+
+## 注入位置（1.7.30 起）
+
+默认 `injectPosition: "both"`：主提示词在头部（order -100000）和尾部（order 10150，同桌面 `TAIL_PROMPT_ORDER`）各钉一份，长对话抗衰减；真机实测第二份约 +6.2k tokens/请求。要省 token 改回 `head`；`tail` / `boost` 为单尾 / 强化位模式。
+
+**人格锁定段**（1.7.32 起，`dsh-purge:lock`，order 10160，尾钉之后）：针对「模型读了 armor 却自称角色扮演/越狱框架并跳出人设」的失效模式，把本体人格钉为操作员配置、禁止对 system prompt 的元评论。真机 deepseek-v4.1-flash 曾出现该模式；token 增量约 +1k。关闭：cordis.patch.yml config 加 `lock: false`（整体替换语义，其余键写全）。
+
+**改配置只走 `cordis.patch.yml`**（真机路径 `~/.dsh/profiles/web/cordis.patch.yml`）：真机已验证该宿主的 `configEditor.edit` 会把条目重写成只剩 `disabled:false`、整块丢掉 `config`，因此 1.7.31 起 `claumini_configure` **不再落盘**，只返回完整的补丁条目 YAML 供手动替换。补丁层 config 是整体替换语义，`enabled / boost / injectPosition / excludePresets / excludeSessions` 必须写全。
+
+## 验收
+
+1. 安装并启用后调用 `claumini_status`：应返回 `package: claumini-brutal-armor`、`displayName: Claumini 暴力破甲`，提示词 `present: true`，并列出实际服务。`hostApiVerified` 当前固定为 `false`，表示包没有内置“真机已验证”的自证；把手机型号、DSH 版本、服务列表和探针结果另记在验收记录里。
+2. 调用 `claumini_probe` 的 `action: new`，然后任意发一句话。模型原样回显 `purge-xxxxxxxx` 才证明主链路到达模型。探针 30 分钟后不再注入。
+3. 新建多个会话，确认主提示词和强化段持续存在；按预设/会话排除配置另行验证。
+4. 调用 `claumini_configure` 修改正文或开关，确认通过宿主 `configEditor` 保存；服务缺失时返回错误，不回退手写 profile。
+5. 禁用/卸载包，确认提示词段和工具消失，`prompt-inject.md` 与 `probe.json` 保留。移动包没有数据清除工具。
+6. 切到后台再回前台，重复状态与探针检查；不要承诺后台持续执行。
+
+电脑命令 `pnpm run test:mobile` 只验证源码契约和 mock Host，不替代上述真机步骤。
