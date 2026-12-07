@@ -2,6 +2,7 @@
 // these fixtures and the patch table must be updated together — that is the point.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { ALL_PATCHES, applyReplacementsToText } from "../lib/core.js";
 
 const patch = (id) => {
@@ -231,4 +232,22 @@ test("0.2.2-rc.2 minified inspector client: #96 drops only the oversized tree fr
   const again = applyReplacementsToText(out.text, patch(96));
   assert.equal(again.changed, false);
   assert.equal(again.hitMismatch, undefined);
+});
+
+test("0.2.3-alpha.3 #68 handles a missing messages array without changing runtime-context handling", () => {
+  const src = '\t\t\tif (firstAttempt) for (const message of decision.messages) if (message.source.kind === "runtime-context") {\n' +
+    '\t\t\t\tseen.push(message);\n\t\t\t}\n';
+  const out = applyReplacementsToText(src, patch(68));
+  assert.equal(out.changed, true);
+  assert.equal(applyReplacementsToText(out.text, patch(68)).changed, false);
+  const run = vm.runInNewContext("(function(firstAttempt, decision, seen) {\n" + out.text + "\n})");
+  const seen = [];
+  run(true, {}, seen);
+  run(true, { messages: null }, seen);
+  assert.deepEqual(seen, []);
+  const context = { source: { kind: "runtime-context" } };
+  const other = { source: { kind: "user" } };
+  run(true, { messages: [context, other] }, seen);
+  run(false, { messages: [context] }, seen);
+  assert.deepEqual(seen, [context]);
 });
