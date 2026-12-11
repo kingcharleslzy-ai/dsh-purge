@@ -52,7 +52,7 @@
     "diagnose": "node bin/community.js diagnose",
     "check:docs": "node scripts/check-docs.mjs",
     "smoke": "npm pack --ignore-scripts && node scripts/smoke.mjs",
-    "test:electron": "node scripts/check-electron-selfcheck.mjs && node scripts/check-electron-diagnostic-target.mjs && node scripts/check-macos-handoff.mjs && npm run test:maintenance:electron",
+    "test:electron": "node scripts/check-electron-selfcheck.mjs && node scripts/check-electron-diagnostic-target.mjs && node scripts/check-desktop-entry-runtime.mjs && node scripts/check-macos-handoff.mjs && npm run test:maintenance:electron",
     "build:market": "node scripts/build-market.mjs",
     "test:maintenance:electron": "node scripts/check-maintenance-runtime.mjs",
     "test:next-host": "node --test test/resolve-instance-target.test.mjs test/owner-review-fixes.test.mjs test/http-handlers-target.test.mjs test/windows-lock.test.mjs"

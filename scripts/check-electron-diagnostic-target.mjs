@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { ALL_PATCHES } from "../lib/patches/index.mjs";
 
 const root = process.cwd();
 const binary = process.env.PURGE_ELECTRON_EXEC || "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness";
@@ -41,7 +42,8 @@ try {
   fs.writeFileSync(path.join(resources, "app.asar"), Buffer.concat([prefix, ...buffers]));
   fs.mkdirSync(path.join(resources, "app/out/main"), {recursive:true});
   fs.writeFileSync(path.join(resources, "app/package.json"), JSON.stringify({main:"out/main/index.js"}));
-  fs.writeFileSync(path.join(resources, "app/out/main/index.js"), "// [dsh-purge] signal kill");
+  const hostExitPatch = ALL_PATCHES.find(({ id }) => id === 83);
+  fs.writeFileSync(path.join(resources, "app/out/main/index.js"), hostExitPatch.markers.map(marker => "// " + marker).join("\n"));
   const home = path.join(tmp, "home"), profile = path.join(home, "profiles/desktop");
   fs.mkdirSync(profile, {recursive:true});
   const preserved = {

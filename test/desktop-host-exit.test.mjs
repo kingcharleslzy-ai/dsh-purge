@@ -6,39 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { ALL_PATCHES, applyPatches, applyReplacementsToText, patchStatus } from "../lib/core.js";
+import { official, old83, oldBoth } from "./fixtures/desktop-host-exit.mjs";
 
 const patch = ALL_PATCHES.find(({ id }) => id === 83);
-const prefix = [
-  '		child.on("message", (message) => {',
-  '			if (message.type === "starting") this.runId = message.runId;',
-  '			else if (message.type === "ready") this.readyResolve({',
-  '				url: message.url,',
-  '				injections: message.injections',
-  '			});',
-  '		});',
-].join("\n");
-const closeStart = [
-  '		this.exitPromise = new Promise((resolve) => {',
-  '			child.once("close", (code) => {',
-  '				const suffix = this.stderr.trim() === "" ? "" : `: ${this.stderr.trim()}`;',
-].join("\n");
-const stopped = '				else this.fail(/* @__PURE__ */ new Error(`dsh desktop host stopped${suffix}`));';
-const nonzero = '				if (code !== 0) this.fail(/* @__PURE__ */ new Error(`dsh desktop host exited with ${String(code)}${suffix}`));';
-const closeEnd = ['				resolve();', '			});', '		});'].join("\n");
-const official = [prefix, closeStart, nonzero.replace("code !== 0", "code !== 0 && code !== null"), stopped, closeEnd].join("\n");
-const legacy = [
-  prefix,
-  closeStart.replace("(code)", "(code, signal)"),
-  '				// [dsh-purge] signal kill (code===null, 任何 signal 杀) 静默 resolve,不走 fail → 不写 crash log 不弹对话框',
-  '				if (code === null || signal) { resolve(); return; }',
-];
-const old83 = [...legacy, nonzero, stopped, closeEnd].join("\n");
-const oldBoth = [
-  ...legacy,
-  '				// [dsh-purge] close no-fail v2: code=0 正常退出不报错,只有真正非 0 exit 才弹对话框',
-  nonzero,
-  closeEnd,
-].join("\n");
 
 function startHost(source, stderr = "") {
   const child = new EventEmitter();
