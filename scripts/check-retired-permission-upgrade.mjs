@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   mkdtemp,
+  realpath,
   mkdir,
   readFile,
   writeFile,
@@ -39,7 +40,11 @@ try {
   await writeFile(file, old);
   const report = await patchStatusDetail(base, []);
   assert.equal(report.legacyPermissions.status, "pending");
-  assert.equal(report.legacyPermissions.message, file);
+  // macOS /var aliases and Windows 8.3 temp paths can name the same file.
+  assert.equal(
+    await realpath(report.legacyPermissions.message),
+    await realpath(file),
+  );
   await backupAll(base);
   assert.equal(await readFile(bak, "utf8"), clean);
   await revertAll(base);
