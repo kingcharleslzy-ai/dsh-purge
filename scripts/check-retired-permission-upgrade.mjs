@@ -90,27 +90,51 @@ try {
   await writeFile(forbidden,old); await writeFile(forbidden+".dshpurge.bak",clean);
   await assert.rejects(revertAll(scope),/outside allowed/);
   assert.equal(await readFile(forbidden,"utf8"),old);
-  const store = path.join(root, "global", "node_modules", ".pnpm");
-  const virtualScope = path.join(store, "@deepseek-ai+dsh@0.2.2-rc.5", "node_modules", "@deepseek-ai");
-  const cli = path.join(virtualScope, "dsh");
-  await mkdir(cli, { recursive: true });
-  await writeFile(path.join(cli, "package.json"), JSON.stringify({ name: "@deepseek-ai/dsh", version: "0.2.2-rc.5" }));
-  const name = "dsh-sandbox-local";
-  const dependency = path.join(store, "@deepseek-ai+" + name + "@0.2.2", "node_modules", "@deepseek-ai", name);
-  const manifest = path.join(dependency, "package.json");
-  const entry = path.join(dependency, "lib", "index.js");
-  await mkdir(path.dirname(entry), { recursive: true });
-  await symlink(dependency, path.join(virtualScope, name), linkType);
-  await writeFile(manifest, JSON.stringify({ name: "@deepseek-ai/" + name }));
-  await writeFile(entry, old);
-  await writeFile(entry + ".dshpurge.bak", clean);
-  assert.equal((await patchStatusDetail(virtualScope, [])).legacyPermissions?.status, "pending");
-  await revertAll(virtualScope);
-  assert.equal(await readFile(entry, "utf8"), clean);
-  await writeFile(entry, old);
-  await writeFile(manifest, JSON.stringify({ name: "unrelated" }));
-  await assert.rejects(revertAll(virtualScope));
-  assert.equal(await readFile(entry, "utf8"), old);
+  for (const kind of [".pnpm", ".mise"]) for (const layout of ["slot", "hoisted", "public"]) {
+    const store = path.join(root, layout + kind, "node_modules", kind);
+    const cliScope = path.join(store, "@deepseek-ai+dsh@0.2.2-rc.5", "node_modules", "@deepseek-ai");
+    const cli = path.join(cliScope, "dsh");
+    const virtualScope = layout === "slot" ? cliScope : path.join(store, "node_modules", "@deepseek-ai");
+    await mkdir(cli, { recursive: true });
+    await writeFile(path.join(cli, "package.json"), JSON.stringify({ name: "@deepseek-ai/dsh", version: "0.2.2-rc.5" }));
+    await mkdir(virtualScope, {recursive:true});
+    if (layout !== "slot") {
+      const scope = layout === "public" ? path.join(path.dirname(store), "@deepseek-ai") : virtualScope;
+      await mkdir(scope, {recursive:true});
+      await symlink(cli, path.join(scope,"dsh"), linkType);
+    }
+    const name = "dsh-sandbox-local";
+    const dependency = path.join(store, "@deepseek-ai+" + name + "@0.2.2", "node_modules", "@deepseek-ai", name);
+    const manifest = path.join(dependency, "package.json");
+    const entry = path.join(dependency, "lib", "index.js");
+    await mkdir(path.dirname(entry), { recursive: true });
+    await symlink(dependency, path.join(virtualScope, name), linkType);
+    await writeFile(manifest, JSON.stringify({ name: "@deepseek-ai/" + name }));
+    await writeFile(entry, old);
+    await writeFile(entry + ".dshpurge.bak", clean);
+    assert.equal((await patchStatusDetail(virtualScope, [])).legacyPermissions?.status, "pending");
+    await backupAll(virtualScope);
+    assert.equal(await readFile(entry, "utf8"), old);
+    await backupAll(virtualScope);
+    assert.equal(await readFile(entry + ".dshpurge.bak", "utf8"), clean);
+    await revertAll(virtualScope);
+    await revertAll(virtualScope);
+    assert.equal(await readFile(entry, "utf8"), clean);
+    await writeFile(entry, old);
+    await writeFile(manifest, JSON.stringify({ name: "unrelated" }));
+    await assert.rejects(revertAll(virtualScope));
+    assert.equal(await readFile(entry, "utf8"), old);
+    await writeFile(manifest, JSON.stringify({ name: "@deepseek-ai/" + name }));
+    await writeFile(path.join(cli, "package.json"), JSON.stringify({ name: "other-cli" }));
+    await assert.rejects(backupAll(virtualScope));
+    assert.equal(await readFile(entry, "utf8"), old);
+    await writeFile(path.join(cli, "package.json"), JSON.stringify({ name: "@deepseek-ai/dsh" }));
+    await rm(path.join(virtualScope, name));
+    await symlink(outside, path.join(virtualScope, name), linkType);
+    await assert.rejects(backupAll(virtualScope), /outside allowed/);
+    assert.equal(await readFile(forbidden,"utf8"),old);
+    assert.equal(await readFile(settings,"utf8"),'{"chosen":"workspace-write"}');
+  }
   console.log(
     "PASS: official module restored byte-for-byte, second run, missing backup, independent edit, profile intact",
     process.platform,
