@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { official as hostExitFixture } from "../test/fixtures/desktop-host-exit.mjs";
 import { removeTreeNoFollowSync } from "../lib/remove-tree.js";
 if (!process.versions.electron) {
   const binary =
@@ -37,7 +38,9 @@ if (!process.versions.electron) {
     fs.writeFileSync(prompt, "unchanged prompt");
     const { ALL_PATCHES, applyPatches, patchStatus, patchDrift, targetFiles } =
       await import("../lib/core.js");
-    const patches = ALL_PATCHES.filter((p) => [82, 83, 84].includes(p.id));
+    const patches = ALL_PATCHES.filter((p) => [82, 83].includes(p.id));
+    const profileFallback = patches.find(({ id }) => id === 82);
+    const original = [profileFallback.replacements[0].pattern, hostExitFixture].join("\n");
     const reports = [];
     for (const layout of [
       "main.js",
@@ -54,10 +57,6 @@ if (!process.versions.electron) {
         path.join(app, "package.json"),
         JSON.stringify({ main: layout }),
       );
-      const original = patches
-        .filter((p) => p.id !== 84)
-        .map((p) => p.replacements[0].pattern)
-        .join("\n");
       fs.writeFileSync(file, original);
       const decoy = path.join(app, "unused.js");
       fs.writeFileSync(decoy, "DO NOT CHANGE");
@@ -69,7 +68,7 @@ if (!process.versions.electron) {
       );
       assert.deepEqual(
         await patchStatus(host, patches, { dshHome: home, surface: "desktop" }),
-        { 82: "applied", 83: "applied", 84: "applied" },
+        { 82: "applied", 83: "applied" },
       );
       assert.equal(
         (await patchDrift(host, patches, { dshHome: home, surface: "desktop" }))
