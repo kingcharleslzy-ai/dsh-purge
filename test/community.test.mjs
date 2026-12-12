@@ -651,3 +651,46 @@ test("an installer can initialize a fresh profile manifest", async t => {
   await fixture.manager.install(fixture.candidate);
   assert.deepEqual(JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles, [PACKAGE]);
 });
+
+test('missing shipped file after a successful install rolls back before registration', async t => {
+  const f = setup();
+  t.after(f.close);
+  fs.rmSync(f.root, {recursive:true});
+  const manifest = path.join(f.profile,'package.json');
+  const original = JSON.stringify({dependencies:{'unrelated-plugin':'keep'},dsh:{profile:{bundles:['unrelated-plugin']}}});
+  fs.writeFileSync(manifest,original);
+  const other = path.join(f.profile,'node_modules/unrelated-plugin');
+  fs.mkdirSync(other,{recursive:true});
+  fs.writeFileSync(path.join(other,'index.js'),'leave alone');
+  const pack = path.join(f.home,'candidate/package');
+  fs.writeFileSync(path.join(pack,'required.txt'),'fixture');
+  execFileSync('tar',['-czf',f.candidate,'-C',path.dirname(pack),'package']);
+  f.manager.installer = async () => {
+    fs.mkdirSync(f.root,{recursive:true});
+    fs.copyFileSync(path.join(pack,'package.json'), path.join(f.root,'package.json'));
+    const changed = JSON.parse(original);
+    changed.dependencies[PACKAGE] = 'file:candidate';
+    fs.writeFileSync(manifest,JSON.stringify(changed));
+  };
+  await assert.rejects(f.manager.install(f.candidate), /required\.txt.*ENOENT.*安装前依赖、安装与清单已恢复/);
+  assert.equal(fs.existsSync(f.root),false);
+  assert.equal(fs.readFileSync(manifest,'utf8'),original);
+  assert.equal(fs.readFileSync(path.join(other,'index.js'),'utf8'),'leave alone');
+  assert.equal(fs.readFileSync(path.join(f.profile,'cordis.patch.yml'),'utf8'),'PRIVATE CURRENT SETTINGS');
+  assert.equal(fs.readFileSync(path.join(f.home,'prompt-inject.md'),'utf8'),'PRIVATE USER PROMPT');
+});
+
+test('backup copy failure preserves file error and never starts the installer', async t => {
+  const f = setup();
+  t.after(f.close);
+  const copy = fs.copyFileSync;
+  const source = fs.realpathSync(path.join(f.root,'client.js'));
+  t.mock.method(fs,'copyFileSync', (from,...args) => {
+    if (fs.realpathSync(from) === source) throw Error('UNKNOWN copyfile ' + from);
+    return copy(from,...args);
+  });
+  await assert.rejects(f.manager.install(f.candidate), /安装前备份失败.*UNKNOWN copyfile.*client\.js/);
+  assert.equal(f.installs.length,0);
+  assert.equal(fs.readFileSync(source,'utf8'),'original client');
+  assert.equal(f.manager.list().length,0);
+});
