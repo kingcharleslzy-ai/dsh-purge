@@ -84,6 +84,7 @@ Linux CLI/Web 先按 README 下载脚本；只有已在仓库根目录才可用 
 
 ## 5. 解包后无法再次安装
 
+- Windows 更新和回滚都报找不到 `resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs` 时，先检查桌面安装目录。对于已核验的官方 Windows x64 版 0.2.2-rc.5 和 0.3.0-rc.1，Purge 自身的维护入口在目录为空或不存在时，会核对当前 DSH_HOME 下 `dsh-runtimes/dsh-primary-runtime` 的版本和 pnpm 文件摘要。若已手动将 primary-runtime 联接到这份副本，仍须通过相同校验，原联接会保留。通过后只在本次操作中使用临时副本，不会修复桌面安装目录，也不会接管 DSH 自带的插件管理器。校验不通过、目录残缺或旧版插件无法自更新时，请先用对应版本、架构的官方签名安装器恢复运行时。不要把其他版本的目录链接过来。
 - CLI 报 `app/runtime` 下 `pnpm.mjs` 不存在 → 检查当前安装的 `app/runtime` 链接。Windows junction 必须用同 resources 目录下 `runtime` 的**绝对目标**，不能传相对的 `..\runtime`。新安装器会保留旧错误链接后修复；遇到真实目录或其他有效运行时冲突时停止，不删目录内容。
 - 旧更新器尚未加载修复代码时，用独立 Windows 安装入口装新版，不要反复点更新、删锁文件或全局重装 pnpm。
 - 验收顺序必须覆盖：密封宿主安装 → 应用补丁 → 完整退出换包 → 打开解包宿主 → 再次真实安装/升级 → 备份/回滚/重新升级。只在归档还在时测升级，不能证明换包后 CLI 路径仍正确。

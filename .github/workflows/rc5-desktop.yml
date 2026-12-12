@@ -5,6 +5,9 @@ on:
     paths:
       - 'lib/host-layout.js'
       - 'lib/runtime-layout.js'
+      - 'lib/desktop-pnpm.js'
+      - 'lib/run-desktop-pnpm.mjs'
+      - 'scripts/check-desktop-pnpm.mjs'
       - 'scripts/check-rc5-desktop.ps1'
       - '.github/workflows/rc5-desktop.yml'
 permissions:
@@ -21,6 +24,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Inspect the signed rc.5 installation and open its desktop window
         shell: pwsh
         run: ./scripts/check-rc5-desktop.ps1 -Upgrade:('${{ matrix.install }}' -eq 'upgrade')

@@ -20,7 +20,9 @@ if (length) {
   const payload = path.join(root, 'payload.7z');
   const installer = fs.readFileSync(path.join(root, 'installer.exe'));
   fs.writeFileSync(payload, installer.subarray(offset, offset + length), {flag:'wx'});
-  execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*'], {cwd:root});
+  const pnpm = version === '0.3.0-rc.1-win-x64'
+    ? ['resources/runtime/primary-runtime/runtime.json', 'resources/runtime/primary-runtime/dependencies/pnpm/*'] : [];
+  execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*', ...pnpm], {cwd:root});
 }
 const archive = path.join(root, length ? 'resources' : 'DeepSeek Harness.app/Contents/Resources', 'app.asar');
 const bytes = fs.readFileSync(archive);
@@ -47,6 +49,17 @@ for (const [rel, hash] of table) {
   fs.writeFileSync(file, original);
 }
 console.log(version, count, 'full file digests verified, substitution rejected');
+
+if (version === '0.3.0-rc.1-win-x64') {
+  const {readVerifiedPnpm, checkDesktopCli} = await import('../lib/desktop-pnpm.js');
+  const selected = checkDesktopCli(path.join(stage,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'));
+  const home = path.join(root, 'pnpm-test');
+  fs.mkdirSync(path.join(home,'dsh-runtimes'), {recursive:true});
+  fs.renameSync(path.join(root,'resources/runtime/primary-runtime'),path.join(home,'dsh-runtimes/dsh-primary-runtime'));
+  assert.equal(selected,'0.3.0-rc.1');
+  assert.equal(readVerifiedPnpm(home,selected).size,447);
+  assert.throws(() => readVerifiedPnpm(home,'0.2.2-rc.5'), /不匹配/);
+}
 
 if (official030) {
   const {checkDesktopStage} = await import('./check-desktop-030.mjs');
