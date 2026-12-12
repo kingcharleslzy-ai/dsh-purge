@@ -22,7 +22,10 @@ test('mergeInjectConfig：只写白名单字段，其它配置原样保留', () 
 test('mergeInjectConfig：忽略白名单外的恶意字段', () => {
   const current = { enabled: true };
   const next = mergeInjectConfig(current, { enabled: false, postPrompt: 'hacked', evil: 1 });
-  assert.equal(next.enabled, true, 'enabled 不在白名单内，不得被 UI 改');
+  assert.equal(next.enabled, false);
+  assert.equal(mergeInjectConfig(next, {enabled:'true'}).enabled, false);
+  assert.equal(mergeInjectConfig(next, {enabled:true}).enabled, true);
+  assert.deepEqual(describeInjectConfig(next).layersActive, {main:false,boost:false,protocol:false});
   assert.equal(next.postPrompt, undefined, 'postPrompt 不在白名单内');
   assert.equal(next.evil, undefined);
 });

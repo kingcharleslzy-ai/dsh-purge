@@ -168,3 +168,41 @@ test('a delayed or reloaded owner service uses one subscription and no root fall
   attach({connection:{admit:()=>({peer:{principal:{kind:'operator'}}})}});check(403);
   assert.equal(count,1);
 });
+
+test("disabled plugin exposes only the guarded config route and can be enabled again", async () => {
+  let active = false, saved = {enabled:false, custom:"kept"};
+  const routes = new Map(), entry = {options:{name:"dsh-purge-community"}};
+  const ctx = {
+    webServer:{host:"localhost",register(spec){routes.set(spec.path,spec);return ()=>routes.delete(spec.path);}},
+    get(name) { return {
+      connection:{admit:()=>active ? owner() : {rejection:401}},
+      loader:{entries:()=>[entry]},
+      configEditor:{entries:()=>[entry],async edit(which,update){assert.equal(which,entry);saved=update(saved);}},
+    }[name]; },
+    inject(names,fn){fn(ctx);}, effect(fn){ctx.dispose=fn();},
+  };
+  installWebServer(ctx,saved);
+  const url = '/dsh-purge/inject-config';
+  assert.deepEqual([...routes.keys()],[url]);
+  async function toggle(enabled) {
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({enabled}))]),{
+      url, method:'POST',headers:{host:'localhost'},socket:{remoteAddress:'127.0.0.1'},
+    });
+    const res = response();
+    await routes.get(url).handler(req,res);
+    return res.status;
+  }
+  assert.equal(await toggle(true),401);
+  assert.equal(saved.enabled,false);
+  active = true;
+  assert.equal(await toggle(true),200);
+  assert.deepEqual(saved,{enabled:true,custom:'kept'});
+  ctx.dispose();
+  assert.equal(routes.size,0);
+  installWebServer(ctx,saved);
+  assert.ok(routes.has('/dsh-purge/apply'));
+  assert.equal(await toggle(false),200);
+  assert.deepEqual(saved,{enabled:false,custom:'kept'});
+  ctx.dispose();
+  assert.equal(routes.size,0);
+});

@@ -15,8 +15,7 @@ import {
 import { tallyPatchStatus, rollupLayers } from "../lib/selfcheck.js";
 import { removeTreeNoFollowSync } from "../lib/remove-tree.js";
 
-const MARK = "// [dsh-purge] developer role allowlist: openai/azure";
-const PATCHED_LINE = `const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && (String(model.baseUrl || "").toLowerCase().includes("api.openai.com") || String(model.baseUrl || "").toLowerCase().includes("azure.com")) ? "developer" : "system"; ${MARK}`;
+const PATCHED_LINE = ALL_PATCHES.find(p => p.id === 57).replacements[2].replace;
 const UNPATCHED_LINE =
   'const role = model.reasoning && compat?.supportsDeveloperRole !== false ? "developer" : "system";';
 
