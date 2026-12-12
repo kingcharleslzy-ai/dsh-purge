@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { manualApplyProfileError } from "../lib/apply-gate.js";
+import { manualApplyProfileError } from "../lib/manual-apply-profile.js";
 import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
 
