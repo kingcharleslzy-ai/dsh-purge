@@ -216,7 +216,11 @@ async function requestJson(p, init) {
       const message = data && (data.error || data.message) || r.status + " " + r.statusText;
       throw Object.assign(
         apiError([message, ...runtimeDetails].join("\n"), r.status),
-        { runtimeDetails }
+        {
+          runtimeDetails,
+          needPrompt: responseNeedsPrompt(data),
+          hostBusy: data?.code === "host_busy"
+        }
       );
     }
     return data;
@@ -9343,6 +9347,8 @@ var zh = {
   delete: "\u5220\u9664",
   "btn.apply": "\u5E94\u7528",
   "btn.apply.busy": "\u5904\u7406\u4E2D\u2026",
+  "action.busy": "\u4E0A\u4E00\u6B21\u64CD\u4F5C\u4ECD\u5728\u5904\u7406\uFF0C\u8BF7\u7A0D\u540E\u5237\u65B0\u72B6\u6001\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002",
+  "action.timeout": "{action}\u8BF7\u6C42\u8D85\u65F6\uFF0C\u540E\u53F0\u53EF\u80FD\u4ECD\u5728\u5904\u7406\u3002\u8BF7\u7A0D\u540E\u5237\u65B0\u72B6\u6001\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002\n{error}",
   "btn.revert": "\u8FD8\u539F",
   "btn.uninstall": "\u5378\u8F7D",
   "btn.uninstall.busy": "\u5378\u8F7D\u4E2D\u2026",
@@ -9797,6 +9803,8 @@ var en = {
   delete: "Delete",
   "btn.apply": "Apply",
   "btn.apply.busy": "Working\u2026",
+  "action.busy": "An operation is still running. Refresh the status before trying again.",
+  "action.timeout": "{action} timed out. Work may still be running. Refresh the status before trying again.\n{error}",
   "btn.revert": "Restore",
   "btn.uninstall": "Uninstall",
   "btn.uninstall.busy": "Uninstalling\u2026",
@@ -11695,7 +11703,7 @@ function PurgifySection({
   }, [active, refreshStatus]);
   const phase = state?.asar_handoff?.phase;
   useEffect(() => {
-    if (page !== "status" || !active || ![
+    if (page !== "status" || !active || patchBusy || ![
       "starting",
       "ready",
       "waiting_for_quit",
@@ -11705,7 +11713,7 @@ function PurgifySection({
       return;
     const timer = setInterval(refreshStatus, 2e3);
     return () => clearInterval(timer);
-  }, [page, active, phase, refreshStatus]);
+  }, [page, active, phase, patchBusy, refreshStatus]);
   useEffect(() => {
     const tr = tRef.current;
     apiJson("/dsh-purge/update").then((d) => {
@@ -11762,13 +11770,14 @@ function PurgifySection({
         setAskRestart(false);
         setNotice({ kind: "idle", text: "" });
         const applyContent = action === "apply" ? readPromptBox() : "";
-        fetch(apiUrl("/dsh-purge/" + action), {
+        generation.current++;
+        apiJson("/dsh-purge/" + action, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
             action === "apply" ? { content: applyContent } : {}
           )
-        }).then((r) => r.json()).then((d) => {
+        }).then((d) => {
           if (ticket !== actionTicket.current) return;
           if (responseNeedsPrompt(d)) {
             rejectNeedPrompt(tr);
@@ -11833,10 +11842,10 @@ function PurgifySection({
           refreshStatus();
         }).catch((e) => {
           if (ticket !== actionTicket.current) return;
-          setNotice({
-            kind: "error",
-            text: tr("err.action", { action: label, error: e.message })
-          });
+          if (e.needPrompt) return rejectNeedPrompt(tr);
+          const timedOut = [408, 504].includes(e.status) || /\btime(?:d)?\s*out\b/i.test(e.message);
+          const text = e.hostBusy ? tr("action.busy") : timedOut ? tr("action.timeout", { action: label, error: e.message }) : tr("err.action", { action: label, error: e.message });
+          setNotice({ kind: "error", text });
         }).finally(() => {
           if (ticket === actionTicket.current) setPatchBusy(false);
         });

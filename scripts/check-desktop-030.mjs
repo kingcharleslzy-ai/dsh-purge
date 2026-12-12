@@ -42,26 +42,31 @@ export async function checkDesktopStage(stage) {
     assert.deepEqual(summary.failed, []);
     return summary;
   };
-  // A missing split module must not silently turn #58 into an optional skip.
-  const store = path.join(base, 'dsh-session-store', 'lib', 'index.js');
-  fs.renameSync(store, store + '.missing');
-  try {
-    const rewind = ALL_PATCHES.filter(row => row.id === 58);
-    const check = await patchStatusDetail(base, rewind, options);
-    assert.equal(check.status[58], 'unmatched');
-    assert.equal(check.files[58][0].path, store);
-    const failure = summarizeApplyReport(await applyPatches(base, rewind, options)).failed;
-    assert.equal(failure[0]?.path, store);
-  } finally {
-    fs.renameSync(store + '.missing', store);
+  // A missing split module must not be reported as an optional skip.
+  for (const [name, ids] of [['dsh-session-store', [58]], ['dsh-system-prompt', [55, 87, 88]]]) {
+    const file = path.join(base, name, 'lib', 'index.js');
+    fs.renameSync(file, file + '.missing');
+    try {
+      const selected = ALL_PATCHES.filter(row => ids.includes(row.id));
+      const check = await patchStatusDetail(base, selected, options);
+      const report = await applyPatches(base, selected, options);
+      for (const id of ids) {
+        assert.equal(check.status[id], 'unmatched');
+        assert.equal(check.files[id][0].path, file);
+        assert.equal(report.find(row => row.patch_id === id)?.status, 'failed');
+      }
+      assert.equal(summarizeApplyReport(report).failed[0]?.path, file);
+    } finally {
+      fs.renameSync(file + '.missing', file);
+    }
   }
   const first = await apply();
   assert.ok(first.applied > 0);
   const after = snapshot();
   assert.equal(hostCleanMarkersPresent(base), true);
   const details = await patchStatusDetail(base, ALL_PATCHES, options);
-  for (const id of [40, 55, 58, 83, 92]) assert.equal(details.status[id], 'applied', String(id));
-  for (const id of [72, 87, 88, 91]) {
+  for (const id of [40, 55, 58, 83, 87, 88, 92]) assert.equal(details.status[id], 'applied', String(id));
+  for (const id of [72, 91]) {
     assert.equal(details.status[id], 'na', String(id));
     assert.ok(details.files[id][0].reason);
   }

@@ -149,7 +149,11 @@ async function requestJson(p, init) {
         (data && (data.error || data.message)) || r.status + " " + r.statusText;
       throw Object.assign(
         apiError([message, ...runtimeDetails].join("\n"), r.status),
-        { runtimeDetails },
+        {
+          runtimeDetails,
+          needPrompt: responseNeedsPrompt(data),
+          hostBusy: data?.code === "host_busy",
+        },
       );
     }
     return data;

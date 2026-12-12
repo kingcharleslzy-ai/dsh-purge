@@ -352,6 +352,7 @@ export function PurgifySection({
     if (
       page !== "status" ||
       !active ||
+      patchBusy ||
       ![
         "starting",
         "ready",
@@ -363,7 +364,7 @@ export function PurgifySection({
       return;
     const timer = setInterval(refreshStatus, 2000);
     return () => clearInterval(timer);
-  }, [page, active, phase, refreshStatus]);
+  }, [page, active, phase, patchBusy, refreshStatus]);
   useEffect(() => {
     const tr = tRef.current;
     apiJson("/dsh-purge/update")
@@ -427,14 +428,15 @@ export function PurgifySection({
         setAskRestart(false);
         setNotice({ kind: "idle", text: "" });
         const applyContent = action === "apply" ? readPromptBox() : "";
-        fetch(apiUrl("/dsh-purge/" + action), {
+        // Ignore pre-write status reads. apiJson also invalidates the shared GET.
+        generation.current++;
+        apiJson("/dsh-purge/" + action, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
             action === "apply" ? { content: applyContent } : {},
           ),
         })
-          .then((r) => r.json())
           .then((d) => {
             if (ticket !== actionTicket.current) return;
             if (responseNeedsPrompt(d)) {
@@ -501,10 +503,16 @@ export function PurgifySection({
           })
           .catch((e) => {
             if (ticket !== actionTicket.current) return;
-            setNotice({
-              kind: "error",
-              text: tr("err.action", { action: label, error: e.message }),
-            });
+            if (e.needPrompt) return rejectNeedPrompt(tr);
+            const timedOut =
+              [408, 504].includes(e.status) ||
+              /\btime(?:d)?\s*out\b/i.test(e.message);
+            const text = e.hostBusy
+              ? tr("action.busy")
+              : timedOut
+                ? tr("action.timeout", { action: label, error: e.message })
+                : tr("err.action", { action: label, error: e.message });
+            setNotice({ kind: "error", text });
           })
           .finally(() => {
             if (ticket === actionTicket.current) setPatchBusy(false);
