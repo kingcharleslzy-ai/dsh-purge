@@ -9,6 +9,7 @@
 // 运行：node --test test/http-handlers-target.test.mjs
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { manualApplyProfileError } from "../lib/apply-gate.js";
 import { diskFs } from "../lib/extract-asar.js";
 import { removeTreeNoFollowSync } from "../lib/remove-tree.js";
 import os from "node:os";
@@ -141,7 +142,7 @@ async function boot(fx, { maintenanceOnly = false } = {}) {
   else installWebServer(ctx, {});
   await new Promise((resolve) => setTimeout(resolve, 250));
 
-  const read = async (name) => {
+  const read = async (name, { method = "GET", expected = 200 } = {}) => {
     const spec = ctx.webServer.routes.get("/dsh-purge/" + name);
     assert.ok(spec, `路由 /dsh-purge/${name} 未注册`);
     const response = {
@@ -154,8 +155,11 @@ async function boot(fx, { maintenanceOnly = false } = {}) {
         this.body = body;
       },
     };
-    await spec.handler({ method: "GET", headers: { host: "127.0.0.1:3080" } }, response);
-    assert.equal(response.code, 200, String(response.body).slice(0, 300));
+    await spec.handler({
+      method, headers: { host: "127.0.0.1:3080" },
+      async *[Symbol.asyncIterator]() { yield Buffer.from("{}"); },
+    }, response);
+    assert.equal(response.code, expected, String(response.body).slice(0, 300));
     return JSON.parse(response.body);
   };
 
@@ -426,4 +430,46 @@ test("#90 real file diagnostics keep partial, missing and unreadable targets out
     await check("applied");
     assert.equal(fs.readFileSync(path.join(fx.home,"prompt-inject.md"),"utf8"),before);
   } finally { await dispose(); }
+});
+
+test("#378 desktop Apply rejects ambiguous and non-desktop profiles before extraction", async () => {
+  const fx = makeInstall(path.join(TMP, "profiles-guard"), { layout: "official" });
+  for (const name of ["headless", "web", "tui", "bili-duty"])
+    write(path.join(fx.home, "profiles", name, "package.json"), "{}");
+  const archive = path.join(fx.resources, "app.asar");
+  const before = fs.readFileSync(archive);
+  const sentinel = write(path.join(fx.resources, "app", "owner.txt"), "existing app");
+  const { read, dispose } = await boot(fx);
+  try {
+    for (const name of ["", "web"]) {
+      if (name) process.env.DSH_PROFILE = name;
+      else delete process.env.DSH_PROFILE;
+      const result = await read("apply", {method:"POST", expected:409});
+      assert.equal(result.ok, false);
+      assert.match(result.error, name ? new RegExp("profile 为 " + name) : /无法唯一确定/);
+      assert.deepEqual(fs.readFileSync(archive), before);
+      assert.equal(fs.readFileSync(sentinel, "utf8"), "existing app");
+      assert.equal(fs.readFileSync(path.join(fx.home, "prompt-inject.md"), "utf8"), "fixture\n");
+      assert.equal(fs.existsSync(path.join(fx.home, "dsh-purge", "unpacked-asar.json")), false);
+    }
+  } finally { await dispose(); }
+});
+
+test("#378 preflight keeps the selected desktop and npm Web profiles separate", () => {
+  const fx = makeInstall(path.join(TMP, "profiles-positive"));
+  const state = {surface:"desktop", ai_base:fx.physicalHost, dsh_home:fx.home};
+  const check = (profile, surface = "desktop", target = state) => manualApplyProfileError(target, {
+    env: {DSH_PROFILE:profile, DSH_SURFACE:surface}, argv:["node", "main.js"]
+  });
+  assert.equal(check("desktop"), "");
+  for (const name of ["web", "tui", "headless", "bili-duty"])
+    write(path.join(fx.home, "profiles", name, "package.json"), "{}");
+  assert.equal(check("desktop"), "");
+  assert.equal(check("bili-duty"), "");
+  for (const name of ["web", "tui", "headless"]) assert.match(check(name), /已阻止/);
+  assert.match(check("desktop", "web"), /已阻止/);
+  assert.match(check("missing"), /未找到/);
+  const web = {surface:"web", ai_base:path.join(TMP, "npm"), dsh_home:fx.home};
+  assert.equal(check("web", "web", web), "");
+  assert.match(check("web", "desktop", web), /不一致/);
 });
