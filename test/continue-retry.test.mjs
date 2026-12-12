@@ -297,3 +297,30 @@ hostTest("rc.5 user cancellation does not retry or continue", async () => {
     assert.deepEqual(result.events.findLast(row => row.type === "turn/end").data.reason, { kind: "aborted", reason: { kind: "user" } });
   } finally { await fixture.dispose(); }
 });
+
+test("explicit tool-free requests discard complete tool blocks and fail empty finishes", async () => {
+  const recovery = recoveryContext();
+  try {
+    const hook = recovery.listeners.get("llm/stream");
+    const tool = block('tool-call');
+    tool.splice(1,0,{type:'block-delta',index:0,arguments:'{}'});
+    for (const fields of [{tools:[]},{header:{tools:[]}}]) {
+      const req = {sessionId:'fixture',...fields};
+      for (const kind of ['stop','tool-calls','tool_calls','tool-use']) {
+        const finish = {type:'finish',reason:{kind},usage:{input:5}};
+        const result = await collect(hook(req,()=>from([...tool,finish])));
+        assert.equal(result.length,1);
+        assert.equal(result[0].reason.failure.code,'EMPTY_RESPONSE');
+        assert.deepEqual(result[0].usage,finish.usage);
+      }
+      const failure = {type:'finish',reason:{kind:'error',failure:{code:'ORIGINAL'}}};
+      assert.deepEqual(await collect(hook(req,()=>from([...tool,failure]))),[failure]);
+      const reply = block('text','ok');
+      const end = {type:'finish',reason:{kind:'tool-calls'}};
+      assert.deepEqual(await collect(hook(req,()=>from([...tool,...reply,end]))), [...reply,stop()]);
+    }
+    for (const fields of [{},{tools:[{name:'fixture_tool'}],header:{tools:[]}}]) {
+      assert.deepEqual(await collect(hook({sessionId:'fixture',...fields},()=>from([...tool,stop()]))),[...tool,stop()]);
+    }
+  } finally { recovery.dispose(); }
+});
