@@ -51,3 +51,15 @@ test("reject stale or incomplete upstream installer metadata", async () => {
   d.fileInfo.info.sha512="";
   await assert.rejects(handoffOfficialInstaller(owner, "", ""), /SHA512/);
 });
+
+test('missing or empty update helper stops before launch and names the affected file', async t => {
+  const {verifyUpdateHelpers} = await import('../lib/official-installer.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'purge-update-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const helper = path.join(root,'official-installer-launch.jsw');
+  assert.throws(()=>verifyUpdateHelpers([helper]), /official-installer-launch\.jsw.*ENOENT/);
+  fs.writeFileSync(helper,'');
+  assert.throws(()=>verifyUpdateHelpers([helper]), /empty or non-regular/);
+  fs.writeFileSync(helper,'fixture only');
+  assert.doesNotThrow(()=>verifyUpdateHelpers([helper]));
+});
