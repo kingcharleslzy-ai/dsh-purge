@@ -252,3 +252,51 @@ test('#351 Codex uses the native adapter decision on pristine and v1.7.26 files'
   const edited = old.replace('model.reasoning', 'ownerPreference');
   assert.equal(applyReplacementsToText(edited,role).text,edited);
 });
+
+test("0.3 complete presentation retains only active Purge additions and required contexts", () => {
+  const code = [
+    "\t\tif (completeSection !== void 0) presentation.sections = [completeSection];",
+    "\t\tif (runtimeContextSuppressed) {",
+    "          presentation.contexts = presentation.contexts.filter(c => c.required);",
+    "        }",
+  ].join("\n");
+  const patched = applyReplacementsToText(code, patch(40));
+  assert.ok(patched.changed);
+  assert.equal(applyReplacementsToText(patched.text, patch(40)).changed, false);
+  const run = new Function("presentation", "completeSection", "runtimeContextSuppressed", patched.text);
+  const complete = {name:"book", text:"Summarize a book."};
+  const custom = {name:"dsh-purge", text:"Write in French."};
+  const sections = [complete, custom, {name:"dsh-purged", text:"unrelated"}, {name:"dsh-purge-empty", text:" "},
+    {name:"dsh-purge-tail", text:"removed", retire:true}];
+  const data = {sections, contexts:[{required:true}, {required:false}]};
+  run(data, undefined, false);
+  assert.equal(data.sections, sections);
+  run(data, complete, true);
+  assert.deepEqual(data.sections, [complete, custom]);
+  assert.deepEqual(data.contexts, [{required:true}]);
+});
+
+test("0.3 projection rebuilds a changed owned prompt without duplicating retries or altering ordinary sessions", () => {
+  const code = [
+    "\t\tif (retry && !state.needsRebuild) return [];",
+    "\t\tconst admission = assembleSystemAdmission(state, sections);",
+    "\t\tif (admission.kind === \"append\") return admission.messages;",
+    "        return [admission.message];",
+  ].join("\n");
+  const patched = applyReplacementsToText(code, patch(55));
+  assert.ok(patched.changed);
+  assert.equal(applyReplacementsToText(patched.text, patch(55)).changed, false);
+  const run = new Function("state", "sections", "retry", "assembleSystemAdmission", patched.text);
+  const ordinary = {name:"book", text:"Summarize."};
+  const custom = {name:"dsh-purge", text:"Write in French."};
+  const state = {sections:[ordinary, custom]};
+  const project = s => s.needsRebuild ? {kind:"rebuild",message:"replace"} : {kind:"append",messages:["delta"]};
+  const unchanged = s => s.needsRebuild ? project(s) : {kind:"append",messages:[]};
+  assert.deepEqual(run(state, state.sections, true, project), []);
+  assert.deepEqual(run(state, state.sections, false, unchanged), []);
+  assert.deepEqual(run(state, [ordinary], false, unchanged), ["replace"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, text:"New."}], false, project), ["replace"]);
+  assert.deepEqual(run({sections:[ordinary]}, [ordinary], false, project), ["delta"]);
+  assert.deepEqual(run({...state, needsRebuild:true}, state.sections, true, project), ["replace"]);
+  assert.equal(state.needsRebuild, undefined);
+});

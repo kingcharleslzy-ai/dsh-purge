@@ -250,3 +250,42 @@ test("#382 WScript restarts only the target installation in shell-first order", 
     assert.ok(f.live.has(unknownPathPid));
   }
 });
+
+test("0.3.0-rc.1 waits for the native ready cookie and ignores late completion", async () => {
+  const source = official.replace(/\t{3}else if \(message.type === "ready"\)[\s\S]*?\t{3}\}\);/, [
+    '\t\t\telse if (message.type === "ready") this.#authentication.readyCookie().then((authenticationCookie) => {',
+    '\t\t\t\tif (this.failureReported || this.stopping) return;',
+    '\t\t\t\tthis.readyResolve({',
+    '\t\t\t\t\turl: message.url,',
+    '\t\t\t\t\tinjections: message.injections,',
+    '\t\t\t\t\tauthenticationCookie',
+    '\t\t\t\t});',
+    '\t\t\t}, (error) => this.fail(error));',
+  ].join("\n"));
+  const fixed = applyReplacementsToText(source, patch);
+  assert.ok(fixed.changed);
+  assert.equal(applyReplacementsToText(fixed.text, patch).changed, false);
+  const unknown = source.replace("authenticationCookie\n", "renamedCookie\n");
+  assert.equal(applyReplacementsToText(unknown, patch).text, unknown);
+  // Compile the fixture inside a class so the native private field stays private.
+  const Host = vm.runInNewContext('(class { #authentication; start(child, auth) { this.child = child; this.#authentication = auth;\n' + fixed.text + '\n} })');
+  for (const mode of ["ready", "stopped", "replaced", "error"]) {
+    const child = new EventEmitter();
+    const host = new Host();
+    const calls = [];
+    const cookie = {};
+    host.stderr = "";
+    host.fail = error => calls.push(error.message);
+    host.readyResolve = value => calls.push(value.authenticationCookie);
+    host.start(child, {readyCookie: async () => {
+      if (mode === "error") throw new Error("cookie unavailable");
+      return cookie;
+    }});
+    child.emit("message", {type:"ready", url:"fixture", injections:[]});
+    assert.deepEqual(calls, []);
+    if (mode === "stopped") host.stopping = true;
+    if (mode === "replaced") host.child = new EventEmitter();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, mode === "ready" ? [cookie] : mode === "error" ? ["cookie unavailable"] : []);
+  }
+});
