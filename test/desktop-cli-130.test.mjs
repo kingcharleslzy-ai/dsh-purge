@@ -100,3 +100,23 @@ test('desktop maintenance uses the shell management CLI before a generic package
   fs.rmSync(path.dirname(wrapper),{recursive:true});fs.symlinkSync(elsewhere,path.dirname(wrapper),process.platform==='win32'?'junction':'dir');
   for(const resolve of [desktopCliFromResources,bootstrapCli]) assert.throws(()=>resolve(resources),/escapes/);
 });
+
+for (const resolve of [desktopCliFromResources, bootstrapCli]) {
+  test('moved archive is absent, a damaged or unreadable archive is not', t => {
+    const resources = path.join(fixture(t), 'resources');
+    const archive = path.join(resources, 'app.asar');
+    const cli = path.join(resources, 'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+    write(cli);
+    let unreadable = false;
+    const reader = {...fs, statSync(file) {
+      if (file.startsWith(archive + path.sep)) throw Error('Invalid package');
+      if (file === archive && unreadable) throw Object.assign(Error('denied'), {code:'EACCES'});
+      return fs.statSync(file);
+    }};
+    assert.equal(resolve(resources, reader), cli);
+    write(archive, 'corrupt');
+    assert.throws(() => resolve(resources, reader), /Invalid package/);
+    unreadable = true;
+    assert.throws(() => resolve(resources, reader), {code:'EACCES'});
+  });
+}
