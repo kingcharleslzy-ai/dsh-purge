@@ -1,3 +1,9 @@
+# 1.7.29
+
+- 适配 DSH **0.3.0-rc.1**（#407、#408）：桌面启动、提示词投影与历史归属按新版本重做；密封的 asar 运行时下不再误判为"文件缺失"。
+- 面板包与归档状态文案同步（84153fe）。
+- 验收覆盖官方 0.3.0-rc.1 的签名原生文件（macOS arm64 与 Windows x64）。
+
 # 1.7.28
 
 - 升级导入解耦（#402）：把路径与 profile 辅助函数拆到独立模块（`checked-path.js`、`manual-apply-profile.js`），不再从可能被缓存的旧模块里取导出。这修的是从旧版升级时 `failed to import: ... does not provide an export named ...` 的报错。
