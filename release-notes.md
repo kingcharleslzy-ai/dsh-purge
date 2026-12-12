@@ -1,3 +1,9 @@
+# 1.7.28
+
+- 升级导入解耦（#402）：把路径与 profile 辅助函数拆到独立模块（`checked-path.js`、`manual-apply-profile.js`），不再从可能被缓存的旧模块里取导出。这修的是从旧版升级时 `failed to import: ... does not provide an export named ...` 的报错。
+- 补充升级排障文档：区分「安装完成」与「新进程已加载」，说明必须完全退出后重启，刷新网页不算。
+- 新增升级导入回归夹具 `test/fixtures/upgrade-imports.mjs`，CI 会拿上一版发行包做跨版本导入验证。
+
 # 1.7.27
 
 - 桌面写入保护（#378）：来源不明或跨 profile 的手动桌面写入，在解包前就被拦下。
