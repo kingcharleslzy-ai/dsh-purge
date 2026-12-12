@@ -34,11 +34,11 @@ test('broken runtime junction is preserved then repaired, existing real director
   assert.equal(ensureAppRuntimeLink(f.resources).ok,false);assert.equal(fs.readFileSync(path.join(f.link,'user-file'),'utf8'),'keep');
  }finally{fs.rmSync(f.root,{recursive:true,force:true});}
 });
-test('installer repairs only the selected unpacked Desktop CLI and leaves other layouts alone',()=>{
+test('installer repairs the selected unpacked Desktop, checks sealed runtime and ignores non-desktop',()=>{
  const f=fixture();try {
   const cli=path.join(f.resources,'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
   assert.equal(repairRuntimeForCli(cli).ok,true);assert.ok(fs.existsSync(path.join(f.link,PNPM_ENTRY)));
-  assert.equal(repairRuntimeForCli(cli.replace(/([\\/])app([\\/])/,'$1app.asar$2')).skipped,'not_unpacked_desktop');
+  assert.equal(repairRuntimeForCli(cli.replace(/([\\/])app([\\/])/,'$1app.asar$2')).already,true);
   assert.equal(repairRuntimeForCli('/node/project/cli.js').skipped,'not_unpacked_desktop');
  }finally{fs.rmSync(f.root,{recursive:true,force:true});}
 });
@@ -247,4 +247,60 @@ test('missing official runtime reports its inventory and preserves the archive a
   fs.unlinkSync(runtime);
   fs.symlinkSync(path.join(resources, 'missing'), runtime, process.platform === 'win32' ? 'junction' : 'dir');
   verify('broken_link');
+});
+
+test('sealed CLI requires the exact pnpm file even when a neighboring runtime is usable',()=>{
+ const f=fixture();try {
+  const cli=path.join(f.resources,'app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+  const unpacked=cli.replace('app.asar','app.asar.unpacked');
+  assert.equal(repairRuntimeForCli(cli).ok,true);
+  assert.equal(repairRuntimeForCli(unpacked).inventory,'absent');
+  assert.equal(fs.existsSync(f.link),false);
+  const arch=toArchLayout(f);
+  assert.equal(fs.existsSync(arch),true);
+  assert.equal(repairRuntimeForCli(cli).inventory,'incomplete');
+  fs.renameSync(path.join(f.resources,'runtime'),path.join(f.resources,'saved'));
+  assert.equal(repairRuntimeForCli(cli).inventory,'absent');
+  fs.mkdirSync(path.join(f.resources,'runtime'));
+  const result=repairRuntimeForCli(cli);
+  assert.equal(result.ok,false);
+  assert.equal(result.inventory,'empty');
+  assert.match(result.error,/pnpm\.mjs/);
+  assert.deepEqual(fs.readdirSync(path.join(f.resources,'runtime')),[]);
+  assert.equal(fs.existsSync(f.link),false);
+ }finally{fs.rmSync(f.root,{recursive:true,force:true});}
+});
+
+test('user runtime must be the link-free local copy for this exact desktop build',async t=>{
+ const {readVerifiedPnpm,checkDesktopCli}=await import('../lib/desktop-pnpm.js');
+ const f=fixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const primary=path.join(f.root,'dsh-runtimes/dsh-primary-runtime');
+ const version='0.2.2-rc.5';
+ fs.mkdirSync(primary,{recursive:true});
+ assert.throws(()=>readVerifiedPnpm(f.root,version),/runtime\.json/);
+ fs.writeFileSync(path.join(primary,'runtime.json'),JSON.stringify({desktopVersion:version,arch:'x64',platform:'win32',pnpm:'11.28.5'}));
+ assert.throws(()=>readVerifiedPnpm(f.root,version),/不匹配/);
+ const host=path.join(f.resources,'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host');
+ fs.writeFileSync(path.join(host,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-desktop-host',version}));
+ assert.throws(()=>checkDesktopCli(path.join(host,'lib/cli.js')),/未验证/);
+ const other=primary+'-other';
+ fs.renameSync(primary,other);
+ fs.symlinkSync(other,primary,process.platform==='win32'?'junction':'dir');
+ assert.throws(()=>readVerifiedPnpm(f.root,version),/symbolic link/);
+ assert(fs.existsSync(path.join(other,'runtime.json')));
+});
+
+test('staged pnpm is private to one invocation and is removed on command failure', async ()=>{
+ const {withDesktopPnpm}=await import('../lib/desktop-pnpm.js');
+ const runtime={cli:'isolated-cli',args:['original']};
+ const files=new Map([['bin/pnpm.mjs',Buffer.from('data only')]]);
+ let stage;
+ await assert.rejects(withDesktopPnpm(runtime,files,async selected=>{
+   stage=selected.args.at(-1);
+   assert.equal(fs.readFileSync(path.join(stage,PNPM_ENTRY),'utf8'),'data only');
+   assert.equal(selected.args.at(-2),runtime.cli);
+   throw Error('controlled failure');
+ }),/controlled failure/);
+ assert.equal(fs.existsSync(stage),false);
+ assert.deepEqual(runtime.args,['original']);
 });

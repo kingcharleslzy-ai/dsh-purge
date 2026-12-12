@@ -14,6 +14,7 @@ function Install-Official([string]$release) {
     $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-$release-win-x64.exe"
     & curl.exe --fail --location --retry 2 --max-time 240 --output $installer $url
     if ($LASTEXITCODE) { throw "Installer download failed: $LASTEXITCODE" }
+    if ($release -eq '0.2.2-rc.5' -and (Get-FileHash $installer -Algorithm SHA256).Hash -ne '013e28bc8c714749331308386d814108336851914d243aa6bcfd14de1ab30923') { throw 'Unexpected rc.5 installer digest' }
     $signature = Get-AuthenticodeSignature $installer
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Installer signer mismatch' }
     $install = Start-Process $installer -ArgumentList ("/S /D=" + $target) -Wait -PassThru
@@ -91,6 +92,16 @@ try {
     New-Item -ItemType Directory -Path $runtime | Out-Null
     & node --input-type=module -e "import {ensureAppRuntimeLink} from './lib/runtime-layout.js'; import assert from 'node:assert/strict'; const r=ensureAppRuntimeLink(process.argv[1]); assert.equal(r.ok,false); assert.equal(r.inventory,'empty'); console.log(r.error);" $resources
     if ($LASTEXITCODE -or (Get-FileHash $archive).Hash -ne $previousHash) { throw 'Empty runtime did not fail cleanly' }
+    $baseline = Join-Path $root 'dsh-purge-community-1.7.26.tgz'
+    curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.7.26/dsh-purge-community-1.7.26.tgz
+    if ($LASTEXITCODE) { throw 'Baseline download failed' }
+    $candidate = npm pack --silent --ignore-scripts --pack-destination $root
+    if ($LASTEXITCODE) { throw 'Failed to pack candidate' }
+    $env:ELECTRON_RUN_AS_NODE = '1'
+    try {
+        & $exe --expose-internals (Resolve-Path scripts/check-desktop-pnpm.mjs).Path $root $baseline (Join-Path $root $candidate) 2>&1 | Out-Host
+        if ($LASTEXITCODE -or (Get-FileHash $archive).Hash -ne $previousHash) { throw 'Desktop CLI fallback test failed' }
+    } finally { Remove-Item Env:ELECTRON_RUN_AS_NODE }
 } finally {
     # Non-recursive delete also asserts that the check did not populate the directory.
     [IO.Directory]::Delete($runtime)

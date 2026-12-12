@@ -92,3 +92,41 @@ test('download/integrity failure never starts a backup, install or rollback', as
     assert.equal(fs.readFileSync(path.join(site.profileDir,'cordis.patch.yml'),'utf8'),'PRIVATE SETTINGS');
   }
 });
+
+test('missing sealed desktop pnpm fails before mutation, keeps backup and does not call rollback',async t=>{
+  const {Maintenance}=await import('../lib/community.js');
+  const {home,targets:[site]}=fixture(t);
+  const scope=path.join(home,'resources/app.asar/dsh/node_modules/@deepseek-ai');
+  const cli=path.join(scope,'dsh-desktop-host/lib/cli.js');
+  fs.mkdirSync(path.dirname(cli),{recursive:true});
+  fs.writeFileSync(cli,'throw Error("should not execute")');
+  fs.mkdirSync(path.join(home,'resources/runtime'));
+  const manager=new Maintenance({home,profile:site.profileDir,aiBase:scope,root:site.dir});
+  const source=path.join(home,'package');
+  fs.mkdirSync(source);
+  fs.writeFileSync(path.join(source,'package.json'), JSON.stringify({
+    name:PACKAGE,version:release.version,repository:{url:'https://github.com/kingcharleslzy-ai/dsh-purge.git'},
+  }));
+  const {execFileSync}=await import('node:child_process');
+  const candidate=path.join(home,'candidate.tgz');
+  execFileSync('tar',['-czf',candidate,'-C',home,'package']);
+  const calls=[];
+  const rollback=manager.rollback.bind(manager);
+  manager.rollback=id=>{calls.push(id);return rollback(id);};
+  const result=await installForkRelease({},{
+    listReleases:async()=>({rows:[release]}),installSites:()=>[site],createManager:()=>manager,prepareRelease:async()=>candidate,
+  });
+  assert.equal(result.ok,false);
+  assert.equal(result.applied,false);
+  assert.equal(result.needRestart,false);
+  assert.match(result.errors.join(' '),/runtime: empty.*pnpm\.mjs/);
+  assert.equal(result.targets[0].rollback,'');
+  assert.deepEqual(calls,[]);
+  const saved=manager.list();
+  assert.equal(saved.length,1);
+  await assert.rejects(rollback(saved[0].id),/pnpm\.mjs/);
+  assert.equal(manager.list().length,1);
+  assert.equal(fs.existsSync(path.join(manager.base,'install-recovery')),false);
+  assert.equal(fs.readFileSync(path.join(site.profileDir,'cordis.patch.yml'),'utf8'),'PRIVATE SETTINGS');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(site.dir,'package.json'))).version,'1.6.27');
+});

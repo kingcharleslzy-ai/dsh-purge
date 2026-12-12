@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - lib/signed-sidecars.mjs
+      - lib/desktop-pnpm.js
       - scripts/check-signed-sidecars.mjs
       - scripts/check-desktop-030.mjs
       - .github/workflows/sidecar-integrity.yml
