@@ -223,6 +223,7 @@ if (LEGACY[op]) {
         `  DSH ${report.host_version} · ${report.level} · 宿主补丁 ${report.patch.applied}/${report.patch.total}${naNote}${missingNote}`,
         "",
       ];
+      if (report.support_note) lines.push(report.support_note);
       for (const layer of report.layers) {
         const mark = ["pending", "inferred", "unknown"].includes(layer.state) ? "⏳" : layer.ok ? "✓" : "✗";
         const tail = layer.note

@@ -421,3 +421,18 @@ test("家族探针目录与补丁写入目录必须是同一处", () => {
     Object.defineProperty(process, "resourcesPath", { value: before, configurable: true });
   }
 });
+
+test("only positively identified community shells skip the official Desktop operations", async () => {
+  const core = await import('../lib/core.js');
+  const shell = core.ALL_PATCHES.filter(p=>p.officialShellOnly);
+  assert.ok(shell.some(p=>p.id===83));
+  for (const name of ["dsh-desktop","unrecognized-app"]) {
+    const inst = withKernelPackage(makeNextInstall(path.join(TMP,"cli-"+name), {name,withAiBase:true,main:"./lib/main.js"}));
+    const base = path.join(inst.app,"node_modules/@deepseek-ai");
+    const report = await core.patchStatus(base,shell,{surface:"desktop",dshHome:TMP});
+    assert.equal(desktopIdentity(inst.resources).kind,"bundled-cli");
+    assert.equal(shell.every(p => report[p.id]==="na"), name==="dsh-desktop");
+    const shared = core.ALL_PATCHES.filter(p=>[82,92].includes(p.id));
+    assert.equal((await core.patchDrift(base,shared,{surface:"desktop",dshHome:TMP})).checked,2);
+  }
+});

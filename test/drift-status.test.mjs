@@ -63,3 +63,23 @@ test("silentWhenMissing and self-marked patches keep reporting skipped", async (
     f.close();
   }
 });
+
+test('diagnose distinguishes evidence in a second package from an applied primary target', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'purge-location-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const host = path.join(root,'resources/app/node_modules/@deepseek-ai');
+  const put = (name, text) => {
+    const file = path.join(host,name,'lib/index.js');
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,text);
+    return file;
+  };
+  put('dsh-client-connection','// no matching expression');
+  const file = put('dsh-host-authentication-token','// fixture-marker');
+  const p = {id:91, file:'client-connection', marker:'fixture-marker',
+    replacements:[{pattern:'original-expression',replace:'fixture-marker'}]};
+  const report = await patchDrift(host,[p],{dshHome:root});
+  assert.deepEqual(report.drifted[0].other_package_evidence,[{file,evidence:'marker_present'}]);
+  assert.notEqual(report.drifted[0].status,'applied');
+  assert.equal(fs.readFileSync(file,'utf8'),'// fixture-marker');
+});
