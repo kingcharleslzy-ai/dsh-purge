@@ -55,9 +55,21 @@ function Test-Window([string]$mode, [switch]$Updated) {
     } while ($visibleSamples -lt 4 -and [DateTime]::UtcNow -lt $deadline)
     if ($visibleSamples -lt 4) { throw "$mode has no stable visible DSH window (last handle $hwnd)" }
     Write-Output "$mode visible window: pid=$($p.Id) hwnd=$hwnd title=$($p.MainWindowTitle)"
-    # On the disposable runner isolate the second launch from tray/single-instance reuse.
-    taskkill.exe /T /F /PID $p.Id | Out-Null
-    if ($LASTEXITCODE -or !$p.WaitForExit(15000)) { throw "Unable to end the $mode test process" }
+    # Stop only this disposable installation. taskkill /T may follow
+    # short-lived grandchildren and report failures after they have exited.
+    if (!$p.HasExited) { $p.Kill() }
+    if (!$p.WaitForExit(15000)) { throw "Unable to end the $mode test process" }
+    $stopDeadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        $remaining = @(Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe })
+        if (!$remaining.Count) { return }
+        foreach ($child in $remaining) {
+            try { $child.Kill() } catch { if (!$child.HasExited) { throw } }
+        }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $stopDeadline)
+    throw "Test installation is still active after $mode"
 }
 
 Test-Window 'sealed-normal'

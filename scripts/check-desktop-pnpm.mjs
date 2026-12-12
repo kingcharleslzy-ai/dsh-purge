@@ -60,6 +60,19 @@ assert.equal(readVerifiedPnpm(home,'0.2.2-rc.5').size,447);
 await manager.install(baseline);
 assert.equal(version(),'1.7.26');
 const backup=await manager.backup('before-verified-fallback');
+// Check the reported manual junction without allowing it to skip the hash.
+const link=path.join(realRuntime,'primary-runtime');
+fs.symlinkSync(primary,link,'junction');
+try {
+  assert.equal(desktopPnpmFiles(runtime,home).size,447);
+  fs.writeFileSync(stamp,'{}');
+  assert.throws(()=>manager.preflight(),/runtime\.json/);
+  assert(fs.lstatSync(link).isSymbolicLink());
+} finally {
+  fs.writeFileSync(stamp,pinned);
+  fs.unlinkSync(link);
+}
+
 const before=()=>[path.join(profile,'package.json'),path.join(profile,'pnpm-lock.yaml'),path.join(installed,'lib/index.js'),config,prompt].map(digest);
 const original=before();
 const initial=fs.readFileSync(dist);
@@ -79,8 +92,20 @@ assert.equal(failed.targets[0].rollback,'');
 await assert.rejects(manager.rollback(backup.id),/完整性/);
 assert.deepEqual(before(),original);
 fs.writeFileSync(dist,initial);
+// A failure after pnpm has actually replaced the package must still
+// restore the lock, manifest, installed bytes, settings and prompt.
+let verifiedNew = false;
+const interrupted=new Maintenance({home,profile,aiBase,root:installed,verifier:async()=>{
+  assert.equal(version(),next);
+  verifiedNew=true;
+  throw Error('controlled verification failure');
+}});
+await assert.rejects(interrupted.install(candidate),/controlled verification failure/);
+assert(verifiedNew);
+assert.deepEqual(before(),original);
 const result=await installForkRelease({},service);
 assert.equal(result.ok,true,result.errors.join(' '));
+assert.match(result.targets[0].note,/临时 pnpm/);
 assert.equal(version(),next);
 assert.deepEqual(before().slice(-2),original.slice(-2));
 await manager.rollback(backup.id);
@@ -89,4 +114,4 @@ assert.deepEqual(before().slice(2),original.slice(2));
 assert.deepEqual(fs.readdirSync(realRuntime),[]);
 assert.equal(fs.existsSync(path.join(resources,'app','runtime')),false);
 assert(!fs.readdirSync(tmp).some(name=>name.startsWith('purge-pnpm-')));
-console.log('PASS: sealed Desktop 1.7.26 -> '+next+' -> 1.7.26, corrupt payload refused, profile and original empty runtime preserved');
+console.log('PASS: sealed Desktop 1.7.26 -> '+next+' -> 1.7.26, corrupt payload refused, post-write recovery verified, profile and original empty runtime preserved');
