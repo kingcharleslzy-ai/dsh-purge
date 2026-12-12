@@ -1,0 +1,48 @@
+name: Signed Desktop sidecars
+on:
+  pull_request:
+    paths:
+      - lib/signed-sidecars.mjs
+      - scripts/check-signed-sidecars.mjs
+      - .github/workflows/sidecar-integrity.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: v0.14.1
+            digest: a9a08a577d0bb05ecf56d2b3d7fd77748b70fe9ade80a1038c0d9bdd4bbcb85b
+          - version: v0.12.1
+            digest: bc1996170091c75a40d2c1022d8df7fead68632a9f8c9967cf68e4ba18fc8ca8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check installer digest and publisher without running the application
+        shell: pwsh
+        env:
+          VERSION: ${{ matrix.version }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item $root -ItemType Directory | Out-Null
+          $installer = Join-Path $root 'installer.exe'
+          $url = "https://github.com/dataelement/dsh-desktop/releases/download/$env:VERSION/dsh-desktop-windows-x64-setup.exe"
+          & curl.exe --fail --location --retry 2 --max-time 300 --output $installer $url
+          if ($LASTEXITCODE -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
+          $sig = Get-AuthenticodeSignature $installer
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Beijing Shuju Xiangsu Intelligence Technology Co., Ltd.') {
+            throw "Unexpected publisher or invalid installer signature ($($sig.Status))"
+          }
+          node scripts/check-signed-sidecars.mjs $root $env:VERSION
+          if ($LASTEXITCODE) { throw 'Sidecar verification failed' }
