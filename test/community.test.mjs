@@ -684,9 +684,9 @@ test('backup copy failure preserves file error and never starts the installer', 
   const f = setup();
   t.after(f.close);
   const copy = fs.copyFileSync;
-  const source = path.join(f.root,'client.js');
+  const source = fs.realpathSync(path.join(f.root,'client.js'));
   t.mock.method(fs,'copyFileSync', (from,...args) => {
-    if (path.resolve(from) === path.resolve(source)) throw Error('UNKNOWN copyfile ' + from);
+    if (fs.realpathSync(from) === source) throw Error('UNKNOWN copyfile ' + from);
     return copy(from,...args);
   });
   await assert.rejects(f.manager.install(f.candidate), /安装前备份失败.*UNKNOWN copyfile.*client\.js/);
