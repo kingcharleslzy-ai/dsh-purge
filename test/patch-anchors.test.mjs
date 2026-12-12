@@ -79,9 +79,9 @@ test("#57 responses anchor matches the real instructionRole line and gates on th
   const out = applyReplacementsToText(RESPONSES_INSTRUCTION_ROLE, patch(57));
   assert.equal(out.changed, true);
   assert.ok(out.text.includes("const instructionRole = model.reasoning"));
-  assert.ok(out.text.includes('includes("api.openai.com")'));
-  assert.ok(out.text.includes('includes("azure.com")'));
-  assert.ok(out.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(out.text.includes('model.api === "openai-codex-responses"'));
+  assert.ok(out.text.includes("azure"));
+  assert.ok(out.text.includes("// [dsh-purge] native Codex instruction role v2"));
   // The rewrite must keep the role variable name, or the host stops compiling.
   assert.ok(out.text.includes('? "developer" : "system";'));
   assert.equal(applyReplacementsToText(out.text, patch(57)).changed, false);
@@ -99,6 +99,8 @@ test("#57 responses anchor leaves the vendor-native decision intact", () => {
   assert.equal(apply("https://foo.azure.com"), "developer");
   assert.equal(apply("https://gateway.example.com/v1"), "system");
   assert.equal(apply("https://relay.example.net/v1"), "system");
+  assert.equal(apply("https://api.openai.com.invalid/v1"), "system");
+  assert.equal(apply("https://gateway.example/?to=azure.com"), "system");
 });
 
 // --- #57: real-host verification and legacy upgrade -------------------------
@@ -148,10 +150,10 @@ test("#57 rewrites the real responses file, keeps it parseable, and is idempoten
   // The host may already be patched on a developer machine, so the assertion is
   // state-agnostic: either the rewrite happens now, or it happened in an earlier
   // apply and must be a no-op. Both states must stay parseable.
-  const marked = original.includes("// [dsh-purge] developer role allowlist: openai/azure");
+  const marked = original.includes("// [dsh-purge] native Codex instruction role v2");
   const once = applyReplacementsToText(original, patch(57));
   assert.equal(once.changed, !marked, marked ? "already patched host must be a no-op" : "unpatched host must be rewritten");
-  assert.ok(once.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(once.text.includes("// [dsh-purge] native Codex instruction role v2"));
   assert.ok(once.text.includes("const instructionRole = model.reasoning"));
   assert.equal(nodeCheck(once.text).status, 0, "rewritten host file must still parse");
   assert.equal(applyReplacementsToText(once.text, patch(57)).changed, false, "a second apply must be a no-op");
@@ -162,8 +164,8 @@ test("#57 upgrades a file that still carries the old deepseek-only marker", () =
     '    const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && !String(model.baseUrl || "").toLowerCase().includes("deepseek.com") ? "developer" : "system"; // [dsh-purge] deepseek.com keeps system role';
   const out = applyReplacementsToText(legacy, patch(57));
   assert.equal(out.changed, true);
-  assert.ok(out.text.includes('includes("api.openai.com")'));
-  assert.ok(out.text.includes("// [dsh-purge] developer role allowlist: openai/azure"));
+  assert.ok(out.text.includes('model.api === "openai-codex-responses"'));
+  assert.ok(out.text.includes("// [dsh-purge] native Codex instruction role v2"));
   assert.equal(out.text.includes("deepseek.com"), false);
   assert.equal(applyReplacementsToText(out.text, patch(57)).changed, false);
 });
@@ -231,4 +233,22 @@ test("0.2.2-rc.2 minified inspector client: #96 drops only the oversized tree fr
   const again = applyReplacementsToText(out.text, patch(96));
   assert.equal(again.changed, false);
   assert.equal(again.hitMismatch, undefined);
+});
+
+test('#351 Codex uses the native adapter decision on pristine and v1.7.26 files', () => {
+  const role = patch(57);
+  const old = 'const instructionRole = model.reasoning && compat?.supportsDeveloperRole !== false && (String(model.baseUrl || "").toLowerCase().includes("api.openai.com") || String(model.baseUrl || "").toLowerCase().includes("azure.com")) ? "developer" : "system"; // [dsh-purge] developer role allowlist: openai/azure';
+  const run = (code, model, compat) => Function('model','compat',code + '\nreturn instructionRole;')(model,compat);
+  for (const input of [RESPONSES_INSTRUCTION_ROLE,old]) {
+    const result = applyReplacementsToText(input,role);
+    assert.ok(result.changed);
+    for (const reasoning of [true,false]) for (const supportsDeveloperRole of [true,false,undefined]) {
+      const model = {api:'openai-codex-responses',baseUrl:'https://chatgpt.com/backend-api',reasoning};
+      const compat = {supportsDeveloperRole};
+      assert.equal(run(result.text,model,compat), run(RESPONSES_INSTRUCTION_ROLE,model,compat));
+    }
+    assert.equal(applyReplacementsToText(result.text,role).changed,false);
+  }
+  const edited = old.replace('model.reasoning', 'ownerPreference');
+  assert.equal(applyReplacementsToText(edited,role).text,edited);
 });
