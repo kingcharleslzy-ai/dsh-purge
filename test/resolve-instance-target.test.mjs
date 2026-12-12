@@ -172,3 +172,30 @@ test("PURGE_DSH_CLI 不存在时仍然抛错", () => {
     /PURGE_DSH_CLI/,
   );
 });
+
+test('sealed rc.3 distinguishes the nested component scope from the shell tools and native sidecar', async () => {
+  const {compatibility} = await import('../lib/community.js');
+  const fx = makeInstall(path.join(TMP,'rc3-nested'), {withApp:false});
+  const nested = 'dsh/node_modules/@deepseek-ai';
+  const version = '0.2.2-rc.3';
+  buildAsar(fx.asar, {
+    'package.json':JSON.stringify({name:'@deepseek-ai/dsh-desktop',main:'lib/main.js'}),
+    'lib/main.js':'// fixture',
+    'node_modules/@deepseek-ai/dsh-shell-tool/package.json':'{}',
+    [nested+'/dsh-desktop-host/package.json']:JSON.stringify({name:'@deepseek-ai/dsh-desktop-host',version}),
+    [nested+'/dsh-desktop-host/lib/cli.js']:'// fixture',
+    [nested+'/dsh-agent-instructions/package.json']:'{}',
+    [nested+'/dsh-agent-loop/package.json']:JSON.stringify({version}),
+    [nested+'/dsh-system-prompt/package.json']:JSON.stringify({version}),
+  });
+  fs.mkdirSync(ai(fx.asar+'.unpacked'),{recursive:true});
+  const selected = inst.diagnosticHost({aiBase:ai(fx.asar),env:{},argv:[]});
+  assert.equal(selected,path.join(fx.app,nested));
+  const report = compatibility(selected);
+  assert.equal(report.sealed_component_path,path.join(fx.asar,nested));
+  assert.equal(report.host_version,version);
+  assert.equal(report.patch_writes_allowed,false);
+  assert.equal(fs.existsSync(fx.app),false);
+  fs.mkdirSync(fx.app);
+  assert.equal(inst.diagnosticHost({aiBase:ai(fx.asar),env:{},argv:[]}),ai(fx.app));
+});

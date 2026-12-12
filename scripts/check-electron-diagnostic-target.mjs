@@ -17,7 +17,7 @@ try {
   const files = {
     "package.json": JSON.stringify({name:"dsh-desktop",main:"./out/main/index.js",version:"0.14.0"}),
     "out/main/index.js": "// fixture",
-    "node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js": "// flat shell core",
+    "node_modules/@deepseek-ai/dsh-shell-tool/lib/index.js": "// native shell tool",
     "main.js": "// sealed old shell must not win",
     [`${relative}/dsh-desktop-host/package.json`]: '{"name":"@deepseek-ai/dsh-desktop-host","version":"0.2.1-rc.2"}',
     [`${relative}/dsh-desktop-host/lib/index.js`]: "// fixture",
@@ -60,9 +60,11 @@ try {
     import path from "node:path";
     const {diagnosticHost} = await import(${JSON.stringify(pathToFileURL(path.join(root,"lib/instance.js")).href)});
     const resources=process.env.PURGE_TEST_RESOURCES;
-    const target=path.join(resources,"app.asar/node_modules/@deepseek-ai");
+    const shell=path.join(resources,"app.asar/node_modules/@deepseek-ai");
+    const target=path.join(resources,"app.asar/dsh/node_modules/@deepseek-ai");
     const opts={env:{}, argv:[process.execPath,path.join(resources,"app.asar/out/main/index.js")],resourcesPath:resources};
     assert.equal(diagnosticHost(opts),target);
+    assert.equal(diagnosticHost({...opts,aiBase:shell}),target);
     assert.equal(diagnosticHost({...opts,aiBase:target}),target);
   `;
   execFileSync(binary,["--input-type=module","-e",checkSealed],{env:{...process.env,ELECTRON_RUN_AS_NODE:"1",DSH_HOME:home,PURGE_TEST_RESOURCES:resources}});

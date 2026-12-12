@@ -107,3 +107,21 @@ test("legacy template markers and incomplete presets never authorize a reset", (
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('kept describes only readable files and never claims runtime registration', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "preset-inventory-"));
+  t.after(() => fs.rmSync(home, {recursive:true,force:true}));
+  const dir = userPresetDir(home);
+  fs.mkdirSync(dir,{recursive:true});
+  const file = path.join(dir,'agent.cordis.yml');
+  fs.writeFileSync(file,'owner data');
+  const info = installPreset({home});
+  assert.equal(info.action,'kept');
+  assert.deepEqual(info.files,['agent.cordis.yml']);
+  assert.deepEqual(info.problems,[{file:'preset.yml',reason:'ENOENT'}]);
+  assert.equal(presetStatus(home).installed,false);
+  assert.equal(info.registration,'unverified');
+  assert.equal(fs.readFileSync(file,'utf8'),'owner data');
+  fs.writeFileSync(path.join(dir,'preset.yml'),'');
+  assert.equal(presetStatus(home).problems[0].reason,'empty');
+});

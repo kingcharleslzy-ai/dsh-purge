@@ -389,3 +389,18 @@ test("a clean rc.5 observation policy and either previously migrated half conver
     assert.equal(second.text,first.text);
   }
 });
+
+test("headless selfcheck states the support boundary and distinguishes a missing file", async t => {
+  const f = fakeHome();
+  t.after(f.close);
+  const report = await selfCheck(path.join(f.home,"no-host"),f.home,{env:{DSH_PROFILE:"headless"}});
+  assert.match(report.support_note,/TUI.*headless/);
+  assert.equal(report.needsApply,false);
+  assert.equal(report.ok,false);
+  const runtime = report.layers.find(layer=>layer.kind==="runtime");
+  assert.equal(runtime.detail.reason,"missing");
+  assert.match(runtime.note,/ENOENT/);
+  fs.writeFileSync(path.join(f.home,"prompt-inject.md"),"");
+  const empty = await selfCheck(path.join(f.home,"no-host"),f.home,{env:{DSH_SURFACE:"tui"}});
+  assert.equal(empty.layers.find(layer=>layer.kind==="runtime").broken[0].status,"empty");
+});
