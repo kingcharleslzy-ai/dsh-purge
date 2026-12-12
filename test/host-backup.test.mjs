@@ -20,8 +20,8 @@ test('backupAll validates launcher hoisted pnpm aliases before backing up retire
   const store = path.join(modules, '.pnpm');
   const scope = path.join(store, 'node_modules', '@deepseek-ai');
   fs.mkdirSync(scope, {recursive: true});
-  function linkPackage(name) {
-    const slot = path.join(store, `@deepseek-ai+${name}@0.2.2-rc.5_peer`);
+  function linkPackage(name, version = '0.2.2-rc.5') {
+    const slot = path.join(store, `@deepseek-ai+${name}@${version}_peer`);
     const target = path.join(slot, 'node_modules', '@deepseek-ai', name);
     fs.mkdirSync(target, {recursive: true});
     fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({name: '@deepseek-ai/' + name}));
@@ -54,6 +54,28 @@ test('backupAll validates launcher hoisted pnpm aliases before backing up retire
     assert.deepEqual(result.errors, []);
     assert.equal(fs.readFileSync(bak, 'utf8'), 'original vendor code');
     fs.unlinkSync(bak);
+  });
+  await t.test('backs up the inspected version after the hoisted alias moves to a new version', async () => {
+    const alias = path.join(scope, 'dsh-sandbox-local');
+    const renamed = alias + '.previous';
+    // Inspection completes synchronously before backupAll awaits it and begins copying.
+    const backup = backupAll(scope);
+    fs.renameSync(alias, renamed);
+    try {
+      const updated = linkPackage('dsh-sandbox-local', '0.2.2-rc.6');
+      const updatedFile = path.join(updated, 'lib', 'index.js');
+      fs.mkdirSync(path.dirname(updatedFile));
+      fs.writeFileSync(updatedFile, 'updated vendor code');
+      const result = await backup;
+      assert.deepEqual(result.errors, []);
+      assert.equal(fs.readFileSync(bak, 'utf8'), 'original vendor code');
+      assert.ok(result.made.includes(fs.realpathSync(bak)));
+      assert.equal(fs.existsSync(updatedFile + '.dshpurge.bak'), false);
+      fs.unlinkSync(bak);
+    } finally {
+      fs.unlinkSync(alias);
+      fs.renameSync(renamed, alias);
+    }
   });
   await t.test('recognizes a direct CLI dependency linked at the runtime root', async () => {
     const directScope = path.join(modules, '@deepseek-ai');
