@@ -24,7 +24,7 @@ test('backupAll validates launcher hoisted pnpm aliases before backing up retire
     const slot = path.join(store, `@deepseek-ai+${name}@${version}_peer`);
     const target = path.join(slot, 'node_modules', '@deepseek-ai', name);
     fs.mkdirSync(target, {recursive: true});
-    fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({name: '@deepseek-ai/' + name}));
+    fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({name: '@deepseek-ai/' + name, version}));
     fs.symlinkSync(target, path.join(scope, name), 'junction');
     return target;
   }
@@ -43,6 +43,29 @@ test('backupAll validates launcher hoisted pnpm aliases before backing up retire
     }
   });
   const cli = linkPackage('dsh');
+  await t.test('backs up both dsh-base files in the inspected version after its alias switches', async () => {
+    const alias = path.join(scope, 'dsh-base');
+    const original = linkPackage('dsh-base');
+    fs.writeFileSync(path.join(original, 'cordis.patch.yml'), '# original config');
+    const files = ['cordis.patch.yml', 'package.json'];
+    const backup = backupAll(scope);
+    fs.unlinkSync(alias);
+    const updated = linkPackage('dsh-base', '0.2.2-rc.6');
+    try {
+      fs.writeFileSync(path.join(updated, 'cordis.patch.yml'), '# updated config');
+      const result = await backup;
+      assert.deepEqual(result.errors, []);
+      for (const name of files) {
+        const source = path.join(original, name);
+        const bak = source + '.dshpurge.bak';
+        assert.deepEqual(fs.readFileSync(bak), fs.readFileSync(source));
+        assert.ok(result.made.includes(fs.realpathSync(bak)));
+        assert.equal(fs.existsSync(path.join(updated, name) + '.dshpurge.bak'), false);
+      }
+    } finally {
+      fs.unlinkSync(alias);
+    }
+  });
   const sandbox = linkPackage('dsh-sandbox-local');
   const file = path.join(sandbox, 'lib', 'index.js');
   fs.mkdirSync(path.dirname(file));
