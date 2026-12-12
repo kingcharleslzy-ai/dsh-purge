@@ -4,6 +4,7 @@ on:
     paths:
       - lib/signed-sidecars.mjs
       - scripts/check-signed-sidecars.mjs
+      - scripts/check-desktop-030.mjs
       - .github/workflows/sidecar-integrity.yml
   workflow_dispatch:
 permissions:
@@ -57,6 +58,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Verify official Windows installer and native files without execution
         shell: pwsh
         run: |
@@ -93,6 +95,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Verify official macOS app and native files without execution
         shell: bash
         run: |

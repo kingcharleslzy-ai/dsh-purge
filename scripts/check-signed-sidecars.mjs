@@ -27,7 +27,9 @@ const bytes = fs.readFileSync(archive);
 assert.equal(digest(bytes), asarDigest);
 const table = signedSidecars.get(digest(bytes.subarray(16, 16 + bytes.readUInt32LE(12))));
 assert.equal(table?.size, count);
-const stage = path.join(root, 'stage');
+const official030 = version.startsWith('0.3.0-rc.1-');
+const stage = official030 ? path.join(root, 'isolated-030', 'resources', 'app') : path.join(root, 'stage');
+if (official030) fs.mkdirSync(path.dirname(stage), {recursive: true});
 extractAsar(archive, stage);
 overlayAsarUnpacked(archive, stage);
 verifyStagedAsar(archive, stage);
@@ -36,7 +38,7 @@ for (const [rel, hash] of table) {
   const original = fs.readFileSync(file);
   assert.equal(digest(original), hash, rel);
   // Exercise each new native module and a representative legacy file.
-  if (count > 3 && rel !== table.keys().next().value) continue;
+  if (!official030 && rel !== table.keys().next().value) continue;
   const changed = Buffer.from(original);
   changed[0] ^= 1;
   fs.writeFileSync(file, changed);
@@ -45,3 +47,8 @@ for (const [rel, hash] of table) {
   fs.writeFileSync(file, original);
 }
 console.log(version, count, 'full file digests verified, substitution rejected');
+
+if (official030) {
+  const {checkDesktopStage} = await import('./check-desktop-030.mjs');
+  await checkDesktopStage(stage);
+}
