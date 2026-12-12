@@ -206,3 +206,31 @@ test("disabled plugin exposes only the guarded config route and can be enabled a
   ctx.dispose();
   assert.equal(routes.size,0);
 });
+
+test('overlapping host writes are rejected after admission and a failed Apply releases the guard',async t=>{
+  const f=fixture(t,{admit:owner});
+  const path='/dsh-purge/apply';
+  // Leave the first POST open while another tab retries. Invalid JSON stops
+  // this fixture before any real host is resolved or written.
+  const req=Object.assign(new Readable({read(){}}),{
+    method:'POST',url:path,headers:{host:'192.168.1.50:43120'},socket:{remoteAddress:'127.0.0.1'},
+  });
+  const res=response();
+  const pending=f.routes.get(path).handler(req,res);
+  try {
+    for(const url of [path,'/dsh-purge/revert','/dsh-purge/uninstall']){
+      const busy=await f.call(url);
+      assert.equal(busy.status,409);
+      assert.equal(JSON.parse(busy.body).code,'host_busy');
+    }
+    f.setConnection({admit:()=>({rejection:401})});
+    assert.equal((await f.call(path)).status,401);
+    assert.equal(f.counters().bodyReads,0);
+  } finally {
+    req.push('{');req.push(null);await pending;
+  }
+  assert.equal(res.status,500);
+  f.setConnection({admit:owner});
+  assert.equal((await f.call(path)).status,500);
+  assert.equal(f.counters().bodyReads,1);
+});

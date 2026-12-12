@@ -232,6 +232,9 @@ export const zh = {
   delete: "删除",
   "btn.apply": "应用",
   "btn.apply.busy": "处理中…",
+  "action.busy": "上一次操作仍在处理，请稍后刷新状态，避免重复提交。",
+  "action.timeout":
+    "{action}请求超时，后台可能仍在处理。请稍后刷新状态，避免重复提交。\n{error}",
   "btn.revert": "还原",
   "btn.uninstall": "卸载",
   "btn.uninstall.busy": "卸载中…",
@@ -749,6 +752,10 @@ export const en = {
   delete: "Delete",
   "btn.apply": "Apply",
   "btn.apply.busy": "Working…",
+  "action.busy":
+    "An operation is still running. Refresh the status before trying again.",
+  "action.timeout":
+    "{action} timed out. Work may still be running. Refresh the status before trying again.\n{error}",
   "btn.revert": "Restore",
   "btn.uninstall": "Uninstall",
   "btn.uninstall.busy": "Uninstalling…",
