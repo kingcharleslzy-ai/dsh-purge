@@ -33,6 +33,23 @@ jobs:
       - run: node --check lib/index.js && node --check lib/core.js && node --check lib/reapply.js && node --input-type=module -e "import './lib/index.js'"
       - run: npm pack --ignore-scripts
 
+  injection-panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - name: Toggle injection and reload the shipped panel in an isolated official DSH profile
+        run: |
+          prefix="$RUNNER_TEMP/purge-injection"
+          npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.1 playwright-core@1.60.0
+          node test/fixtures/injection-panel.mjs "$prefix"
+
   installer:
     strategy:
       matrix:

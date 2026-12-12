@@ -54,6 +54,7 @@ Linux CLI/Web 先按 README 下载脚本；只有已在仓库根目录才可用 
 - 更新通道里的代理和 GitHub 密钥只用于更新请求：留空继承已有环境（不等于强制直连），清除插件保存的密钥不会删除外部环境变量。凭据存在本机 `dsh-purge/update-channel.json`，不回显、不写日志；公开状态隐藏密钥与代理认证信息。Windows 首次读旧文件时收紧 DACL，保护失败就报错，不降级成明文宽权限。
 - `mirrorUrl` 存于现有 `update-channel.json`，可填完整 HTTPS 前缀或 `gh-proxy.org`；这是可选通道，不默认启用公共服务。显式空值关闭镜像，旧文件未声明则继承 `PURGE_GH_MIRROR`。镜像覆盖发行查询、raw 元数据和归档传输，**GitHub Token 不发给镜像**；安装前官方 API digest / SHA256SUMS 必须经 GitHub（可走现有更新代理）取得，失败停止安装，不能关闭 TLS/SHA256。
 - 归档预算 `PURGE_DOWNLOAD_TIMEOUT_MS` 默认 180000、范围 30000–900000；版本信息与校验清单各 60 秒。`PURGE_GH_MIRROR` 只传社区 TGZ，官方摘要不可用就停止。
+- 旧版关掉「启用注入」后出现状态 404，且开关变灰时，请到「提示词 → 注入与分层」底部点「重试」。这只会重新读取开关。旧版若需立即恢复状态页，可以在读取成功后重新开启注入，再切回「状态」。需要保持关闭时，请更新到包含修复的版本，无需还原宿主或卸载插件。
 - `fetch failed` **不等于**发行包未上传：安装器按 metadata / archive / checksum 输出失败阶段、官方域名、transport、attempt 与底层错误码。瞬时错误（连接错误、408/429/500/502/503/504）最多两次 fetch，再尝试一次系统 curl，每次从原始官方 URL 重新开始；永久错误（证书、来源、大小、SHA256、401/403/404）停止，不要用关证书校验或跳过摘要来"解决"。备用 curl 沿用当前进程环境、禁用 curlrc、逐跳校验官方 HTTPS 域名（443）、不使用镜像；Windows 用 `System32/curl.exe`，macOS/Linux 用 `/usr/bin/curl`，缺失会明确报错。
 - 运行版本与当前 profile 磁盘版本分开核对，旧 `pendingVersion` 不代表当前安装；未知版本或读取失败继续告警。缓存只在一个只读诊断内共享，下一次请求重新核对文件证据。
 - 更新偏好：自动检查与自动安装分开，默认只检查、间隔 6 小时；旧 `autoUpdateOnStart` 只作自动安装偏好的兼容默认值。偏好存 `$DSH_HOME/dsh-purge/update-preferences.json`，状态存 `update-status.json`。不要为启用更新打开 `autoApplyOnStart`。

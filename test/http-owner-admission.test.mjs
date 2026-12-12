@@ -169,7 +169,47 @@ test('a delayed or reloaded owner service uses one subscription and no root fall
   assert.equal(count,1);
 });
 
-test("disabled plugin exposes only the guarded config route and can be enabled again", async () => {
+test("the web child prepares its own owner service before the first config read", async () => {
+  for (const enabled of [false, true]) {
+    const routes = new Map();
+    let subscribe, stop;
+    const host = {
+      webServer: {
+        host:"localhost",
+        register(spec) { routes.set(spec.path,spec); return () => routes.delete(spec.path); },
+      },
+      effect(fn) { stop = fn(); },
+      inject(names, fn) {
+        assert.deepEqual(names, ["connection","connection.authentication"]);
+        subscribe = fn;
+      },
+    };
+    // The plugin and the route handler run on different Cordis contexts.
+    // Like Cordis, attach the child service *after* mount, never on demand.
+    const ctx = {inject(names,fn) {
+      assert.deepEqual(names, ["webServer"]);
+      fn(host);
+    }};
+    installWebServer(ctx, {enabled});
+    assert.equal(typeof subscribe, "function");
+    const detach = subscribe({connection:{admit:owner}});
+    const read = async () => {
+      const res = response();
+      await routes.get("/dsh-purge/inject-config").handler(
+        {method:"GET",headers:{host:"localhost"}},res);
+      return res;
+    };
+    const first = await read();
+    assert.equal(first.status,200);
+    assert.equal(JSON.parse(first.body).config.enabled,enabled);
+    detach();
+    assert.equal((await read()).status,503);
+    stop();
+    assert.equal(routes.size,0);
+  }
+});
+
+test("injection off retains guarded panel routes across owner config reloads", async () => {
   let active = false, saved = {enabled:false, custom:"kept"};
   const routes = new Map(), entry = {options:{name:"dsh-purge-community"}};
   const ctx = {
@@ -183,7 +223,13 @@ test("disabled plugin exposes only the guarded config route and can be enabled a
   };
   installWebServer(ctx,saved);
   const url = '/dsh-purge/inject-config';
-  assert.deepEqual([...routes.keys()],[url]);
+  const initialRoutes = [...routes.keys()].sort();
+  for (const path of [url, "/dsh-purge/status", "/dsh-purge/override", "/dsh-purge/skills", "/dsh-purge/rules"]) {
+    assert.ok(routes.has(path), path);
+    const res = response();
+    await routes.get(path).handler({method:"GET", headers:{host:"localhost"}}, res);
+    assert.equal(res.status, 401, path);
+  }
   async function toggle(enabled) {
     const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({enabled}))]),{
       url, method:'POST',headers:{host:'localhost'},socket:{remoteAddress:'127.0.0.1'},
@@ -200,7 +246,7 @@ test("disabled plugin exposes only the guarded config route and can be enabled a
   ctx.dispose();
   assert.equal(routes.size,0);
   installWebServer(ctx,saved);
-  assert.ok(routes.has('/dsh-purge/apply'));
+  assert.deepEqual([...routes.keys()].sort(), initialRoutes);
   assert.equal(await toggle(false),200);
   assert.deepEqual(saved,{enabled:false,custom:'kept'});
   ctx.dispose();
