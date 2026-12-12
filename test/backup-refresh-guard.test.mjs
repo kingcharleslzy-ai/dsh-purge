@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALL_PATCHES, applyPatches, backupAll, refreshStaleBaksForUpgrade, patchedTargetStillPatched, revertAll } from "../lib/core.js";
+import { ALL_PATCHES, applyPatches, backupAll, refreshStaleBaksForUpgrade, patchedTargetStillPatched, restoreMissingOriginalsFromBak, revertAll } from "../lib/core.js";
 import { hostFs } from "../lib/extract-asar.js";
 
 // #94 SKILL_BADGE_DESCRIPTION_NEUTRAL 的真实锚点与产物：
@@ -91,6 +91,82 @@ function onBackupWalk(t, root, change) {
   t.mock.method(hostFs, "readdirSync", (dir, options) => {
     if (dir === root && options?.withFileTypes) change();
     return read(dir, options);
+  });
+}
+
+test("apply stops if recovery cannot enumerate the nested package directory", async t => {
+  const { root, file, nested } = upgradeFixture(t);
+  fs.writeFileSync(file, VENDOR);
+  const packages = path.join(root, "dsh", "node_modules", "@deepseek-ai");
+  const read = hostFs.readdirSync;
+  t.mock.method(hostFs, "readdirSync", (dir, options) => {
+    if (dir === packages && !options) throw Error("fixture recovery scan failed: " + dir);
+    return read(dir, options);
+  });
+  await assert.rejects(
+    applyPatches(root, [ALL_PATCHES.find(p => p.id === 94)], { surface: "desktop" }),
+    /fixture recovery scan failed/
+  );
+  assert.equal(fs.existsSync(nested), false);
+  assert.equal(fs.readFileSync(file, "utf8"), VENDOR);
+});
+
+for (const state of ["missing", "empty"]) {
+  test(`apply reports failed recovery (${state} file) before patching other targets and allows retry`, async t => {
+    const { root, file, bak, nested } = upgradeFixture(t);
+    const nestedBak = nested + ".dshpurge.bak";
+    fs.writeFileSync(file, VENDOR);
+    fs.writeFileSync(nestedBak, VENDOR);
+    if (state === "empty") fs.writeFileSync(nested, "");
+    const rename = hostFs.renameSync;
+    const failure = t.mock.method(hostFs, "renameSync", (src, dest) => {
+      if (dest === nested) throw Error("fixture restore failure");
+      return rename(src, dest);
+    });
+    const changes = { restored: 0 };
+    const apply = () => applyPatches(root, [ALL_PATCHES.find(p => p.id === 94)], { surface: "desktop", changes });
+    await assert.rejects(apply(), error => {
+      assert.match(error.message, /host recovery failed/i);
+      assert.ok(error.message.includes(nested));
+      assert.match(error.message, /fixture restore failure/);
+      return true;
+    });
+    assert.equal(changes.restored, 0);
+    assert.equal(fs.readFileSync(file, "utf8"), VENDOR);
+    assert.equal(fs.readFileSync(bak, "utf8"), VENDOR);
+    assert.equal(fs.readFileSync(nestedBak, "utf8"), VENDOR);
+    if (state === "empty") assert.equal(fs.readFileSync(nested, "utf8"), "");
+    else assert.equal(fs.existsSync(nested), false);
+    assert(!fs.readdirSync(path.dirname(nested)).some(name => name.endsWith(".tmp")));
+
+    failure.mock.restore();
+    const [row] = await apply();
+    assert.equal(changes.restored, 1);
+    assert.equal(row.status, "applied");
+    assert.equal(fs.readFileSync(file, "utf8"), PATCHED);
+  });
+}
+
+for (const side of ["original", "backup"]) {
+  test(`missing-file recovery stops when the ${side} changes during staging`, t => {
+    const { root, nested } = upgradeFixture(t);
+    const bak = nested + ".dshpurge.bak";
+    const write = hostFs.writeFileSync;
+    t.mock.method(hostFs, "writeFileSync", (fp, ...args) => {
+      const result = write(fp, ...args);
+      if (typeof fp === "string" && fp.startsWith(nested + ".") && fp.endsWith(".tmp")) {
+        fs.writeFileSync(side === "original" ? nested : bak, "new");
+      }
+      return result;
+    });
+    const errors = [];
+    assert.deepEqual(restoreMissingOriginalsFromBak(root, { errors }), []);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0][1], /changed/);
+    if (side === "original") assert.equal(fs.readFileSync(nested, "utf8"), "new");
+    else assert.equal(fs.existsSync(nested), false);
+    assert.equal(fs.readFileSync(bak, "utf8"), side === "original" ? "old" : "new");
+    assert(!fs.readdirSync(path.dirname(nested)).some(name => name.endsWith(".tmp")));
   });
 }
 
@@ -256,6 +332,25 @@ test("undo after a failed restore never overwrites an independent update", async
   });
   await assert.rejects(revertAll(root, { refreshForUpgrade: true }), /recovery incomplete.*changed/i);
   assert.equal(fs.readFileSync(first, "utf8"), "independent update");
+  assert.equal(fs.readFileSync(bak, "utf8"), VENDOR);
+  assert.equal(fs.readFileSync(nested + ".dshpurge.bak", "utf8"), "old");
+});
+
+test("a conflict at final verification also undoes unaffected restores", async t => {
+  const { root, file, bak, nested } = upgradeFixture(t);
+  fs.writeFileSync(nested, PATCHED);
+  const rename = hostFs.renameSync;
+  const written = [];
+  t.mock.method(hostFs, "renameSync", (from, to) => {
+    const result = rename(from, to);
+    if ([file, nested].includes(to) && written.push(to) === 2) {
+      fs.writeFileSync(written[0], "independent update");
+    }
+    return result;
+  });
+  await assert.rejects(revertAll(root, { refreshForUpgrade: true }), /changed/i);
+  assert.equal(fs.readFileSync(written[0], "utf8"), "independent update");
+  assert.equal(fs.readFileSync(written[1], "utf8"), PATCHED);
   assert.equal(fs.readFileSync(bak, "utf8"), VENDOR);
   assert.equal(fs.readFileSync(nested + ".dshpurge.bak", "utf8"), "old");
 });
@@ -436,6 +531,42 @@ test("backup publication errors do not remove a backup owned by another writer",
   assert(result.errors.some(([name, error]) => name === file && /publication failed/.test(error)));
   assert.equal(fs.readFileSync(bak, "utf8"), VENDOR);
   assert(!fs.readdirSync(path.dirname(file)).some(name => name.endsWith(".tmp")));
+});
+
+test("a new backup cannot publish stale bytes after a same-size source change", async t => {
+  const { root, file, bak, nested } = upgradeFixture(t);
+  fs.unlinkSync(nested + ".dshpurge.bak");
+  fs.unlinkSync(bak);
+  const updated = PATCHED.replace("Add", "New");
+  const copy = hostFs.promises.copyFile;
+  const mock = t.mock.method(hostFs.promises, "copyFile", async (from, to, ...opts) => {
+    await copy(from, to, ...opts);
+    if (from === file) fs.writeFileSync(file, updated);
+  });
+  const result = await backupAll(root);
+  assert.equal(fs.readFileSync(file, "utf8"), updated);
+  assert.equal(fs.existsSync(bak), false);
+  assert.ok(result.errors.some(([fp, error]) => fp === file && /changed/i.test(error)));
+  assert.ok(!fs.readdirSync(path.dirname(file)).some(name => name.endsWith(".tmp")));
+  mock.mock.restore();
+  assert.deepEqual((await backupAll(root)).errors, []);
+  assert.equal(fs.readFileSync(bak, "utf8"), updated);
+});
+
+test("unsupported hard links leave the source intact and no incomplete backup", async t => {
+  const { root, file, bak, nested } = upgradeFixture(t);
+  fs.unlinkSync(nested + ".dshpurge.bak");
+  fs.unlinkSync(bak);
+  fs.writeFileSync(file, VENDOR);
+  t.mock.method(hostFs.promises, "link", async () => {
+    throw Object.assign(Error("hard links unsupported"), { code: "ENOTSUP" });
+  });
+  const [row] = await applyPatches(root, [ALL_PATCHES.find(p => p.id === 94)], { surface: "desktop" });
+  assert.equal(row.applied, 0);
+  assert.match(row.status, /write_error:.*hard links unsupported/);
+  assert.equal(fs.readFileSync(file, "utf8"), VENDOR);
+  assert.equal(fs.existsSync(bak), false);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ["index.js"]);
 });
 
 test("successful upgrade rollback keeps all backups and can be repeated", async t => {

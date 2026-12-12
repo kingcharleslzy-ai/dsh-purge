@@ -35,19 +35,35 @@ try {
   await import(moduleUrl("redteam/store.js"));
   const boundary = await import(moduleUrl("path-boundary.js"));
   const gate = await import(moduleUrl("apply-gate.js"));
+  const oldWriters = await import(moduleUrl("atomic-files.js"));
+  const oldFs = await import(moduleUrl("extract-asar.js"));
+  assert.equal("atomicCopyFileNoReplace" in oldWriters, false);
+  assert.equal(typeof oldFs.hostFs.promises.link, "undefined");
   assert.equal("resolveWithinRoots" in boundary, false);
   assert.equal("manualApplyProfileError" in gate, false);
 
   install(candidate);
   assert.deepEqual(fs.readFileSync(patch), before);
-  // All files are on disk before any fresh import. Both old URL jobs persist.
-  for (const file of ["path-boundary.js", "retired-permissions.mjs", "apply-gate.js", ...entries]) {
+  // All files are on disk before any fresh import. Old URL jobs persist.
+  for (const file of ["path-boundary.js", "retired-permissions.mjs", "apply-gate.js", "atomic-writers.js", ...entries]) {
     assert.deepEqual(fs.readFileSync(path.join(pkg, "lib", file)),
       fs.readFileSync(new URL("../../lib/" + file, import.meta.url)), file);
   }
   assert.equal(await import(moduleUrl("path-boundary.js")), boundary);
   assert.equal(await import(moduleUrl("apply-gate.js")), gate);
+  assert.equal(await import(moduleUrl("atomic-files.js")), oldWriters);
+  assert.equal(await import(moduleUrl("extract-asar.js")), oldFs);
   for (const file of entries) assert.equal(typeof (await import(moduleUrl(file))).apply, "function", file);
+  const { atomicCopyFileNoReplace, atomicWriteFile } = await import(moduleUrl("atomic-writers.js"));
+  const source = path.join(tmp, "fixture.txt"), copy = source + ".bak";
+  fs.writeFileSync(source, "original");
+  await atomicCopyFileNoReplace(source, copy);
+  await assert.rejects(atomicCopyFileNoReplace(source, copy), {code: "EEXIST"});
+  await assert.rejects(atomicWriteFile(source, "replacement", "utf8", {
+    beforeRename() { throw Error("stale fixture"); },
+  }), /stale fixture/);
+  assert.equal(fs.readFileSync(source, "utf8"), "original");
+  assert.deepEqual(fs.readFileSync(copy), fs.readFileSync(source));
   // A clean process must also see both public APIs, including actual containment.
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
