@@ -157,7 +157,12 @@ export const zh = {
   "inject.sessionsHint": "填会话 ID，逗号分隔。留空表示不排除。",
   "inject.sessionsPlaceholder": "会话 ID",
   "inject.saved": "已保存",
-  "inject.retry": "重试",
+  "inject.loading": "正在读取注入设置…",
+  "inject.readError": "读取注入设置失败：{error}",
+  "inject.invalid": "宿主未返回有效的注入开关状态。",
+  "inject.off":
+    "提示词注入已关闭。你仍可使用面板，重新开启时会沿用已保存的分层和排除设置。",
+  "inject.retry": "重新读取注入设置",
   "inject.noHost": "宿主未提供 configEditor，无法从界面写入。",
   "sw.permission.desc":
     "本构建已移除全部权限/沙箱/审批补丁。权限请直接用 DSH 原生设置（danger-full-access、approval policy）。",
@@ -671,7 +676,12 @@ export const en = {
     "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
   "inject.saved": "Saved",
-  "inject.retry": "Retry",
+  "inject.loading": "Loading injection settings…",
+  "inject.readError": "Could not read injection settings: {error}",
+  "inject.invalid": "The host did not return a valid injection state.",
+  "inject.off":
+    "Prompt injection is off. The panel stays available and your saved layers and exclusions will be used when you turn injection back on.",
+  "inject.retry": "Reload injection settings",
   "inject.noHost":
     "The host does not provide configEditor, so this cannot be written from the UI.",
   "sw.permission.desc":

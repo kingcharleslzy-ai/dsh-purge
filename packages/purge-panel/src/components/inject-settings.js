@@ -49,7 +49,7 @@ export function InjectSettings() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const [presetsText, setPresetsText] = useState("");
   const [sessionsText, setSessionsText] = useState("");
   const [layers, setLayers] = useState({
@@ -76,24 +76,29 @@ export function InjectSettings() {
   useEffect(() => {
     let active = true;
     setNotice({ kind: "idle", text: "" });
-    apiJson("/dsh-purge/inject-config").then(
-      (d) => {
+    apiJson("/dsh-purge/inject-config")
+      .then((d) => {
         if (!active) return;
-        applyConfig((d && d.config) || {}, setters);
+        applyConfig(verifiedConfig(d), setters);
         setReady(true);
-      },
-      (e) => {
+      })
+      .catch((e) => {
         if (!active) return;
         setNotice({
           kind: "error",
-          text: String(e && e.message ? e.message : e),
+          text: t("inject.readError", { error: e.message || String(e) }),
         });
-      },
-    );
+      });
     return () => {
       active = false;
     };
   }, [attempt]);
+
+  function verifiedConfig(result) {
+    if (result?.ok !== true || typeof result.config?.enabled !== "boolean")
+      throw new Error(result?.error || t("inject.invalid"));
+    return result.config;
+  }
 
   async function save(patch) {
     setBusy(true);
@@ -104,22 +109,51 @@ export function InjectSettings() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(patch),
       });
-      if (d && d.ok === false) throw new Error(d.error || "save failed");
-      applyConfig((d && d.config) || {}, setters);
+      applyConfig(verifiedConfig(d), setters);
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
       // configEditor 不可用属于宿主能力缺失，不是用户操作错误，单独提示。
-      const hint = /configEditor|unavailable|not found/i.test(msg)
+      const hint = /configEditor service unavailable/i.test(msg)
         ? " " + t("inject.noHost")
         : "";
+      // Re-read after an ambiguous save. Never retry the POST or guess the value.
+      setReady(false);
       setNotice({ kind: "error", text: msg + hint });
     } finally {
       setBusy(false);
     }
   }
 
-  const disabled = !ready || busy;
+  // A disabled checked switch used to imply that injection was on even
+  // when the host rejected the very first read. Only show confirmed values.
+  if (!ready)
+    return h(
+      "section",
+      { className: "dshpp-composer-settings" },
+      h("h3", null, t("inject.title")),
+      notice.kind === "error"
+        ? h(
+            "div",
+            { role: "alert" },
+            noticeNode(notice),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "dshpp-btn dshpp-btn-ghost",
+                onClick: () => {
+                  setNotice({ kind: "idle", text: "" });
+                  setAttempt((n) => n + 1);
+                },
+              },
+              t("inject.retry"),
+            ),
+          )
+        : h("p", { role: "status" }, t("inject.loading")),
+    );
+
+  const disabled = busy;
 
   return h(
     "section",
@@ -140,6 +174,8 @@ export function InjectSettings() {
       }),
     ),
 
+    notice.text ? noticeNode(notice) : null,
+    !enabled ? h("p", { className: "dshpp-note" }, t("inject.off")) : null,
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.layers")),
     h(
       "p",
@@ -200,20 +236,5 @@ export function InjectSettings() {
           save({ excludeSessions: next });
       },
     }),
-
-    notice.text ? noticeNode(notice) : null,
-    !ready && notice.kind === "error"
-      ? h(
-          "button",
-          {
-            type: "button",
-            onClick: () => {
-              setNotice({ kind: "idle", text: "" });
-              setAttempt(attempt + 1);
-            },
-          },
-          t("inject.retry"),
-        )
-      : null,
   );
 }
