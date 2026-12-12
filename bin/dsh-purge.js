@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { manualApplyProfileError } from "../lib/apply-gate.js";
 import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
 
@@ -64,6 +65,12 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
     if (!state.ai_base) {
       console.log("[ERROR] " + hostCore.missingAiBaseMessage());
       process.exit(1);
+    }
+    const profileError = manualApplyProfileError(state);
+    if (profileError) {
+      console.error("[ERROR] " + profileError);
+      process.exitCode = 1;
+      return;
     }
     const inject = hostRules.resolveInjectText(state.dsh_home);
     if (!inject.text) {
