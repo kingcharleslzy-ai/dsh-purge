@@ -15,7 +15,8 @@ const PATCHED = 'Add a small attribution badge to documents, pull requests, merg
 
 /** 造一个含 dsh-skill-badge 目标的宿主树。 */
 function fixture(pkg = "dsh-skill-badge") {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "purge-refresh-"));
+  // Rollback uses real paths. Match its I/O even when macOS aliases TMPDIR.
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "purge-refresh-"));
   const file = path.join(root, pkg, "lib", "index.js");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, VENDOR);
