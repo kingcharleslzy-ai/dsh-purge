@@ -1,4 +1,4 @@
-// Only inspect the two digest-pinned, Authenticode-verified release artifacts.
+// Only inspect digest-pinned, signature-verified release artifacts.
 // Read their embedded payload as data. Do not run the installer or any binaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,15 +10,19 @@ import {extractAsar, overlayAsarUnpacked, verifyStagedAsar} from '../lib/extract
 
 const [, , root, version] = process.argv;
 const [offset, length, asarDigest, count] = {
+  '0.3.0-rc.1-win-x64': [889407, 310260044, 'a9d03513bcd6028132cb9e8061715a0ffb42267d027aff42a4a87f4d1b38ced1', 3],
+  '0.3.0-rc.1-mac-arm64': [0, 0, 'a026d0973f8b6c10791ea3172414e97edfaeae12809012ef0a9cf0df7849c2ff', 3],
   'v0.14.1': [676815, 328789850, '54e7201a95263cbe605b729eabdf798d4ac4a50516615b28310c78c459ca84f3', 22],
   'v0.12.1': [675726, 284095307, '1d0e3bfef696b1992ee066fa981eabac7d9b25345f9c2bd7bb0604bdc58b7fde', 20],
 }[version];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const payload = path.join(root, 'payload.7z');
-const installer = fs.readFileSync(path.join(root, 'installer.exe'));
-fs.writeFileSync(payload, installer.subarray(offset, offset + length), {flag:'wx'});
-execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*'], {cwd:root});
-const archive = path.join(root,'resources/app.asar');
+if (length) {
+  const payload = path.join(root, 'payload.7z');
+  const installer = fs.readFileSync(path.join(root, 'installer.exe'));
+  fs.writeFileSync(payload, installer.subarray(offset, offset + length), {flag:'wx'});
+  execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*'], {cwd:root});
+}
+const archive = path.join(root, length ? 'resources' : 'DeepSeek Harness.app/Contents/Resources', 'app.asar');
 const bytes = fs.readFileSync(archive);
 assert.equal(digest(bytes), asarDigest);
 const table = signedSidecars.get(digest(bytes.subarray(16, 16 + bytes.readUInt32LE(12))));
@@ -28,12 +32,16 @@ extractAsar(archive, stage);
 overlayAsarUnpacked(archive, stage);
 verifyStagedAsar(archive, stage);
 for (const [rel, hash] of table) {
-  assert.equal(digest(fs.readFileSync(path.join(stage, rel))), hash, rel);
+  const file = path.join(stage, rel);
+  const original = fs.readFileSync(file);
+  assert.equal(digest(original), hash, rel);
+  // Exercise each new native module and a representative legacy file.
+  if (count > 3 && rel !== table.keys().next().value) continue;
+  const changed = Buffer.from(original);
+  changed[0] ^= 1;
+  fs.writeFileSync(file, changed);
+  assert.throws(() => verifyStagedAsar(archive, stage), error =>
+    /SHA256 mismatch/.test(error.message) && error.message.includes(rel));
+  fs.writeFileSync(file, original);
 }
-// One changed byte must invalidate the exception even at the same length.
-const file = path.join(stage, table.keys().next().value);
-const data = fs.readFileSync(file);
-data[0] ^= 1;
-fs.writeFileSync(file, data);
-assert.throws(() => verifyStagedAsar(archive, stage), /SHA256 mismatch/);
 console.log(version, count, 'full file digests verified, substitution rejected');

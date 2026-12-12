@@ -46,3 +46,65 @@ jobs:
           }
           node scripts/check-signed-sidecars.mjs $root $env:VERSION
           if ($LASTEXITCODE) { throw 'Sidecar verification failed' }
+
+  deepseek-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify official Windows installer and native files without execution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert-DeepSeekSignature($file) {
+            $sig = Get-AuthenticodeSignature -FilePath $file
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') {
+              throw "Unexpected publisher or invalid signature on $file ($($sig.Status))"
+            }
+          }
+          $root = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item $root -ItemType Directory | Out-Null
+          $installer = Join-Path $root 'installer.exe'
+          $url = 'https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe'
+          & curl.exe --fail --location --retry 2 --max-time 300 --output $installer $url
+          if ($LASTEXITCODE -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne 'e0e8f12f07121ea5205a31ae396bb527f26d1f6792480dcdaca32029b766ff14') { throw 'Installer digest mismatch' }
+          Assert-DeepSeekSignature $installer
+          node scripts/check-signed-sidecars.mjs $root 0.3.0-rc.1-win-x64
+          if ($LASTEXITCODE) { throw 'Sidecar verification failed' }
+          foreach ($name in 'frame-forwarding','shared-texture-hop','shared-texture-ingress') {
+            # Give the Windows signature provider a recognized PE file extension.
+            $dll = Join-Path $root "$name.dll"
+            Copy-Item (Join-Path $root "resources/app.asar.unpacked/lib/native/win32-x64/$name.node") $dll
+            Assert-DeepSeekSignature $dll
+          }
+
+  deepseek-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify official macOS app and native files without execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
+          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" https://download.deepseek.com/dsh-desk/bin/mac-arm64/stable/deepseek-harness-0.3.0-rc.1-mac-arm64.zip
+          echo "e60cc97c9bf6499ac630c98e50a96b4440e9fa6096dbf36e4198a34376d2cd43  $root/dsh.zip" | shasum -a 256 -c -
+          ditto -x -k "$root/dsh.zip" "$root"
+          app="$root/DeepSeek Harness.app"
+          codesign --verify --strict --deep "$app"
+          for file in "$app" "$app/Contents/Resources/app.asar.unpacked/lib/native/darwin-arm64/"{frame-forwarding,shared-texture-hop,shared-texture-ingress}.node ; do
+            codesign --verify --strict "$file"
+            codesign -dv --verbose=4 "$file" 2>&1 | grep '^TeamIdentifier=NAN929V4UM$'
+          done
+          node scripts/check-signed-sidecars.mjs "$root" 0.3.0-rc.1-mac-arm64
