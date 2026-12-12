@@ -638,3 +638,29 @@ test("#93 a pnpm workspace junction selects only the CLI package that owns the r
     assert.throws(() => resolveDshCli(launch), /无法定位/);
   } finally { f.close(); }
 });
+
+test("Desktop runtime switches precede the main script, never scan application arguments", async t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "purge-argv-")));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const app = path.join(root, "resources/app");
+  const scope = path.join(app, "node_modules/@deepseek-ai");
+  const pkg = path.join(scope, "dsh-desktop-host");
+  const entry = path.join(pkg, "lib/index.js");
+  const nested = path.join(app, "dsh/node_modules/@deepseek-ai");
+  fs.mkdirSync(path.dirname(entry), {recursive:true});
+  fs.mkdirSync(path.join(nested,"dsh-agent-instructions/lib"), {recursive:true});
+  fs.writeFileSync(path.join(pkg,"package.json"), '{"name":"@deepseek-ai/dsh-desktop-host"}');
+  fs.writeFileSync(entry,"");
+  const argv = ["Desktop","--expose-internals","--max-http-header-size=262144",entry, path.join(app,"dsh")];
+  const options = {env:{}, argv, electron:false};
+  const {resolveInstance} = await import("../lib/instance.js");
+  assert.equal(currentHost(options), scope);
+  assert.equal(resolveInstance(options).host, nested);
+  assert.equal(resolveInstance(options).resolved, true);
+  for (const arg of ["--eval","--","/tmp/other.js"]) {
+    assert.equal(currentHost({...options, argv:["node",arg,entry]}), "");
+  }
+  assert.equal(currentHost({...options,env:{PURGE_DSH_CLI:path.join(root,"wrong")}}), "");
+  fs.unlinkSync(entry);
+  assert.equal(currentHost(options), "");
+});

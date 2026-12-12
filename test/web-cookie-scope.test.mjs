@@ -64,3 +64,23 @@ test('Web restores only a recognized legacy desktop expression and isolates port
   assert.equal((await applyPatches(ai, [patch], options))[0].status, 'failed');
   assert.equal(fs.readFileSync(file, 'utf8'), ambiguous);
 });
+
+test('Web caller preserves the selected Desktop cookie implementation', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-desktop-scope-'));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  process.env.DSH_HOME = root;
+  process.env.DSH_PROFILE = 'web';
+  const {ALL_PATCHES, applyPatches, patchStatus, patchDrift} = await import('../lib/core.js');
+  const patch = ALL_PATCHES.find(p => p.id === 91);
+  const base = path.join(root,'resources/app/dsh/node_modules/@deepseek-ai');
+  const file = path.join(base,'dsh-client-connection/lib/index.js');
+  const before = 'function cookieName(authority) { return ' + patch.replacements[0].replace + '; }';
+  fs.mkdirSync(path.dirname(file), {recursive:true});
+  fs.writeFileSync(file, before);
+  for (const options of [{}, {surface:'web'}]) {
+    assert.equal((await patchStatus(base,[patch]))[91], 'applied');
+    assert.equal((await patchDrift(base,[patch])).checked, 1);
+    assert.equal((await applyPatches(base,[patch],options))[0].status, 'already');
+    assert.equal(fs.readFileSync(file,'utf8'), before);
+  }
+});

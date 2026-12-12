@@ -207,3 +207,19 @@ test("shared counters preserve required errors and explicit applicability", asyn
   for(const status of ["partial","missing_file","unknown","unreadable","future_error"])
     assert.notEqual(rollupDisplayStatus(["applied",status]),"applied");
 });
+
+test("only preset 76 can report not_needed as a soft result", async () => {
+  const {isPatchResultSoftOk} = await import('../lib/core/verify.mjs');
+  assert.equal(isPatchResultSoftOk({patch_id:76,status:'not_needed'}),true);
+  assert.equal(isPatchResultSoftOk({patch_id:57,status:'not_needed'}),false);
+  assert.equal(isPatchResultSoftOk({patch_id:76,status:'read_error'}),false);
+});
+test("restart follows writes and pending archive handoff, not completeness or sealed status", async () => {
+  const {applyShouldRestart} = await import('../lib/settle-policy.js');
+  const idle = {complete:true,sealed:true,appliedCount:0,promptAction:"current",multi:{hosts:[{report:[{status:'already'}],flash:{ok:true,entry:'already_injected'}}]}};
+  assert.equal(applyShouldRestart(idle),false);
+  for (const change of [{appliedCount:1},{handoff:true},{extracted:true},{promptAction:'saved_user'},
+    {promptAction:'seed_default'},{multi:{hosts:[{restored:1}]}},{multi:{hookDenyRestoreChanged:['a']}},
+    {multi:{hosts:[{report:[{status:'partial',applied:1}]}]}}])
+    assert.equal(applyShouldRestart({...idle,...change}),true);
+});
