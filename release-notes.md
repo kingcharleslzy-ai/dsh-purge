@@ -1,7 +1,3 @@
-# 未发布 / Unreleased
-
-- 重启不再打断在跑的轮次：新增 `lib/idle-guard.js`，`/dsh-purge/restart` 先查会话库最近 20s 内有无写入（下界取本进程启动时刻，重启瞬间不会误判），忙则返回 `deferred` 并保留进程，不再 250ms 后 `process.exit(0)` 硬杀。需要打断时传 `{ "force": true }`，或设 `DSH_PURGE_RESTART_FORCE=1`。
-
 # 1.7.33
 
 - 桌面升级隔离（8c2137d）：Windows 升级前的守卫不再从升级前的 ESM 缓存里取模块，并新增热导入用例。

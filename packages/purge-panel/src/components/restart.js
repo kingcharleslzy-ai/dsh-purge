@@ -90,8 +90,9 @@ export function waitForRestart(setNotice, setBusy, t) {
 
 export let restartOnce = false;
 
-export function restartDsh(setNotice, setBusy, t, surface) {
+export function restartDsh(setNotice, setBusy, t, surface, options = {}) {
   if (restartOnce) return;
+  const force = options.force === true;
   const surf = surface || clientGuessSurface() || "desktop";
   const desktop = surf === "desktop" || clientGuessSurface() === "desktop";
   restartOnce = true;
@@ -113,10 +114,31 @@ export function restartDsh(setNotice, setBusy, t, surface) {
   fetch(apiUrl("/dsh-purge/restart"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: "{}",
+    body: JSON.stringify(force ? { force: true } : {}),
   })
     .then((r) => r.json())
     .then((d) => {
+      // 有轮次在跑：宿主保留进程，这次重启没有发生。按提示展示（不是失败），
+      // 并给一个明确的「强制重启」入口，避免用户只能靠环境变量强杀。
+      if (d && d.deferred) {
+        clearTimeout(watch);
+        restartOnce = false;
+        setBusy(false);
+        setNotice({
+          kind: "warn",
+          text: d.note || d.error || t("restart.deferred"),
+          action: h(
+            Btn,
+            {
+              tiny: true,
+              onClick: () =>
+                restartDsh(setNotice, setBusy, t, surface, { force: true }),
+            },
+            t("restart.force"),
+          ),
+        });
+        return;
+      }
       if (!d.ok) throw new Error(d.error || "restart failed");
       if (d.manualQuit) {
         clearTimeout(watch);

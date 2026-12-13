@@ -631,6 +631,16 @@ body[data-ds-dark-theme]
 .dshpp-notice.is-ok {
   color: var(--dshpp-ok);
 }
+.dshpp-notice.is-warn {
+  color: var(--dshpp-warn);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dshpp-notice-action {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
 .dshpp-notice.is-bad {
   color: var(--dshpp-bad);
   white-space: pre-wrap;

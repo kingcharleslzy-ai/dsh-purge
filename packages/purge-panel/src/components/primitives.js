@@ -12,13 +12,19 @@ export function formatSize(bytes) {
 
 export function noticeNode(notice) {
   if (!notice || notice.kind === "idle" || !notice.text) return null;
+  const tone =
+    notice.kind === "error"
+      ? "is-bad"
+      : notice.kind === "warn"
+        ? "is-warn"
+        : "is-ok";
   return h(
     "span",
-    {
-      className:
-        "dshpp-notice " + (notice.kind === "error" ? "is-bad" : "is-ok"),
-    },
+    { className: "dshpp-notice " + tone },
     notice.text,
+    notice.action
+      ? h("span", { className: "dshpp-notice-action" }, notice.action)
+      : null,
   );
 }
 

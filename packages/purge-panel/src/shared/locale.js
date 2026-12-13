@@ -366,6 +366,8 @@ export const zh = {
   "restarting.desktop": "正在重启桌面应用…",
   "restart.timeout": "超时，请刷新",
   "restart.fail": "失败: {error}",
+  "restart.deferred": "有轮次仍在运行，已推迟重启",
+  "restart.force": "强制重启",
   "restart.notStarted": "重启没有开始，客户端还在。不会自动再试。",
   "restart.already": "这一次重启已经开始，不会再重启一次。",
   "restart.confirm": "清洗已完成，重启后生效。",
@@ -899,6 +901,8 @@ export const en = {
   "restarting.desktop": "Restarting the desktop app…",
   "restart.timeout": "Timed out; refresh",
   "restart.fail": "Failed: {error}",
+  "restart.deferred": "A turn is still running, so the restart was deferred.",
+  "restart.force": "Force restart",
   "restart.notStarted":
     "Restart did not start. This client is still open, and it will not try again by itself.",
   "restart.already": "This restart already started. It will not restart again.",
