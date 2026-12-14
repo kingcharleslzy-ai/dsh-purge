@@ -166,3 +166,51 @@ test('unpacked integrity rejects a substituted file and unrecognized signed-size
   fs.writeFileSync(binary, 'ABC-certificate');
   assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry/);
 }));
+
+test('stale unpacked size and integrity metadata accepts only a file byte-identical to its sidecar', owned(root => {
+  const oldDigest = createHash('sha256').update('OLD-NATIVE').digest('hex');
+  const actual = Buffer.from('NEW-NATIVE-FILE');
+  const asar = archive(root, { 'native.node': { size: 10, unpacked: true, integrity: { algorithm: 'SHA256', hash: oldDigest } } });
+  const stage = path.join(root, 'stage');
+  const binary = path.join(stage, 'native.node');
+  const sidecar = path.join(asar + '.unpacked', 'native.node');
+  fs.mkdirSync(stage);
+  fs.writeFileSync(binary, actual);
+
+  // Stale header without the official sidecar: the original rejection stays in place.
+  assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry type, size or link target: native\.node/);
+  fs.mkdirSync(path.dirname(sidecar));
+  fs.writeFileSync(sidecar, actual);
+  verifyStagedAsar(asar, stage);
+
+  // A modified staged file does not get a pass from a stale header.
+  const changed = Buffer.from(actual);
+  changed[changed.length - 1] ^= 1;
+  fs.writeFileSync(binary, changed);
+  assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry type, size or link target: native\.node/);
+
+  // Nor does an official-looking staged file when the sidecar differs from it.
+  fs.writeFileSync(binary, actual);
+  fs.writeFileSync(sidecar, changed);
+  assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry type, size or link target: native\.node/);
+}));
+
+test('same-size stale integrity hash falls back to the sidecar and keeps digest errors otherwise', owned(root => {
+  const oldDigest = createHash('sha256').update('OLD').digest('hex');
+  const asar = archive(root, { 'native.node': { size: 3, unpacked: true, integrity: { algorithm: 'SHA256', hash: oldDigest } } });
+  const stage = path.join(root, 'stage');
+  const binary = path.join(stage, 'native.node');
+  const sidecar = path.join(asar + '.unpacked', 'native.node');
+  fs.mkdirSync(stage);
+  fs.writeFileSync(binary, 'NEW');
+
+  // No sidecar match: preserve the original SHA256 mismatch error.
+  assert.throws(() => verifyStagedAsar(asar, stage), /SHA256 mismatch: native\.node/);
+  fs.mkdirSync(path.dirname(sidecar));
+  fs.writeFileSync(sidecar, 'NEW');
+  verifyStagedAsar(asar, stage);
+
+  // A substituted staged file is still reported as a digest mismatch.
+  fs.writeFileSync(binary, 'NEX');
+  assert.throws(() => verifyStagedAsar(asar, stage), /SHA256 mismatch: native\.node/);
+}));
