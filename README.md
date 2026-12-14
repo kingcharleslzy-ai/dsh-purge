@@ -4,7 +4,7 @@
 
 **让 AI 更专注地辅助你的学习与动手实验。**
 
-给 DeepSeek Harness 的自托管控件（俗称「破甲」插件）· 73 条宿主补丁 · 25 层状态自检 · 左侧栏整页设置
+给 DeepSeek Harness 的自托管增强插件（社区俗称「破甲」插件）· 73 条宿主补丁 · 逐层状态自检 · 左侧栏整页面板
 
 [![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases)
 [![Checks](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml/badge.svg)](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml)
@@ -12,13 +12,13 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.7.33** · 适配 **DSH Desktop 0.2.2-rc.3**（0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 同样通过） · [English](docs/README.en.md)
+当前版本 **1.7.33** · 适配 **DSH Desktop 0.3.0-rc.1** · 已声明兼容 0.2.2-rc.1 / rc.2 / rc.3 与 0.2.1-rc.1 / rc.2 / rc.3 / rc.5（各版本验证范围与遗留项见[兼容性](#兼容性)） · [English](docs/README.en.md)
 
-1.7.33 隔离 Windows 升级守卫的模块缓存、区分交接超时与探测失败，并让补丁 #18 按结果判定。[发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.7.33)。
+1.7.33 隔离 Windows 升级守卫的模块缓存、区分交接超时与探测失败、让补丁 #18 按结果判定，并把 Windows 运行时放到解包链接之外、macOS 退出探测不确定时重试一次。[发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.7.33)。
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
-[让 AI 安装或自己安装](#安装)
+[让 AI 安装或自己安装](#安装) · [能力一览](#能力一览) · [更新](#更新) · [兼容性](#兼容性) · [出问题怎么办](#出问题怎么办)
 
 [面板身份验证与兼容边界](docs/http-owner-admission.md)
 
@@ -38,24 +38,39 @@
 
 ## 它是什么
 
-dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。它把日常使用里最消耗注意力的几件事收敛到一处：
+dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件，把日常使用里最消耗注意力的几件事收敛到一处，并且每一步都留下可核对的证据：
 
-- **看清楚状态**：安装、补丁、注入到底有没有就绪，一条命令或一屏面板给结论；
-- **少一些往返**：把反复出现的确认与打断，收敛成一次设置；
-- **随时能回去**：应用、回滚、开关都留记录，操作前自动快照；
-- **方便做实验**：提示词、规则、预设集中管理，改坏了能撤。
+- **看清状态**：安装、补丁、注入到底有没有就绪，一条 `selfcheck` 或一屏面板给出逐层结论；
+- **集中管理**：宿主补丁、提示词注入、预设与技能都由同一处管理，按需开关；
+- **随时能回去**：应用、安装、回滚前自动快照，动作写入审计记录，改坏了能撤；
+- **减少打断**：通过宿主补丁、强化段与可选的拒绝重试，让助手更连贯地配合你的学习与动手实验。
 
-目标很简单：**让助手更连贯地配合你的学习与动手实验**，而不是每做一步都先停下来问一句。
+社区里通常把它叫作「破甲」或「无限制模式」插件，指的是它在交互层面减少摩擦、让 agent 能连续执行任务；它不改模型本身，也不改变你要做的事。
 
-社区里通常把它叫作「破甲」或「无限制模式」插件——指的是它降低了交互层面的摩擦，让 agent 能连续执行任务；它不改模型本身，也不改变你要做的事。
+> **权限边界（1.7.24 起）**：本插件已移除权限、沙箱与审批类宿主补丁，不再改写这些边界；它们由 DSH 自身的配置与你为会话选择的权限承担。Purge 只做提示词注入、行为类宿主补丁、状态诊断与备份恢复。`selfcheck` 里的「当前 profile 的权限选择」是只读证据，不会替你改动设置。
 
-### 下载时报 `fetch failed`？
+### 能力一览
 
-1.6.39 起，独立安装器会显示失败阶段和错误码，有限重试后可切换系统 curl；两条通道都保留来源、证书和 SHA256 校验。请先重新下载安装脚本再运行 dry-run，仍失败时提交脱敏诊断行即可。见 [下载排查说明](docs/maintenance-issue-52.md)。不会自动修改代理或重启 DSH。
+| 模块 | 能做什么 | 入口 |
+| --- | --- | --- |
+| **宿主补丁** | 当前 73 条，覆盖提示词保真、工具与回合连续性等行为；逐条状态、锚点漂移诊断与本地重锚。其中上下文管理补丁（#18 重复调用提醒、#19 工具结果修剪）默认关闭，可手动开启 | 面板「状态」、`selfcheck`、`diagnose`、`reanchor`、`patches` |
+| **提示词注入** | `$DSH_HOME/prompt-inject.md` 作为 `dsh-purge` section 参与每轮系统提示词组装；可用 `enabled` 总开关，以及 `excludePresets` / `excludeSessions` / `layers` 精确控制 | 面板「提示词 → 注入与分层」、`inject` |
+| **强化段与探针** | 强化段 `boost` 默认开启并置于系统提示最前（`order` 为 `-50000`，可用 `PURGE_BOOST_ORDER` 或 `$DSH_HOME/dsh-purge/boost-order.json` 调整）；`probe new` 生成探针验证注入确实送达模型 | 面板、`boost [on\|off]`、`probe [new]` |
+| **拒绝重试** | `refusalRetry` 默认关闭；开启后，模型出现拒绝/推脱特征时自动重试并逐级调整提示；`refusalDecompose` 默认开启，在多次仍被拒时改为请求最小可交付组件 | `retry [on\|off]`、`retry decompose [on\|off]` |
+| **预设与技能** | `unrestricted` 预设落盘并注册到新会话下拉；旧式带 `toolFilter` 的自定义预设会先备份、再迁移为原生子预设；面板「技能」页管理 DSH 技能目录，并支持导入技能压缩包（ZIP / TAR / TGZ） | `preset [status\|install]`、面板「技能」 |
+| **备份与回滚** | 应用、安装、回滚前生成快照（`manifest.json` + 校验清单）；可按 `backup_id` 回滚插件、查看与清理备份占用 | 面板「状态」维护区、`backup`、`rollback <id>`、`usage` / `prune` |
+| **状态自检** | 通常 20 层逐层证据：17 个宿主补丁层，加上运行时注入、当前 profile 的权限选择（只读）与宿主布局 3 项；仅在出现旧版权限迁移或缺失必需目标文件时追加条件层（最多 22 层）。状态为 `ok` / `pending` / `inferred` / `unknown` / `broken` | `selfcheck [--json]`、面板「状态」 |
 
-### 让不同预设保留自己的提示词
+### 细粒度注入控制（1.7.20 / 1.7.24 起）
 
-1.6.40 新增 `excludePresets`：默认空列表，保持原有行为；可将 `roleplay`、`minimal` 等预设排除在 Purge 提示词注入之外，保留命令、面板与工具。切换预设、并行会话和子 Agent 各自判断，宿主兜底也遵守排除。配置示例、升级步骤与边界见 [按预设排除说明](docs/maintenance-issue-53.md)。这不会撤销全局宿主补丁。
+提示词注入可以在面板「提示词 → 注入与分层」中直接调整；保存时由宿主官方 `configEditor` 校验、持久化并协调重载，只写白名单字段，其余配置原样保留。全部字段可选，默认值保持原有行为：
+
+- `enabled`：总开关，`false` 时不注入任何 Purge 段落，但面板与已保存设置仍保留，可随时重新打开；
+- `excludePresets`：按预设 ID 排除（忽略大小写和首尾空格），如 `[roleplay, minimal]`；子 Agent 按自己的实际预设判断；
+- `excludeSessions`：按会话 ID 精确排除（区分大小写），命中的会话三层都不注入；
+- `layers.main` / `layers.boost` / `layers.protocol`：分别控制主注入、强化段与能力协议段，未写的层视为开启。
+
+排除只清理 Purge 自己的段落，不改宿主的人设、工作区规则、工具与命令，也不会撤销全局宿主补丁或历史消息。配置示例、判定顺序与边界见 [按会话排除与按层关闭](docs/granular-injection.md)；按预设排除的背景见 [按预设排除说明](docs/maintenance-issue-53.md)。
 
 ## 设计原则
 
@@ -64,15 +79,11 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 | 本机优先 | 全部逻辑在本机运行，不改云端账号、不上传提示词或配置 |
 | 可见 | 每个动作都有状态与证据，不靠"应该生效了"这种判断 |
 | 可回滚 | 应用 / 安装 / 回滚前自动快照，保留原文件与校验清单 |
-| 不替你做决定 | 只减少摩擦，不改变你的目标；改什么、开什么，都由你确认 |
+| 尊重你的选择 | 只减少交互层面的摩擦，不改变你的目标；权限、沙箱与审批由 DSH 自身配置决定，Purge 的诊断不会替你做修改 |
 
 ## 适用场景
 
 本机学习、个人项目、自动化实验与维护工作。请在你拥有或已获授权的环境中使用；涉及他人系统时，先取得许可。
-
-## 1.6.39 更新
-
-修复独立安装器只显示 `fetch failed` 的问题：分阶段诊断、有限重试和系统 curl 备用下载，继续严格校验官方来源、证书和 SHA256。下载失败不触碰现有安装。[发行说明](docs/releases/1.6.48.md) · [配置与验收](docs/maintenance-issue-52.md)
 
 ## 安装
 
@@ -127,7 +138,7 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 sh "$PURGE_INSTALL_DIR/install.sh"
 ```
 
-自定义应用或 home 时，先设置 `DSH_APP` / `DSH_HOME`；自定义 profile 对两次命令都加 `--profile=实际名称`。不要照抄别人的路径。 macOS 支持从 XML/二进制 plist 读取真实可执行文件名；元数据无效会停止，不会换用其他应用。详见[定位边界](docs/INSTALLATION.md#应用定位边界pr-78)。
+自定义应用或 home 时，先设置 `DSH_APP` / `DSH_HOME`；自定义 profile 对两次命令都加 `--profile=实际名称`。不要照抄别人的路径。macOS 支持从 XML/二进制 plist 读取真实可执行文件名；元数据无效会停止，不会换用其他应用。详见[定位边界](docs/INSTALLATION.md#应用定位边界pr-78)。
 
 #### Windows Desktop · PowerShell 5.1 / 7
 
@@ -162,11 +173,12 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 ### 安装会改什么，以及怎么确认
 
 - 社区安装器在迁移前备份，调用当前实例的官方 `dsh plugin --profile … add …`，再核对安装版本和入口；保留提示词、规则、更新偏好及其他插件设置。
-- **不是“完全不碰宿主目录”**：Windows 旧安装若有 `app/runtime` 联接，请在升级 DSH 前用包含 [#413 修复](https://github.com/kingcharleslzy-ai/dsh-purge/pull/416) 的插件重新「应用」。解包后的 CLI 会直接读取同一安装的 runtime，迁移失败时请先排查，暂缓覆盖安装。Linux 系统宿主只读时可能创建用户副本，并在成功后切换用户启动器。详见[安装指南](docs/INSTALLATION.md)。
-- 插件加载前若市场安装失败（issue #7），插件本身尚未运行；先读脱敏错误、核对依赖来源，不能承诺安装器能修复所有市场或网络错误。
+- **不是"完全不碰宿主目录"**：Windows 旧安装若有 `app/runtime` 联接，请在升级 DSH 前用包含 [#413 修复](https://github.com/kingcharleslzy-ai/dsh-purge/pull/416) 的插件重新「应用」。解包后的 CLI 会直接读取同一安装的 runtime，迁移失败时请先排查，暂缓覆盖安装。Linux 系统宿主只读时可能创建用户副本，并在成功后切换用户启动器。详见[安装指南](docs/INSTALLATION.md)。
+- 插件加载前若市场安装失败（issue #7），插件本身尚未运行；先读脱敏错误、核对依赖来源，不要假设安装器能修复所有市场或网络错误。
 - 不自动应用宿主补丁、不自动重启、不改代理、不修改全局 npm 源或清空缓存。脚本和 bootstrap 从本仓库 `master` 下载；Release 包另做 SHA256 校验，这不是对下载脚本的独立签名验证。
 - 命令退出码非零就视为失败。安装成功后记录 `backup_id`，核对磁盘版本；运行中的 DSH 仍可能显示旧版，待用户方便时手动退出重开。`dry-run` 成功、备份存在或市场卡片出现都不能替代安装成功证据。
 - 回滚优先用「Purge → 状态 → 本机备份」，选择本次安装前的备份；无界面时按[安装指南中的 CLI 回滚](docs/INSTALLATION.md#cli-rollback)执行。不要假设 `purge-community` 已加入系统 PATH。
+- 独立安装器下载失败时会分阶段诊断（metadata / archive / checksum），对瞬时连接错误与 408/429/5xx 有限重试一次 fetch，再切换系统 curl；两者的官方 HTTPS 来源、证书、大小与 SHA256 校验保持不变，失败不影响现有安装。详见[下载排查说明](docs/maintenance-issue-52.md)。
 
 完整的实例选择、回滚与失败恢复步骤见 [安装指南](docs/INSTALLATION.md)，Agent 必须先读 [AGENTS.md §12](AGENTS.md#installation)。
 
@@ -174,10 +186,10 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 
 左侧栏一整页，不做悬浮按钮：
 
-- 顶部一句话说明当前状态，主操作是「应用」；
+- 顶部一句话说明当前状态，主操作是「应用」；关闭注入后仍可打开面板，随时把注入重新打开；
 - 其余分区折叠，说明收进 `?`，需要时再展开；
-- 维护页可看最近动作、备份占用、更新偏好；
-- 开发版已移除 Purge 自带的会话回退按钮、设置和命令。旧 HTTP 接口和草稿恢复仍可用。会话撤回请使用当前宿主提供的入口。
+- 「状态」页显示补丁与自检证据，维护区可看最近动作、备份占用与更新偏好；「提示词」页提供注入与分层开关；「技能」页管理技能目录与压缩包导入；
+- 插件自带的会话回退按钮与斜杠命令已退役（CLI 的 `rewind on|off` 仅保留作兼容）；需要撤回对话时，请使用你当前 DSH 宿主或独立回退插件提供的入口。
 
 Web 面板默认接受回环地址和宿主配置的监听地址。通过自有反向代理访问时，可以在启动 Web 服务的环境中用 `PURGE_TRUSTED_HOSTS` 列出需要接受的主机名，以逗号分隔。已有的 Origin 和跨站检查仍然生效。
 
@@ -200,34 +212,55 @@ Web 面板默认接受回环地址和宿主配置的监听地址。通过自有�
 
 ## 常用命令
 
+`purge-community` 是安装进 profile 的命令，不保证在系统 PATH 中；找不到时先按[CLI 回滚与定位说明](docs/INSTALLATION.md#cli-rollback)使用当前 profile 的 `bin/community.js` 与 DSH 自带运行时。
+
 | 命令 | 作用 |
 | --- | --- |
-| `purge-community selfcheck [--json]` | 逐层状态与证据；不适用项单独标注 |
-| `purge-community status` | 宿主路径与计数 |
-| `purge-community host-status` | 只读查看安装布局与当前入口（不换包、不重启） |
-| `purge-community diagnose` | 锚点漂移诊断，给出文件、行号与候选落点 |
-| `purge-community reanchor …` | 把确认过的新锚点钉成本地覆盖，可撤销 |
-| `purge-community probe [new]` | 生成运行时探针，验证注入确实送达模型 |
+| `purge-community selfcheck [--json]` | 逐层状态与证据；不适用项单独标注，仅确认到 `broken` 时退出码为 1 |
+| `purge-community status` | 宿主路径与补丁计数 |
+| `purge-community host-status` | 只读查看安装布局与当前入口（不换包、不重启），需读取返回的 `state` |
+| `purge-community diagnose [--json]` | 锚点漂移诊断，给出文件、行号与候选落点 |
+| `purge-community reanchor list\|show\|apply <id> [--index n] [--lines a-b] [--yes]\|clear <id>` | 把确认过的新锚点钉成本地覆盖，可撤销 |
+| `purge-community probe [new]` | 生成运行时探针（30 分钟有效），验证注入确实送达模型 |
 | `purge-community audit [--limit n]` | 最近动作记录 |
-| `purge-community boost [on\|off]` | 尾部强化段开关 |
-| `purge-community preset [status\|install]` | 「无限制模式」预设落盘 |
-| `purge-community retry [on\|off]` | 回答被中断时的单次重试开关 |
-| `purge-community usage` / `prune` | 备份占用与清理 |
-| `purge-community backup` / `rollback <id>` | 快照 / 回滚插件 |
+| `purge-community boost [on\|off]` | 强化段开关（默认开，置于最前） |
+| `purge-community inject [head\|tail\|both]` | 主注入位置（默认 `head`），下一轮对话生效 |
+| `purge-community retry [on\|off]` / `retry decompose [on\|off]` | 拒绝检测与自动重试（默认关）；仍被拒时的最小可交付拆解（默认开） |
+| `purge-community patches [list]` / `patches enable\|disable <id,id>` | 查看与开关默认关闭的补丁（#18、#19）；开启后需再点一次「应用」才写入宿主 |
+| `purge-community preset [status\|path]` / `preset install\|update [--force]` | 「无限制模式」预设状态与落盘 |
+| `purge-community usage` / `prune` | 查看备份占用 / 清理并回收空间 |
+| `purge-community backup` / `rollback <id>` | 为插件自身创建快照 / 按 `backup_id` 回滚插件 |
+| `purge-community apply` / `revert` / `uninstall` / `edit` / `install\|migrate <tgz>` | 转发到原版维护能力（应用、还原、卸载、编辑与按包安装/迁移） |
+
+更多子命令与退出码见 [AGENTS.md §3](AGENTS.md#3-cli-参考全部命令--退出码) 与 [安装指南](docs/INSTALLATION.md)。
 
 ## 更新
 
-维护页分别设置「自动检查」与「自动安装」，默认只检查，间隔 6 小时。安装完成不会自动重启——你决定什么时候重开。
+维护页分别设置「自动检查」与「自动安装」，默认只检查，间隔 6 小时。安装完成不会自动重启——你决定什么时候重开。检查与安装状态分开记录，`applied: true` 不代表每个 profile 都已更新成功，请同时核对 `ok`、`hasUpdate`、`targets` 与错误信息；更新不会改动你的更新开关、提示词、规则或权限。
 
 ## 兼容性
 
 | 组件 | 值 |
 | --- | --- |
-| 插件 | `dsh-purge-community` 1.7.33 |
-| 已验证宿主 | DSH Desktop [0.3.0-rc.1（源码，1.7.28 发行包尚未包含）](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
-| 0.2.2-rc.2 | 补丁 74 applied / 零漂移，自检与破甲/回退回归在 macOS 通过；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
-| 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |
-| Node | ≥18（桌面版自带运行时即可）；红队工具需 ≥22.5（`node:sqlite`） |
+| 插件 | `dsh-purge-community` 1.7.33（MIT） |
+| 宿主声明 | manifest `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.3.0"`，逐发行状态见 `dsh.compatibility.dshReleases` |
+| 已验证宿主 | DSH Desktop 0.3.0-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.5 / 0.2.1-rc.3 / 0.2.1-rc.2 / 0.2.1-rc.1 |
+| profile | `desktop`、`web` |
+| Node | ≥18（桌面版自带运行时即可）；红队工具需 ≥22.5（依赖 `node:sqlite`） |
+
+各宿主版本的验证范围不同，请按发行说明理解「通过」：
+
+- **0.3.0-rc.1**：`compatible`。1.7.29 起适配，官方 macOS arm64、Windows x64 签名安装包在隔离目录完成解包、应用、重复应用与回滚；**未覆盖**真实账号请求、正式 profile 与图形桌面退出重启。1.7.28 及更早发行包不包含这两项适配。
+- **0.2.2-rc.3**：`compatible`。官方 rc.3 隔离副本完成补丁应用与二次应用幂等，真实 Host Loader 预设注册通过；Windows 上未复测补丁。
+- **0.2.2-rc.2**：`compatible`。同批次验证，Windows 上的覆盖同样有限（未复测补丁），细节见兼容矩阵。
+- **0.2.2-rc.1**：`compatible`，但**仍未完整适配**：旧补丁 #17 / #67 / #74 保持原定义、尚未修复（原六项中的 #14 / #60 / #62 已随 1.7.24 移除权限 / 沙箱 / 审批补丁一并删除）。
+- **0.2.1-rc.5**：`compatible`，作者声明，依据与局限见 [DSH Store 说明](docs/DSH-STORE.md)。
+- **0.2.1-rc.1 / rc.2 / rc.3**：`compatible`，同批次验证。
+- **0.2.1-rc.4、0.2.2-alpha.2、0.2.2-rc.4**：`unknown`，manifest 未声明，不能按「大概可以」推断。
+- **其它 0.2.x**：允许应用，但 `selfcheck` 会标「未验证」，先看 `diagnose`；0.3.0 正式版及以上（除已单列的 0.3.0-rc.1）与低于 0.2.1-rc.1 的版本不在声明范围，premium 发行版无独立适配记录。
+- Windows 与 macOS 的验证范围不同；安装器测试通过不代表模型行为、GUI 或全部宿主功能已在 Windows 上验收。
+
+完整矩阵、`fileOptional` 与 `unknown` 口径见 [兼容矩阵](docs/compatibility.md) 与 [DSH Store 说明](docs/DSH-STORE.md)。
 
 ## 出问题怎么办
 
@@ -237,9 +270,24 @@ purge-community diagnose             # 锚点漂移时看候选位置
 purge-community audit --limit 20     # 最近动作
 ```
 
+- `selfcheck` 的 `pending` 只表示补丁尚未应用，点一次「应用」即可；`inferred` / `unknown` 表示证据不足，不要靠删除配置或重装来「消黄」；只有 `broken` 是需要排查的已确认故障。
+- `读取失败: timeout` 表示本次请求未完成，先刷新重试，不要据此判断宿主缺失或提示词丢失。
+- 面板打不开时，先确认面板与后端版本一致，再按 [维护文档](docs/MAINTENANCE.md) 恢复；不要直接覆盖 `Resources/app`。
+- 应用后运行中的 DSH 仍显示旧行为：补丁只有重启后才加载，请手动完整退出并重开（关闭窗口不等于退出）。
+
 本项目新发行的补丁号使用 0–99，不补前导零；历史版本保留原编号。见[发行版本号](docs/MAINTENANCE.md#发行版本号)。
 
-面板打不开时，先确认版本一致，再按 [维护文档](docs/MAINTENANCE.md) 恢复；不要直接覆盖 `Resources/app`。
+## 更多文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | 面向 AI agent 的操作说明（与本文冲突时以它为准） |
+| [安装指南](docs/INSTALLATION.md) | 实例定位、CLI 回滚、多 profile 与失败恢复 |
+| [兼容矩阵](docs/compatibility.md) | 逐版本状态、`unknown` 口径与内核差异 |
+| [排障手册](docs/troubleshooting.md) | `selfcheck` / `host-status` 判读与常见症状分支 |
+| [注入控制](docs/granular-injection.md) | 按预设 / 会话排除与按层关闭注入 |
+| [维护文档](docs/MAINTENANCE.md) | 面板恢复、发行版本号与维护流程 |
+| [发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases) | 每个版本的变更与已知限制 |
 
 ## 开发与验证
 
@@ -251,9 +299,11 @@ npm run test:electron    # 真实 Electron 环境（临时目录，不改安装�
 npm run smoke            # 发行包冒烟
 ```
 
-面向 AI agent 的操作说明在 [AGENTS.md](AGENTS.md)，两者冲突时以它为准。
+**关键词**：破甲 · 无限制模式 · unrestricted · prompt injection · DSH 插件 · 状态自检 · 备份回滚
 
-**关键词**：破甲 · 无限制模式 · unrestricted · prompt injection · jailbreak · DSH 插件 · 状态自检 · 备份回滚
+## DSH Store 收录信息
+
+DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-purge-community`；不要留空或选独立面板包。逐版本兼容声明已放入 manifest，未验证版本保持 `unknown`。元数据修正不等于市场已批准安装；[路径、兼容证据和收录边界](docs/DSH-STORE.md)。
 
 ## 贡献者
 
@@ -320,10 +370,3 @@ npm run smoke            # 发行包冒烟
 <!-- CONTRIBUTORS:END -->
 
 名单合并 GitHub 提交者与人工鸣谢记录，自动每日刷新并保留历史贡献者。头像顺序不代表贡献排名，也不将问题报告者误记为代码作者。
-
-### DSH Store 收录信息
-
-DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-purge-community`；不要留空或选独立面板包。逐版本兼容声明已放入 manifest，未验证版本保持 `unknown`。元数据修正不等于市场已批准安装；[路径、兼容证据和收录边界](docs/DSH-STORE.md)。
-
-
-1.7.20 起新增 `excludeSessions`（按会话 id 排除注入）与 `layers`（按层关闭 main/boost/protocol），并在面板「提示词」页提供对应 UI；两者均为可选，不写则行为与之前逐字一致。详见 [按会话排除与按层关闭](docs/granular-injection.md)。
