@@ -85,7 +85,7 @@ Linux CLI/Web 先按 README 下载脚本；只有已在仓库根目录才可用 
 
 ## 5. 解包后无法再次安装
 
-- Windows 更新和回滚都报找不到 `resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs` 时，先检查桌面安装目录。对于已核验的官方 Windows x64 版 0.2.2-rc.5 和 0.3.0-rc.1，Purge 自身的维护入口在目录为空或不存在时，会核对当前 DSH_HOME 下 `dsh-runtimes/dsh-primary-runtime` 的版本和 pnpm 文件摘要。若已手动将 primary-runtime 联接到这份副本，仍须通过相同校验，原联接会保留。通过后只在本次操作中使用临时副本，不会修复桌面安装目录，也不会接管 DSH 自带的插件管理器。校验不通过、目录残缺或旧版插件无法自更新时，请先用对应版本、架构的官方签名安装器恢复运行时。不要把其他版本的目录链接过来。
+- Windows 更新和回滚都报找不到 `resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs` 时，先检查桌面安装目录。对于已核验的官方 Windows x64 版 0.2.2-rc.5 和 0.3.0-rc.1，Purge 自身的维护入口在目录为空或不存在时，会核对当前 DSH_HOME 下 `dsh-runtimes/dsh-primary-runtime` 的版本和 pnpm 文件摘要。若已手动将 primary-runtime 联接到这份副本，仍须通过相同校验，原联接会保留。通过后只在本次操作中使用临时副本，不会修复桌面安装目录，也不会接管 DSH 自带的插件管理器。校验不通过、目录残缺或旧版插件无法自更新时，请先按[Windows 原路径升级说明](INSTALLATION.md#Windows-原路径升级413)排查旧联接，再用对应版本、架构的官方签名安装器恢复运行时。不要把其他版本的目录链接过来。
 - macOS 换包报 `/bin/ps ETIMEDOUT` 时，助手会重试，连续三次无法确认退出就保留原归档。查看状态页的运行入口、换包详情和磁盘计数。若仍从 `app.asar` 启动，不能把 `app/` 写入数当作加载数。请在进程查询恢复后重新应用并用 ⌘Q 完整退出。不要直接删除归档。
 - 梁神 0.4.25 使用 `minimal-prompt.mjs`。状态页单独列出过滤条件和各文件结果。旧 #28 仅检测 `tool-bootstrap.mjs`，显示不适用时仍应看新版过滤结果。出现不匹配时请提供梁神版本及错误指向的过滤代码行，无需提供私人提示词。
 - Windows 的 `app/runtime` 旧联接可能在原路径升级时清空新版 runtime。请按[升级前迁移说明](INSTALLATION.md#Windows-原路径升级413)处理。不要手工创建联接或递归删除目录。
