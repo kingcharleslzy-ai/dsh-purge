@@ -1,3 +1,9 @@
+# 1.8.2
+
+- **提示词与配置（#444–446）**：外部改/删 `prompt-inject.md` 的缓存失效修复（按文件 stat 失效、去 UTF-8 BOM、解析失败保留上一份好配置）；`stripStrictToolBlock` 围栏代码感知（正文/代码块引用 STRICT 句不再误截断提示词）；同轮组装不重复改写；`tail`/`both` 注入位置在实时改写中保留；main/boost/protocol 层开关互相隔离。
+- **Windows（#447、#448、#450、#452、#454）**：写盘前检查 Windows 运行时并在明确请求时恢复已验证的包；适配 Windows 0.2.1-rc.2 的双参数 `runDesktopCli` junction 迁移；handoff 失败时报告阶段和退出码；区分 rc.2 组件更新被中断与文件混版/不可读；#37 部分生效后可以重试（只补未完成的文件），混版仍报错。
+- 测试 945 → 964。
+
 # 1.8.1
 
 - **修复 1.8.0 升级后旧提示词被保留**：用户的 `prompt-inject.md` 若仍是旧版「Little Code Sauce」默认（哪怕 override-state 记为 customized 或状态文件缺失），启动时自动迁移到 1.8.0 的 delivery contract，旧文件备份为 `prompt-inject.md.bak-legacy-<时间戳>`。
