@@ -498,3 +498,27 @@ test('#418 an empty arch directory does not authorize detaching a link to its no
   assert.throws(() => prepareWindowsUpgrade(f.resources), /已阻止升级/);
   assert(fs.lstatSync(f.link).isSymbolicLink());
 });
+
+for (const arch of [false, true]) {
+  test('#448 keep the first CLI argument and migrate only supportDir, arch=' + arch, t => {
+    const f = fixture();
+    t.after(() => fs.rmSync(f.root, {recursive:true, force:true}));
+    if (arch) toArchLayout(f);
+    const cli = path.join(f.resources, 'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+    const text = 'async function runDesktopCli(runtimeDir, supportDir) {\r\n}\r\n' +
+      originalCli.replace('runDesktopCli(', 'runDesktopCli(runtimeDir, ');
+    fs.symlinkSync(path.join(f.resources, 'runtime'), f.link, process.platform === 'win32' ? 'junction' : 'dir');
+    for (const unsafe of [text + originalCli, text.replace('supportDir','options'), text.replace('runtimeDir, join','runtimeDir, other, join')]) {
+      fs.writeFileSync(cli, unsafe);
+      assert.equal(ensureAppRuntimeLink(f.resources,'win32').reason, 'runtime_conflict');
+      assert.equal(fs.readFileSync(cli,'utf8'), unsafe);
+      assert.ok(fs.lstatSync(f.link).isSymbolicLink());
+    }
+    fs.writeFileSync(cli, text);
+    assert.equal(ensureAppRuntimeLink(f.resources,'win32').ok, true);
+    assert.equal(fs.readFileSync(cli,'utf8'), text.replace('dirname(runtimeArchivePath(runtimeDir) ?? runtimeDir), "runtime"',
+      'dirname(dirname(runtimeDir)), "runtime"' + (arch ? ', "' + process.arch + '"' : '')));
+    assert.equal(fs.existsSync(f.link), false);
+    assert.equal(ensureAppRuntimeLink(f.resources,'win32').already, true);
+  });
+}
