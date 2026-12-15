@@ -131,14 +131,36 @@ test('staged archive must have all packed and external files at their declared s
   fs.mkdirSync(dest);
   fs.writeFileSync(path.join(dest, 'previous'), 'preserve');
   const { next } = extractAsarToSide(asar, dest);
-  assert.throws(() => verifyStagedAsar(asar, next), /解包不完整.*native/);
+  assert.throws(() => verifyStagedAsar(asar, next), /解包不完整.*fixture\.asar\.unpacked\/native.*缺失.*ENOENT/);
   fs.mkdirSync(asar + '.unpacked');
   fs.writeFileSync(path.join(asar + '.unpacked', 'native'), 'ABC');
   overlayAsarUnpacked(asar, next);
   verifyStagedAsar(asar, next);
   fs.truncateSync(path.join(next, 'original'), 1);
-  assert.throws(() => verifyStagedAsar(asar, next), /解包不完整.*original/);
+  assert.throws(() => verifyStagedAsar(asar, next), /解包不完整.*fixture\.asar\/original.*预期 4 字节，实际 1 字节/);
   assert.equal(fs.readFileSync(path.join(dest, 'previous'), 'utf8'), 'preserve');
+}));
+
+test('#460 staged entry diagnostics identify the manifest path without exposing a private staging path', owned(root => {
+  const asar = archive(root, { bin: { unpacked: true, files: { native: {size: 3} } } });
+  const stage = path.join(root, 'private-stage');
+  const dir = path.join(stage, 'bin');
+  fs.mkdirSync(stage);
+  fs.writeFileSync(dir, 'ABC');
+  assert.throws(() => verifyStagedAsar(asar, stage), /unpacked\/bin.*预期目录，实际为文件/);
+  fs.unlinkSync(dir);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'native'), 'ABC');
+  const original = fs.lstatSync;
+  try {
+    fs.lstatSync = (file, ...args) => {
+      if (file === path.join(dir, 'native')) throw Object.assign(Error(file), {code:'EACCES', syscall:'lstat'});
+      return original(file, ...args);
+    };
+    assert.throws(() => verifyStagedAsar(asar, stage), error =>
+      /unpacked\/bin\/native.*读取失败.*lstat EACCES/.test(error.message) && !error.message.includes(root));
+  } finally { fs.lstatSync = original; }
+  verifyStagedAsar(asar, stage);
 }));
 
 test('retry leaves recorded recovery tree in place and reads fresh archive data', owned(root => {
@@ -162,7 +184,7 @@ test('unpacked integrity rejects a substituted file and unrecognized signed-size
   fs.writeFileSync(binary, 'ABC');
   verifyStagedAsar(asar, stage);
   fs.writeFileSync(binary, 'ABD');
-  assert.throws(() => verifyStagedAsar(asar, stage), /SHA256 mismatch/);
+  assert.throws(() => verifyStagedAsar(asar, stage), /fixture\.asar\.unpacked\/signed\.exe.*SHA256 mismatch/);
   fs.writeFileSync(binary, 'ABC-certificate');
-  assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry/);
+  assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry size.*预期 3 字节，实际 15 字节/);
 }));
