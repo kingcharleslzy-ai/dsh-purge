@@ -45,13 +45,13 @@ test('missing, throwing and malformed authentication fail closed without exposin
   assert.doesNotMatch(res.body,/PRIVATE_FIXTURE/);
 });
 
-function fixture(t,initial={admit:()=>({rejection:401})}){
+function fixture(t,initial={admit:()=>({rejection:401})},agents){
   const home=mkdtempSync(join(tmpdir(),'purge-owner-http-'));
   const routes=new Map(),stops=[];
   let connection=initial,bodyReads=0,businessReads=0;
   const ctx={
     webServer:{host:'192.168.1.50',register(spec){routes.set(spec.path,spec);return ()=>routes.delete(spec.path);}},
-    get(name){return name==='connection'?connection:undefined;},
+    get(name){return name==='connection'?connection:name==='agents'?agents:undefined;},
     inject(_names,callback){return callback(ctx);},
     effect(callback){const stop=callback();if(typeof stop==='function')stops.push(stop);},
     __dshpEnvAdaptPreStep:true,
@@ -279,4 +279,18 @@ test('overlapping host writes are rejected after admission and a failed Apply re
   f.setConnection({admit:owner});
   assert.equal((await f.call(path)).status,500);
   assert.equal(f.counters().bodyReads,1);
+});
+
+test('owner restart on Web reports a running task before restart preparation',async t=>{
+  const previous=process.env.DSH_SURFACE;
+  process.env.DSH_SURFACE='web';
+  t.after(()=>{if(previous===undefined) delete process.env.DSH_SURFACE;else process.env.DSH_SURFACE=previous;});
+  const f=fixture(t,{admit:owner},{list:()=>[{status:'running'}]});
+  const result=await f.call('/dsh-purge/restart');
+  assert.equal(result.status,200);
+  const body=JSON.parse(result.body);
+  assert.equal(body.ok,false);
+  assert.equal(body.restarting,false);
+  assert.equal(body.reason,'turn-in-flight');
+  assert.match(body.error,/任务完成/);
 });

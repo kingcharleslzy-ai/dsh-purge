@@ -22,3 +22,42 @@ test('Web restart returns an acknowledgement matching the scheduled action',()=>
  assert.equal(calls[0].payload.kind,'web');assert.equal(calls[0].payload.openBrowser,false);
  assert(calls[0].helper.endsWith('restart-web.js'));
 });
+
+test('Web restart refuses active turns and unavailable status before starting the helper',()=>{
+ const calls=[];
+ const opts={spawnHelper:(...args)=>calls.push(args)};
+ for (const request of [null, {headers:{host:'localhost:3080'}}]) {
+   const running=scheduleRestart(request,{get:key=>key==='agents'?{list:()=>[{status:'idle'},{status:'running'}]}:undefined},opts);
+   assert.equal(running.reason,'turn-in-flight');
+   assert.equal(running.restarting,false);
+   assert.match(running.error,/任务完成/);
+   for(const ctx of [
+     {}, {get(){throw Error('PRIVATE_FIXTURE');}}, {agents:{list(){throw Error('PRIVATE_FIXTURE');}}},
+     {agents:{list:()=>Promise.reject(Error('PRIVATE_FIXTURE'))}},
+     {agents:{list:()=>[{}]}}, {agents:{list:()=>[{status:'unknown'}]}},
+   ]){
+     const result=scheduleRestart(request,ctx,opts);
+     assert.equal(result.reason,'turn-status-unavailable');
+     assert.equal(result.restarting,false);
+     assert.doesNotMatch(result.error,/PRIVATE_FIXTURE/);
+   }
+ }
+ assert.equal(calls.length,0);
+});
+
+test('Web restart checks live turns again at exit and still allows an idle host',async t=>{
+ const calls=[],agent={status:'idle'};
+ const ctx={get:key=>key==='agents'?{list:()=>[agent]}:undefined};
+ const opts={spawnHelper:(...args)=>calls.push(args)};
+ const warn=t.mock.method(console,'warn',()=>{});
+ assert.equal(scheduleRestart(null,ctx,opts).restarting,true);
+ agent.status='running';
+ await new Promise(resolve=>setTimeout(resolve,300));
+ assert.equal(calls.length,0);
+ assert.match(warn.mock.calls[0].arguments.join(' '),/任务完成/);
+ agent.status='idle';
+ assert.equal(scheduleRestart({headers:{host:'localhost:3080'}},ctx,opts).restarting,true);
+ await new Promise(resolve=>setTimeout(resolve,300));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][1].openBrowser,true);
+});
