@@ -98,6 +98,61 @@ test("#74: hosts without the recall seam keep migrating unchanged", () => {
   assert.doesNotThrow(() => new vm.Script(`({${result.text}})`));
 });
 
+// #424, dsh-go 1.9.0-run.1. A reanchor of the three-line variant can
+// otherwise silently drop the declaration still used in inbox.settle().
+const recallWithIds = [
+  "\t\tconst claimed = this.inbox.claim(target, position.turn);",
+  "\t\tconst claimedIds = claimed.map((message) => message.id);",
+  "\t\tconst recall = await dshGoRecall.prepare(this.loopCtx, this, position, claimed, signal);",
+  "\t\tconst selection = this.model.current();",
+].join("\n");
+
+test("#74: dsh-go preserves claimedIds, inserting only the four hook lines after recall", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    const native = ("async function prepare() {\n" + recallWithIds
+      + "\n\t\tthis.inbox.settle(claimedIds);\n}").replaceAll("\n", eol);
+    const result = applyReplacementsToText(native, prestep);
+    assert.equal(result.changed, true);
+    assert.doesNotThrow(() => new vm.Script(result.text));
+    const lines = result.text.split(eol);
+    const hook = lines.splice(4, 4).join(eol);
+    assert.match(hook, /__dshPurgePrepareAssemble/);
+    assert.match(hook, /dshPurgePrepare\(this\.loopCtx\)/);
+    assert.equal(lines.join(eol), native);
+    assert.equal(applyReplacementsToText(result.text, prestep).changed, false);
+  }
+});
+
+test("#74: reject stale reanchors and report unrecognized dsh-go layouts", async t => {
+  const { default: os } = await import("node:os");
+  const { default: path } = await import("node:path");
+  const { applyPatches, summarizeApplyReport } = await import("../lib/core.js");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-claimed-ids-"));
+  const oldHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (oldHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = oldHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const base = path.join(home, "node_modules", "@deepseek-ai");
+  const file = path.join(base, "dsh-agent-loop", "lib", "index.js");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const replacements = [...prestep.replacements];
+  replacements[2] = { ...replacements[2], pattern: recallWithIds };
+  for (const [patch, native, status] of [
+    [{ ...prestep, replacements }, recallWithIds, "unsafe_replacement:claimedIds"],
+    [prestep, recallWithIds.replace("prepare(", "prepareV2("), "pattern_not_found"],
+  ]) {
+    fs.writeFileSync(file, native);
+    const report = await applyPatches(base, [patch], { dshHome: home, surface: "web", extraPatches: [] });
+    const { failed } = summarizeApplyReport(report, [patch]);
+    assert.equal(failed[0]?.status, status);
+    assert.equal(failed[0]?.path, file);
+    assert.equal(fs.readFileSync(file, "utf8"), native);
+  }
+});
+
 test("#90 reports both controller and loop evidence in either direction", async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fs;
   const { default: os } = await import("node:os");
