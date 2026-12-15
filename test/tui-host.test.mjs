@@ -16,6 +16,7 @@ import {
 import { detectSurface } from "../lib/surface.js";
 import { hostAdapter } from "../lib/host.js";
 import { selfCheck } from "../lib/selfcheck.js";
+import { compatibility } from "../lib/community.js";
 
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -151,4 +152,25 @@ test("selfcheck accepts the dsh-tui profile while headless keeps its support not
     env: { DSH_PROFILE: "headless" }, argv: [], coreModule,
   });
   assert.match(unsupported.support_note, /TUI.*headless/);
+});
+
+test("global npm install with @deepseek-ai packages nested under dsh keeps the CLI identity", t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "purge-nested-cli-")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dsh = path.join(root, "@deepseek-ai", "dsh");
+  const host = path.join(dsh, "node_modules", "@deepseek-ai");
+  fs.mkdirSync(path.join(dsh, "lib"), { recursive: true });
+  fs.writeFileSync(path.join(dsh, "package.json"), JSON.stringify({
+    name: "@deepseek-ai/dsh", version: "0.3.0-rc.2", bin: { dsh: "lib/bin.js" },
+  }));
+  fs.writeFileSync(path.join(dsh, "lib", "bin.js"), "// dsh cli\n");
+  for (const pkg of ["dsh-agent-loop", "dsh-system-prompt", "dsh-agent-instructions"]) {
+    fs.mkdirSync(path.join(host, pkg, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(host, pkg, "package.json"), JSON.stringify({
+      name: `@deepseek-ai/${pkg}`, version: "0.3.0-rc.2",
+    }));
+  }
+  const report = compatibility(host);
+  assert.equal(report.cli_version, "0.3.0-rc.2");
+  assert.equal(report.level, "qualified");
 });
