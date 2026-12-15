@@ -407,6 +407,8 @@ test('#418 empty runtime releases verified old links only at upgrade, without re
 
 for (const location of ['runtime','runtime/primary-runtime','runtime/x64/deep/other','app/runtime/sub','app.dshpurge-prev/runtime/sub',
   'app.asar.unpacked/runtime','app.asar.unpacked/runtime/primary-runtime/dependencies/node',
+  'app.dshpurge-prev-1797000000000/runtime/sub','app.dshpurge-failed-1797000000000/runtime/sub',
+  'app.dshpurge-prev-unrecognized/runtime','app.dshpurge-prev/runtime.custom',
   'app.dshpurge-next/runtime/sub','app.dshpurge-next-aZ5T23/runtime/sub']) {
   test('#418 preserve broken or external runtime links before migration: '+location, async t => {
     const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
@@ -581,4 +583,47 @@ test('#447 preserve both trees and report the location if rollback fails',t=>{
   }),error=>error.preserveStage && error.message.includes('回滚失败')&&error.message.includes(f.root));
   assert.equal(fs.readFileSync(path.join(prev,'sentinel'),'utf8'),'original');
   assert.equal(fs.readFileSync(path.join(f.runtime,'sentinel'),'utf8'),'new');
+});
+
+for (const name of ['app.dshpurge-prev-1797000000000','app.dshpurge-failed-1797000000000']) {
+  test('#280 detach verified archived links even if the active app has already been removed: '+name,async t=>{
+    const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+    const f = fixture();
+    const prev = path.join(f.resources,name);
+    const link = path.join(prev,'runtime');
+    const loader = path.join(prev,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+    t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+    fs.renameSync(path.join(f.resources,'app'),prev);
+    fs.symlinkSync(path.join(f.resources,'runtime'),link,process.platform==='win32'?'junction':'dir');
+    prepareWindowsUpgrade(f.resources);
+    assert.equal(fs.lstatSync(link,{throwIfNoEntry:false}),undefined);
+    assert.equal(fs.readFileSync(loader,'utf8'),originalCli);
+    assert.equal(fs.readFileSync(f.pnpm,'utf8'),"console.log('runtime fixture');");
+    prepareWindowsUpgrade(f.resources);
+  });
+}
+
+test('#280 validate all archived targets before changing the active CLI or unlinking any directory',async t=>{
+  const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+  const f = fixture(), type = process.platform==='win32'?'junction':'dir';
+  const cli = path.join(f.resources,'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+  const saved = path.join(f.resources,'app.dshpurge-prev-1797000000000/runtime');
+  const cache = path.join(f.root,'cache');
+  fs.mkdirSync(cache);
+  fs.writeFileSync(path.join(cache,'keep'),'original');
+  fs.mkdirSync(path.dirname(saved));
+  fs.symlinkSync(path.join(f.resources,'runtime'),f.link,type);
+  fs.symlinkSync(cache,saved,type);
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  assert.throws(()=>prepareWindowsUpgrade(f.resources),e=>e.message.includes(saved));
+  assert.equal(ensureAppRuntimeLink(f.resources,'win32').ok,false);
+  assert.equal(fs.readFileSync(cli,'utf8'),originalCli);
+  assert(fs.lstatSync(f.link).isSymbolicLink());
+  assert(fs.lstatSync(saved).isSymbolicLink());
+  assert.equal(fs.readFileSync(path.join(cache,'keep'),'utf8'),'original');
+  fs.unlinkSync(saved);
+  fs.symlinkSync(path.join(f.resources,'runtime'),saved,type);
+  assert.equal(ensureAppRuntimeLink(f.resources,'win32').ok,true);
+  for (const file of [saved,f.link]) assert.equal(fs.lstatSync(file,{throwIfNoEntry:false}),undefined);
+  assert(fs.existsSync(f.pnpm));
 });

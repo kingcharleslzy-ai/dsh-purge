@@ -13,6 +13,7 @@ on:
       - 'scripts/check-desktop-pnpm.mjs'
       - 'scripts/check-rc5-desktop.ps1'
       - 'scripts/check-same-path-upgrade.ps1'
+      - 'scripts/check-upgrade-280.mjs'
       - '.github/workflows/rc5-desktop.yml'
 permissions:
   contents: read
@@ -40,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [legacy, control, migrated, dual]
+        mode: [legacy, control, migrated, dual, rc5-control, rc5-live, rc5-backup, rc5-guard]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:

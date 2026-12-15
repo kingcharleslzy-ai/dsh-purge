@@ -137,6 +137,7 @@ test("#418 a fresh handoff must not reuse the previous release's cached runtime 
   const runtime = path.join(lib,"desktop-runtime.mjs");
   fs.writeFileSync(runtime,"export function prepareWindowsUpgrade() {}");
   const cached = await import(pathToFileURL(runtime).href);
+  await import(pathToFileURL(runtime).href + "?guard=448"); // v1.8.2 loaded before the package update
   fs.cpSync(new URL("../lib/",import.meta.url),lib,{recursive:true});
   fs.writeFileSync(path.join(root,"package.json"),'{"type":"module"}');
   assert.equal(await import(pathToFileURL(runtime).href), cached);
