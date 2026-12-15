@@ -1,3 +1,8 @@
+# 1.7.36
+
+- 补完 **#37** 的修复：1.7.35 改了锚点，但 rc.2 上补丁仍被 sessionPatchDisposition 以「保留原生提示」为由判为 na。现在解除该退役规则，补丁只替换「权限范围被固定」那句、保留 rc.2 新增的「消息署名」说明。
+- 修复后子代理系统提示不再出现「permission scope was fixed … cannot be widened」，破甲能力恢复。
+
 # 1.7.35
 
 - 修复补丁 **#37** 在 DSH 0.3.0-rc.2 上失效：`SUBAGENT_DELEGATION_CONTEXT` 常量在 `handle it.` 之后又拼接了新文案，旧锚点要求以 `';` 收尾，整条补丁被判为不适用。现在只认权限锁文案本身，新旧格式都能命中。
