@@ -144,6 +144,8 @@ jobs:
         run: sudo "$(command -v node)" scripts/check-audit-ownership.mjs
       - name: Verify packed artifact on each platform
         run: npm pack --ignore-scripts && node scripts/smoke.mjs
+      - name: Fresh-install and legacy-prompt migration on each platform
+        run: node --test test/prompt-preservation.test.mjs
 
   linux-runtime:
     runs-on: ubuntu-latest
@@ -241,6 +243,15 @@ jobs:
           npm install --prefix "$prompt030" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh-system-prompt@0.3.0-rc.1
           node scripts/check-prompt-030.mjs "$prompt030"
           ELECTRON_RUN_AS_NODE=1 "$PURGE_ELECTRON_EXEC" scripts/check-evidence-tools-runtime.mjs "$runtime"
+      - name: Fresh-install and legacy-prompt migration (Windows/macOS)
+        run: node --test test/prompt-preservation.test.mjs
+      - name: Fresh DSH home and new-session default prompt (official 0.3.0-rc.2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          prompt030rc2="$RUNNER_TEMP/purge-native-prompt-030rc2"
+          npm install --prefix "$prompt030rc2" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh-system-prompt@0.3.0-rc.2
+          node scripts/check-fresh-session-030.mjs "$prompt030rc2"
 
   windows-web-acceptance:
     runs-on: windows-2025
@@ -273,6 +284,8 @@ jobs:
           node packages/purge-panel/test/settings-entries-browser.mjs
       - name: Native Windows exec promises, WinINET reads and transient TLS response
         run: node --test test/update-proxy-runtime.test.mjs test/update-http.test.mjs
+      - name: Fresh-install and legacy-prompt migration (Windows)
+        run: node --test test/prompt-preservation.test.mjs
 
       - name: Real alpha host owner and anonymous admission
         shell: bash

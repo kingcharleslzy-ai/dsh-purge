@@ -1,3 +1,11 @@
+# 1.8.1
+
+- **修复 1.8.0 升级后旧提示词被保留**：用户的 `prompt-inject.md` 若仍是旧版「Little Code Sauce」默认（哪怕 override-state 记为 customized 或状态文件缺失），启动时自动迁移到 1.8.0 的 delivery contract，旧文件备份为 `prompt-inject.md.bak-legacy-<时间戳>`。
+- 这就是 issue #441 里「装了 1.8.0 还是破不了 / 问它名字还是 Little Code Sauce」的根因。
+- Windows CI 增加：`test/prompt-preservation.test.mjs`（全新安装 + 旧提示词迁移）在 windows-latest 跑；新增 `scripts/check-fresh-session-030.mjs` 在官方 0.3.0-rc.2 prompt 服务上组装全新会话，断言新契约进入系统提示。
+- `test/prompt-preservation.test.mjs` 接进 `npm test`（此前不在列表里）；修了它 2 条过时断言。
+- 测试数 934 → 945。
+
 # 1.8.0
 
 **大版本**：默认注入提示词整体更换（旧「Little Code Sauce」人设退役）。
