@@ -237,3 +237,71 @@ test('Windows handoff refuses a mismatched or duplicate migrated CLI call before
     }
   } finally { fs.rmSync(f.root,{recursive:true,force:true}); }
 });
+
+test('#450 reports only the matching broker record without echoing arbitrary logs', t=>{
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const log=f.asar+'.purge-handoff.json.broker.log';
+  const child=new EventEmitter();
+  child.unref=()=>{};
+  const request=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>child});
+  t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+request.handoff.token+'.ps1'),{force:true}));
+  fs.appendFileSync(log,[
+    'old '+'.'.repeat(20000),
+    'purge_broker token=aaaa stage=timeout win32=- create=0 pid=555 child_exit=unknown',
+    'purge_broker token='+request.handoff.token+' stage=child_exit win32=- create=0 pid=456 child_exit=0',
+    'private information',
+    'purge_broker token='+request.handoff.token+' stage=job_query win32=123 create=- pid=- child_exit=unknown junk',
+    '',
+  ].join('\r\n'));
+  child.emit('exit',1,null);
+  const result=readWindowsAsarHandoff(f.asar);
+  assert.equal(result.phase,'failed');
+  assert.equal(result.error.stage,'child_exit');
+  assert.equal(result.error.child_pid,456);
+  assert.equal(result.error.child_exit_code,0);
+  assert.equal(result.error.broker_exit_code,1);
+  assert.match(result.detail,/child_exit_code=0/);
+  assert.doesNotMatch(result.detail,/private information|stage=timeout|child_pid=555|123 create/);
+  assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+});
+
+test('#450 missing evidence stays unknown and late errors cannot replace an acknowledgement', t=>{
+  for(const phase of ['starting','ready','complete','failed','superseded']) {
+    const f=fixture();
+    t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+    const state=f.asar+'.purge-handoff.json';
+    const child=new EventEmitter();
+    child.unref=()=>{};
+    const {handoff}=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>child});
+    t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+handoff.token+'.ps1'),{force:true}));
+    if(phase!=='starting') fs.writeFileSync(state,JSON.stringify({
+      ...handoff,...(phase==='superseded'?{token:'other'}:{phase}),detail:'original record',
+    }));
+    const before=fs.readFileSync(state);
+    fs.writeFileSync(state+'.broker.log','purge_broker token=aaaa stage=job_query win32=5 create=- pid=- child_exit=unknown\n');
+    child.emit('exit',1,null);
+    child.emit('error',Error('late failure'));
+    if(phase==='starting'){
+      const result=readWindowsAsarHandoff(f.asar);
+      assert.equal(result.error.stage,'unknown');
+      assert.equal(result.error.broker_exit_code,1);
+      assert.doesNotMatch(result.detail,/child_exit_code|late failure/);
+    } else assert.deepEqual(fs.readFileSync(state),before,phase);
+    assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+  }
+});
+
+test('#450 log setup failure cannot leave the panel waiting for a process that never started',t=>{
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  fs.mkdirSync(f.asar+'.purge-handoff.json.broker.log');
+  let spawned=false;
+  assert.throws(()=>scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>{spawned=true;}}),/broker.log/);
+  const state=readWindowsAsarHandoff(f.asar);
+  t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+state.token+'.ps1'),{force:true}));
+  assert.equal(spawned,false);
+  assert.equal(state.phase,'failed');
+  assert.equal(state.error.stage,'launch');
+  assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+});

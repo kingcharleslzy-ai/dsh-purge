@@ -66,6 +66,8 @@ Linux CLI/Web 先按 README 下载脚本；只有已在仓库根目录才可用 
 
 - 密封宿主的「应用」只写磁盘补丁并启动等待助手：**不定时退出 host、不杀 Electron、不自动重开**。要提醒用户从系统托盘完整退出，确认换包完成后再手动打开；关闭窗口不等于退出，也不要执行旧版重启脚本。
 - `/dsh-purge/status` 的 `asar_handoff.phase`：`starting` 只是启动请求；`ready` / `waiting_for_quit` 才证明助手运行过；`complete` 才表示保留原归档并完成换包。`failed` / `expired` / `helper_stopped` 要读 `resources/app.asar.purge-handoff.json` 及同名 `.log`；**`.rename-pending` 不是成功**。
+- Windows 报 `broker_exit_code=1` 时先看面板中的失败阶段。启动代理、查询进程、创建助手、助手确认前退出、等待确认超时分别记录。只有明确观测到的助手退出码才属于助手。`unknown` 表示无法核实。
+- 反馈时请附上失败时间和安装目录下 `resources/app.asar.purge-handoff.json.broker.log` 末尾与本次操作对应的错误行。文件为空或缺失也请注明，贴出前请遮住个人路径。不要上传完整配置或会话记录。
 - 助手启动异常时再加看 `.json.broker.log`、`.json.launch.log`、`.json.launch.log.error`。Windows Electron 的 detached PowerShell 可静默退出：不能改回直接 detached spawn，也不能把 broker 退出码 0 当作助手已就绪。设 `PURGE_ELECTRON_EXEC` 后跑 `node --test test/windows-electron-handoff.test.mjs`，验证父进程退出后的真实交接。
 - 归档备份为 `app.asar.purge-<token>.bak`，独立于 profile 快照，不覆盖已有备份；等待期间归档被官方更新替换会停止，必须重新应用新宿主。
 - 只对真实共享/锁冲突继续等待；其他错误保留 `detail`、HRESULT 和可用 Win32 错误码。**不要关 Defender、不要覆盖原备份、不要用自动重启掩盖失败**。
