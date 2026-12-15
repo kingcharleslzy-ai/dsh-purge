@@ -40,12 +40,13 @@ export async function checkDesktopStage(stage) {
   const snapshot = () => new Map([...files].map(file => [file, digest(file)]));
   for (const file of files) assert.ok(fs.realpathSync(file).startsWith(root + path.sep), file);
   const before = snapshot();
-  // Since 1.7.36 patch 37 applies on rc.2. Preserve the entire following delegation suffix.
+  // Patch 37 applies on both signed release candidates. Preserve the entire following delegation suffix.
   const delegation = file => fs.readFileSync(file, 'utf8')
     .match(/Messages from other agents begin with [\s\S]*?answer the human user in your reply\./)?.[0];
   const originalDelegation = new Map([...files]
     .filter(file => file.includes(path.sep + 'dsh-subagent' + path.sep))
     .map(file => [file, delegation(file)]));
+  const originals = new Map([...originalDelegation.keys()].map(file => [file, fs.readFileSync(file)]));
   assert.equal(hostCleanMarkersPresent(base), false);
   const apply = async () => {
     assert.deepEqual((await backupAll(base)).errors, []);
@@ -85,13 +86,21 @@ export async function checkDesktopStage(stage) {
         assert.equal(row.status, row.key === 'web-app-lib' ? 'skipped' : 'applied', row.path);
       }
     }
-    assert.equal(details.status[37], 'applied');
-    for (const key of ['subagent', 'subagent-types']) {
-      assert.ok(details.targets[key].length, key);
-      for (const file of details.targets[key]) {
-        assert.ok(originalDelegation.get(file), file);
-        assert.equal(delegation(file), originalDelegation.get(file), file);
-      }
+  }
+  assert.equal(details.status[37], 'applied');
+  for (const key of ['subagent', 'subagent-types']) {
+    assert.ok(details.targets[key].length, key);
+    for (const file of details.targets[key]) {
+      assert.ok(originalDelegation.get(file), file);
+      assert.equal(delegation(file), originalDelegation.get(file), file);
+      // #452: simulate either component reverting during a package update.
+      fs.writeFileSync(file, originals.get(file));
+      const mixed = await patchStatusDetail(base, ALL_PATCHES, options);
+      assert.equal(mixed.status[37], 'partial');
+      assert.equal(mixed.files[37].find(row => row.path === file)?.status, 'pending');
+      assert.ok(mixed.files[37].some(row => row.status === 'applied'));
+      await apply();
+      assert.deepEqual(snapshot(), after);
     }
   }
   for (const id of [72, 91]) {

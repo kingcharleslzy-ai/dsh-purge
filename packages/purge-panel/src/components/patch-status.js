@@ -639,7 +639,9 @@ export function PatchGroups({ state }) {
                             { className: "dshpp-row-note" },
                             r.st === "missing_file" && !isNaRow(r)
                               ? t("file.missing_file")
-                              : t("hint." + (r.st || "unknown")),
+                              : r.id === 37 && r.st === "partial"
+                                ? t("hint.subagentPartial")
+                                : t("hint." + (r.st || "unknown")),
                           ),
                     ),
                     h(
@@ -667,6 +669,8 @@ export function PatchGroups({ state }) {
                               : statusLabel(file.status, t)) +
                               " · " +
                               file.path,
+                            typeof file.error === "string" &&
+                              h("div", null, file.error),
                           ),
                         ),
 

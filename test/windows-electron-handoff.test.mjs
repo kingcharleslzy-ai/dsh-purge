@@ -140,6 +140,9 @@ for (const [scenario, script, exitCode] of [
   assert.match(state.detail, /broker_exit_code=1/);
   // On locked-down systems a short-lived helper may disappear before a handle opens.
   const observed = /child_exit_code=(\d+|unknown)/.exec(log)?.[1];
+  assert.equal(state.error.stage,'child_exit',JSON.stringify(state));
+  assert.equal(state.error.child_exit_code,observed==='unknown'?null:Number(observed));
+  assert.equal(state.error.broker_exit_code,1);
   assert.ok(observed === String(exitCode) || observed === 'unknown', log);
   assert.equal(fs.readFileSync(asar, 'utf8'), 'original');
 });
@@ -184,4 +187,37 @@ throw 'Unexpected success for an invalid process handle'
 `);
   const output = execFileSync('powershell.exe', ['-NoProfile','-File',file], {encoding:'utf8'});
   assert.match(output, /IsProcessInJob win32_code=6/);
+});
+
+test('#450 a real failed job query retains its native code and never reports a helper exit', {
+  skip:process.platform!=='win32',
+},async t=>{
+  const {scheduleWindowsAsarHandoff}=await import('../lib/windows-asar-handoff.js');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'purge-query-failure-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const asar=path.join(root,'app.asar');
+  fs.writeFileSync(asar,'original');
+  const {handoff}=scheduleWindowsAsarHandoff({exe:process.execPath,asar},{
+    spawn(command,args,options) {
+      // Inject an invalid process handle before the launch decision.
+      const script=Buffer.from(args.at(-1),'base64').toString('utf16le');
+      const invalid=script.replace('[Diagnostics.Process]::GetCurrentProcess().Handle','[IntPtr]::Zero');
+      assert.notEqual(script,invalid);
+      args[args.length-1]=Buffer.from(invalid,'utf16le').toString('base64');
+      return spawn(command,args,options);
+    }
+  });
+  t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+handoff.token+'.ps1'),{force:true}));
+  let result;
+  for(let i=0;i<100;i++) {
+    await wait(150);
+    result=readWindowsAsarHandoff(asar);
+    if(result?.phase==='failed')break;
+  }
+  assert.equal(result?.phase,'failed',JSON.stringify(result));
+  assert.equal(result.error.stage,'job_query',JSON.stringify(result));
+  assert.equal(result.error.win32_code,6);
+  assert.equal(result.error.child_pid,null);
+  assert.doesNotMatch(result.detail,/child_exit_code/);
+  assert.equal(fs.readFileSync(asar,'utf8'),'original');
 });

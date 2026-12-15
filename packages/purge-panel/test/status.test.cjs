@@ -545,3 +545,33 @@ test("status refresh ignores late results and retries without reloading editable
   );
   await act(async () => tree.unmount());
 });
+
+test("#452 distinguishes a partial update from a mismatched component", () => {
+  const ui = harness();
+  const render = (status, files) =>
+    renderToStaticMarkup(
+      React.createElement(ui.PatchGroups, {
+        state: {
+          ai_base: "/fixture",
+          patch_status: { 37: status },
+          patch_rows: [{ id: 37, layer: "代码", status }],
+          patch_files: { 37: files },
+        },
+      }),
+    );
+  const html = render("partial", [
+    { path: "/fixture/index.js", status: "applied" },
+    { path: "/fixture/types/child-agent.js", status: "pending" },
+  ]);
+  assert.match(html, /补齐待处理的文件/);
+  assert.match(html, /types\/child-agent\.js/);
+  const bad = render("unmatched", [
+    {
+      path: "/fixture/index.js",
+      status: "unmatched",
+      error: "incomplete component",
+    },
+  ]);
+  assert.match(bad, /incomplete component/);
+  assert.doesNotMatch(bad, /宿主版本不匹配/);
+});

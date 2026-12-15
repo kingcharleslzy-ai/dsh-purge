@@ -364,3 +364,74 @@ test("0.3 projection rebuilds a changed owned prompt without duplicating retries
   assert.deepEqual(run({...state, needsRebuild:true}, state.sections, true, project), ["replace"]);
   assert.equal(state.needsRebuild, undefined);
 });
+
+test('#452 partial update of a nested npm pair is recoverable, incompatible pairs are not written', async t => {
+  const {applyPatches, revertAll} = await import('../lib/core.js');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-pair-'));
+  const previous = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = previous;
+    fs.rmSync(home, {recursive:true,force:true});
+  });
+  const base = path.join(home,'global/node_modules/@deepseek-ai');
+  const pkg = path.join(base, 'dsh/node_modules/@deepseek-ai/dsh-subagent');
+  const manifest = path.join(pkg, 'package.json');
+  const files = ['lib/index.js', 'lib/types/child-agent.js'].map(f=>path.join(pkg,f));
+  fs.mkdirSync(path.dirname(files[1]),{recursive:true});
+  const selected = [patch(37)];
+  const options = {surface:'web',dshHome:home};
+  const check = () => patchStatusDetail(base,selected,options);
+  const apply = async () => (await applyPatches(base,selected,options))[0];
+  const setVersion = version => fs.writeFileSync(manifest, JSON.stringify({name:'@deepseek-ai/dsh-subagent',version}));
+  setVersion('0.3.0-rc.2');
+  const tail=' Messages from other agents begin with example. Keep this sentence and answer the human user in your reply.';
+  const original = selected[0].replacements.map(({pattern},i)=>
+    ('const SUBAGENT_DELEGATION_CONTEXT = '+(i?'':'"')+pattern+tail+(i?"'":'"')+';\n').replaceAll('\n','\r\n'));
+  const reset = () => files.forEach((file,i)=>fs.writeFileSync(file, original[i]));
+  for (const i of [0,1]) {
+    reset();
+    assert.equal((await check()).status[37],'pending');
+    assert.equal((await apply()).applied,2);
+    const other = fs.readFileSync(files[1-i]);
+    fs.writeFileSync(files[i],original[i]);
+    const state = await check();
+    assert.equal(state.status[37],'partial');
+    assert.equal(state.files[37].find(r=>r.path===files[i]).status,'pending');
+    const retry = await apply();
+    assert.equal(retry.applied,1);
+    assert.equal(retry.already,1);
+    assert.deepEqual(fs.readFileSync(files[1-i]),other);
+    assert.ok(fs.readFileSync(files[i],'utf8').includes(tail));
+    assert.equal((await check()).status[37],'applied');
+    assert.equal((await apply()).status,'already');
+    assert.deepEqual((await revertAll(base)).errors,[]);
+    files.forEach((file,j)=>assert.equal(fs.readFileSync(file,'utf8'),original[j]));
+  }
+  reset();
+  setVersion('0.3.0-rc.1');
+  assert.equal((await check()).status[37],'pending');
+  const flat = path.join(base,'dsh-subagent');
+  fs.cpSync(pkg,flat,{recursive:true});
+  setVersion('0.3.0-rc.2');
+  assert.equal((await check()).status[37],'unmatched');
+  assert.equal((await apply()).status,'failed');
+  assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
+  assert.equal(fs.readFileSync(path.join(flat,'lib/index.js'),'utf8'),original[0]);
+  fs.rmSync(flat,{recursive:true});
+  for (const fault of ['missing','drift','duplicate','version','unreadable']) {
+    reset();
+    setVersion('0.3.0-rc.2');
+    if (fault==='missing') fs.unlinkSync(files[1]);
+    if (fault==='drift') fs.writeFileSync(files[1],original[1].replace(tail, ' unknown'));
+    if (fault==='duplicate') fs.appendFileSync(files[1], original[1]);
+    if (fault==='version') setVersion('0.3.0-rc.3');
+    if (fault==='unreadable') { fs.unlinkSync(files[1]); fs.mkdirSync(files[1]); }
+    const checkResult=await check();
+    assert.equal(checkResult.status[37],'unmatched',fault);
+    assert.equal(checkResult.files[37][0].path, fault==='version'?manifest:files[1]);
+    assert.equal((await apply()).status,'failed',fault);
+    assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
+    if (fault==='unreadable') fs.rmdirSync(files[1]);
+  }
+});
