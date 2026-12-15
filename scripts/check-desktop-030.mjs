@@ -21,6 +21,9 @@ export async function checkDesktopStage(stage) {
   fs.writeFileSync(config, '{"name":"dsh-profile-desktop","private":true}');
   fs.writeFileSync(prompt, 'Summarize a book.');
   const base = path.join(stage, 'dsh', 'node_modules', '@deepseek-ai');
+  const {compatibility} = await import('../lib/community.js');
+  const host = compatibility(base);
+  assert.equal(host.qualified, true, host.host_version);
   const {
     ALL_PATCHES, applyPatches, backupAll, hostCleanMarkersPresent, patchDrift,
     patchStatusDetail, revertAll, summarizeApplyReport, targetFiles,
@@ -78,5 +81,5 @@ export async function checkDesktopStage(stage) {
   assert.deepEqual((await revertAll(base)).errors, []);
   assert.deepEqual(snapshot(), before);
   assert.equal(hostCleanMarkersPresent(base), false);
-  console.log('0.3.0-rc.1:', first.applied, 'applied, no drift, repeat unchanged, rollback verified for', files.size, 'files');
+  console.log(host.host_version, first.applied, 'applied, no drift, repeat unchanged, rollback verified for', files.size, 'files');
 }
