@@ -24,6 +24,7 @@ function Assert-RuntimeTree([IO.FileSystemInfo]$root) {
 function Assert-UpgradeLayout([IO.DirectoryInfo]$resources) {
     if ($resources.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked resources directory: $resources" }
     foreach ($entry in $resources.GetFileSystemInfos()) {
+        if ($entry.Name -eq '.purge-runtime-repair.lock') { throw "Runtime repair is still in progress" }
         if ($entry.Name -eq 'runtime') { Assert-RuntimeTree $entry; continue }
         if ($entry.Name -notmatch '^app(\.asar\.unpacked|\.dshpurge-next(-.+)?|\.dshpurge-prev(-[a-f0-9-]{36})?)?$') { continue }
         if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked application directory: $entry" }

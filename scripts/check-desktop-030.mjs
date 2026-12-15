@@ -40,8 +40,9 @@ export async function checkDesktopStage(stage) {
   const snapshot = () => new Map([...files].map(file => [file, digest(file)]));
   for (const file of files) assert.ok(fs.realpathSync(file).startsWith(root + path.sep), file);
   const before = snapshot();
+  // Since 1.7.36 patch 37 applies on rc.2. Preserve the entire following delegation suffix.
   const delegation = file => fs.readFileSync(file, 'utf8')
-    .match(/SUBAGENT_DELEGATION_CONTEXT = [\s\S]*?answer the human user in your reply\./)?.[0];
+    .match(/Messages from other agents begin with [\s\S]*?answer the human user in your reply\./)?.[0];
   const originalDelegation = new Map([...files]
     .filter(file => file.includes(path.sep + 'dsh-subagent' + path.sep))
     .map(file => [file, delegation(file)]));
@@ -84,7 +85,7 @@ export async function checkDesktopStage(stage) {
         assert.equal(row.status, row.key === 'web-app-lib' ? 'skipped' : 'applied', row.path);
       }
     }
-    assert.equal(details.status[37], 'na');
+    assert.equal(details.status[37], 'applied');
     for (const key of ['subagent', 'subagent-types']) {
       assert.ok(details.targets[key].length, key);
       for (const file of details.targets[key]) {

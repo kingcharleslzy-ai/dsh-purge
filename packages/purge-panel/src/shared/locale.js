@@ -236,6 +236,16 @@ export const zh = {
   unknown: "未知",
   delete: "删除",
   "btn.apply": "应用",
+  "runtime.repair": "修复运行时",
+  "runtime.help":
+    "将核对本机安装包，必要时从 DeepSeek 下载同版本签名包。保留外部缓存，不会重启或应用补丁。",
+  "runtime.done": "修复完成，请重新点击「应用」。",
+  "runtime.backup": "旧目录备份",
+  "runtime.details": "查看详情",
+  "runtime.check": "重新检测",
+  "runtime.confirm": "确认修复",
+  "runtime.cancel": "取消",
+  "runtime.busy": "正在检查运行时…",
   "btn.apply.busy": "处理中…",
   "action.busy": "上一次操作仍在处理，请稍后刷新状态，避免重复提交。",
   "action.timeout":
@@ -761,6 +771,16 @@ export const en = {
   unknown: "Unknown",
   delete: "Delete",
   "btn.apply": "Apply",
+  "runtime.repair": "Repair runtime",
+  "runtime.help":
+    "Check the local installer or download the matching signed release from DeepSeek. Keep external data and do not restart or apply patches.",
+  "runtime.done": "Runtime restored. Select Apply to continue.",
+  "runtime.backup": "Previous runtime backup",
+  "runtime.details": "Details",
+  "runtime.check": "Recheck",
+  "runtime.confirm": "Confirm repair",
+  "runtime.cancel": "Cancel",
+  "runtime.busy": "Checking the runtime…",
   "btn.apply.busy": "Working…",
   "action.busy":
     "An operation is still running. Refresh the status before trying again.",

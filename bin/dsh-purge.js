@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { runtimeIssue } from "../lib/windows-runtime-check.mjs";
 import { manualApplyProfileError } from "../lib/manual-apply-profile.js";
 import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
@@ -69,7 +70,7 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       console.log("[ERROR] " + hostCore.missingAiBaseMessage());
       process.exit(1);
     }
-    const profileError = manualApplyProfileError(state);
+    const profileError = manualApplyProfileError(state) || runtimeIssue(state)?.error;
     if (profileError) {
       console.error("[ERROR] " + profileError);
       process.exitCode = 1;

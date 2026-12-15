@@ -498,3 +498,87 @@ test('#418 an empty arch directory does not authorize detaching a link to its no
   assert.throws(() => prepareWindowsUpgrade(f.resources), /已阻止升级/);
   assert(fs.lstatSync(f.link).isSymbolicLink());
 });
+
+for (const arch of [false, true]) {
+  test('#448 keep the first CLI argument and migrate only supportDir, arch=' + arch, t => {
+    const f = fixture();
+    t.after(() => fs.rmSync(f.root, {recursive:true, force:true}));
+    if (arch) toArchLayout(f);
+    const cli = path.join(f.resources, 'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+    const text = 'async function runDesktopCli(runtimeDir, supportDir) {\r\n}\r\n' +
+      originalCli.replace('runDesktopCli(', 'runDesktopCli(runtimeDir, ');
+    fs.symlinkSync(path.join(f.resources, 'runtime'), f.link, process.platform === 'win32' ? 'junction' : 'dir');
+    for (const unsafe of [text + originalCli, text.replace('supportDir','options'), text.replace('runtimeDir, join','runtimeDir, other, join')]) {
+      fs.writeFileSync(cli, unsafe);
+      assert.equal(ensureAppRuntimeLink(f.resources,'win32').reason, 'runtime_conflict');
+      assert.equal(fs.readFileSync(cli,'utf8'), unsafe);
+      assert.ok(fs.lstatSync(f.link).isSymbolicLink());
+    }
+    fs.writeFileSync(cli, text);
+    assert.equal(ensureAppRuntimeLink(f.resources,'win32').ok, true);
+    assert.equal(fs.readFileSync(cli,'utf8'), text.replace('dirname(runtimeArchivePath(runtimeDir) ?? runtimeDir), "runtime"',
+      'dirname(dirname(runtimeDir)), "runtime"' + (arch ? ', "' + process.arch + '"' : '')));
+    assert.equal(fs.existsSync(f.link), false);
+    assert.equal(ensureAppRuntimeLink(f.resources,'win32').already, true);
+  });
+}
+
+import {inspectRuntime} from '../lib/windows-runtime-check.mjs';
+import {publishRuntime, runtimeTreeDigest} from '../lib/windows-runtime-repair.mjs';
+function recoveryFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'purge-restore-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const resources = path.join(dir,'DSH/resources'), home=path.join(dir,'profile');
+  const cache=path.join(home,'dsh-runtimes/dsh-primary-runtime'), runtime=path.join(resources,'runtime');
+  const root=path.join(dir,'stage'), staged=path.join(root,'resources/runtime');
+  const link=path.join(runtime,'primary-runtime');
+  for (const d of [cache,runtime,staged]) fs.mkdirSync(d,{recursive:true});
+  fs.writeFileSync(path.join(staged,'sentinel'),'new');
+  fs.writeFileSync(path.join(cache,'sentinel'),'unchanged');
+  fs.writeFileSync(path.join(runtime,'sentinel'),'original');
+  const inspect=()=>inspectRuntime(resources,'0.3.0-rc.2',home,'x64');
+  return {resources,runtime,root,staged,link,cache,inspect};
+}
+
+test('#447 detect missing and incomplete runtime and never treat an arbitrary junction as a cache',t=>{
+  const f=recoveryFixture(t);
+  assert.equal(f.inspect().code,'missing_primary');
+  fs.mkdirSync(f.link);
+  assert.match(f.inspect().path,/runtime\.json$/);
+  fs.writeFileSync(path.join(f.link,'runtime.json'),'{}');
+  assert.match(f.inspect().path,/pnpm\.mjs$/);
+  fs.renameSync(f.link,path.join(f.root,'other'));
+  fs.symlinkSync(path.join(f.root,'other'),f.link,process.platform==='win32'?'junction':'dir');
+  assert.equal(f.inspect().repairable,false);
+  assert.equal(f.inspect().code,'linked_primary');
+  assert.throws(()=>runtimeTreeDigest(f.runtime),/链接/);
+});
+
+test('#447 retain old runtime and junction on failed verification, detach only after successful commit',t=>{
+  const f=recoveryFixture(t);
+  fs.symlinkSync(f.cache,f.link,process.platform==='win32'?'junction':'dir');
+  const issue=f.inspect();
+  assert.equal(issue.code,'linked_primary');
+  assert.equal(issue.repairable,true);
+  const digest=runtimeTreeDigest(f.staged);
+  assert.throws(()=>publishRuntime(f.resources,f.root,issue,()=>{throw Error('post-check');}),/post-check.*原运行时/);
+  assert.equal(fs.readlinkSync(f.link),issue.target);
+  assert.equal(fs.readFileSync(path.join(f.runtime,'sentinel'),'utf8'),'original');
+  assert.equal(runtimeTreeDigest(f.staged),digest);
+  const backup=publishRuntime(f.resources,f.root,issue,r=>assert.equal(runtimeTreeDigest(r),digest));
+  assert.equal(fs.readFileSync(path.join(backup,'sentinel'),'utf8'),'original');
+  assert.equal(fs.readFileSync(path.join(f.cache,'sentinel'),'utf8'),'unchanged');
+  assert.equal(fs.readFileSync(path.join(f.runtime,'sentinel'),'utf8'),'new');
+  assert.equal(fs.lstatSync(path.join(backup,'primary-runtime'),{throwIfNoEntry:false}),undefined);
+});
+
+test('#447 preserve both trees and report the location if rollback fails',t=>{
+  const f=recoveryFixture(t);
+  const prev=path.join(f.root,'previous');
+  assert.throws(()=>publishRuntime(f.resources,f.root,f.inspect(),()=>{
+    fs.mkdirSync(f.staged);fs.writeFileSync(path.join(f.staged,'conflict'),'collision');
+    throw Error('verification failed');
+  }),error=>error.preserveStage && error.message.includes('回滚失败')&&error.message.includes(f.root));
+  assert.equal(fs.readFileSync(path.join(prev,'sentinel'),'utf8'),'original');
+  assert.equal(fs.readFileSync(path.join(f.runtime,'sentinel'),'utf8'),'new');
+});

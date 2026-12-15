@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'lib/windows-runtime-*.mjs'
+      - 'scripts/check-windows-repair.mjs'
       - 'lib/desktop-runtime.mjs'
       - 'lib/host-layout.js'
       - 'lib/runtime-layout.js'
@@ -38,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [legacy, control, migrated]
+        mode: [legacy, control, migrated, dual]
     runs-on: windows-2025
     timeout-minutes: 15
     steps:

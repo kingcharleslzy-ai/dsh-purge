@@ -323,3 +323,13 @@ test('the separate UI primes delayed owner injection before serving its first re
   dispose();
   assert.equal(await request(),503);
 });
+
+test('runtime recovery requires explicit confirmation and cannot be started from Web',async t=>{
+  const f=fixture(t,{admit:owner});
+  const url='/dsh-purge/runtime-repair';
+  assert.equal((await f.call(url,{method:'GET'})).status,200);
+  assert.equal((await f.call(url)).status,400);
+  const res=await f.call(url,{headers:{'x-purge-repair':'confirm'},body:{version:'0.3.0-rc.2',resources:'ignored'},unreadable:false});
+  assert.equal(res.status,409);
+  assert.equal(JSON.parse(res.body).ok,false);
+});
