@@ -10,7 +10,7 @@ import {inspectRuntime} from '../lib/windows-runtime-check.mjs';
 import {windowsRuntimes} from '../lib/windows-runtime-releases.mjs';
 import {repairWindowsRuntime, runtimeTreeDigest} from '../lib/windows-runtime-repair.mjs';
 
-const [step, root, mode] = process.argv.slice(2);
+const [step, root, mode, pkg] = process.argv.slice(2);
 assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
 assert.equal(process.platform,'win32');
 assert.equal(path.relative(fs.realpathSync(process.env.RUNNER_TEMP),path.dirname(fs.realpathSync(root))),'');
@@ -69,5 +69,20 @@ if (step === 'before') {
   const pnpm = execFileSync(path.join(deps,'node/bin/node.exe'),[path.join(deps,'pnpm/bin/pnpm.mjs'),'--version'],
     {encoding:'utf8',timeout:60000}).trim();
   assert.match(pnpm,/^\d+\.\d+\.\d+$/);
+  // Exercise the original user-visible failure, not just pnpm --version.
+  const profile = path.join(home,'profiles/desktop');
+  fs.mkdirSync(profile,{recursive:true});
+  fs.writeFileSync(path.join(profile,'package.json'),JSON.stringify({name:'dsh-profile-desktop',private:true,dependencies:{},dsh:{profile:{bundles:[]}}}));
+  fs.writeFileSync(path.join(profile,'pnpm-workspace.yaml'),'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n');
+  fs.writeFileSync(path.join(profile,'cordis.patch.yml'),'[]\n');
+  const exe = path.join(root,'DSH/DeepSeek Harness.exe');
+  const cli = path.join(archive,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+  execFileSync(exe,['--expose-internals',cli,'plugin','--profile','desktop','add',pkg],{
+    cwd:profile,stdio:'inherit',timeout:180000,env:{...process.env,ELECTRON_RUN_AS_NODE:'1',DSH_PROFILE:'desktop'}
+  });
+  assert(fs.statSync(path.join(profile,'node_modules/dsh-purge-community/lib/index.js')).isFile());
+  assert.equal(fs.readFileSync(prompt,'utf8'),'unchanged');
+  assert.deepEqual(fs.readFileSync(path.join(cache,'runtime.json')),fs.readFileSync(path.join(root,'old-meta')));
+  console.log('PASS: desktop CLI installed plugin');
   console.log('PASS: verified complete tree',count(),'files, pnpm',pnpm,'profile and old cache unchanged');
 }

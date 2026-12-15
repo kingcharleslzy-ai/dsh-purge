@@ -277,6 +277,10 @@ macOS 不复制顶层 `Info.plist`，不创建 `.app` 路径，不通过 Finder�
 
 旧的绝对目录联接在安装器移动旧目录后仍会指向新目录。托管 Windows x64 用官方签名安装器从 0.2.2-rc.5 同路径升级到 0.3.0-rc.1，保留旧联接的一组新 runtime 变空，迁移组与无联接组均保留 6200 个文件和 pnpm 入口。该对照使用安装器的更新参数，未操作应用内更新界面。
 
+[#280](https://github.com/kingcharleslzy-ai/dsh-purge/issues/280) 和 [#345](https://github.com/kingcharleslzy-ai/dsh-purge/issues/345) 补充验证了 0.2.1-rc.2 → 0.2.2-rc.5。旧版 Purge 生成的绝对联接即使只留在带时间戳的备份目录中，也可能导致新版 pnpm 先出现、随后被清掉。已纳入检查的目录包括 `app.dshpurge-prev-<毫秒时间戳>` 和 `app.dshpurge-failed-<毫秒时间戳>`。迁移只解除能核实指向本安装 runtime 的旧联接，保留备份目录及其余文件。安装器返回后还会检查 Node 和 pnpm 入口。
+
+如果已出现空目录，在支持的 Windows x64 版本上进入「Purge → 状态」确认修复运行时，完成后再点「应用」。若连插件都无法安装，先核对旧联接，再使用同版本同架构的官方签名安装器恢复。用户缓存可能仍属上一个版本，勿将其联接到安装目录。
+
 **先完整退出并重启 DSH，再发起桌面更新（#418）。** 如果本次启动期间已加载旧版安装器交接模块，热更新插件后该进程仍会使用旧代码。
 
 **升级前也要检查 runtime 内部的联接。** 即使没有 `app/runtime` 联接，旧安装目录中的 `runtime/primary-runtime`、`dependencies/node` 或 `dependencies/pnpm` 也可能指向用户缓存。Purge 在向 Windows 官方更新器交接前检查安装目录、解包目录及其备份、`app.asar.unpacked` 和 `app.dshpurge-next*` 暂存目录中的 runtime 树。后两类目录只检查，不自动解除联接。发现内部链接、未知目标或读取失败时，会保留现场并阻止交接。请记录报错路径和版本，确认联接目标，切勿递归删除或直接覆盖安装。手动运行安装器不经过这项检查。

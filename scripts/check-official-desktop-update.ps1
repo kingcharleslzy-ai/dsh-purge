@@ -57,6 +57,15 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
     } while ([DateTime]::UtcNow -lt $limit)
     Write-Output ($last | ConvertTo-Json -Compress)
     if ($last.phase -ne $want) { throw "Expected $want, got $($last.phase)" }
+    if ($scenario -eq 'late-backup') {
+        $link = Join-Path $target 'resources/app.dshpurge-prev-1797000000000/runtime'
+        $sentinel = Join-Path $homeDir 'simulated-cache/sentinel'
+        if ($null -ne $last.installerCode -or $last.detail -notlike 'Unsafe runtime link before upgrade:*app.dshpurge-prev-1797000000000*runtime') { throw 'Missed a late archived junction' }
+        if ((Get-Item -LiteralPath $link -Force).LinkType -ne 'Junction') { throw 'Archived junction was modified' }
+        [IO.Directory]::Delete($link)
+        [IO.Directory]::Delete((Split-Path -Parent $link))
+        if ([IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Cache missing after late archive test' }
+    }
     if ($scenario -eq 'late-junction') {
         $probe = Join-Path $target 'resources/runtime/purge-qa-late'
         $link = Join-Path $probe 'dependencies/pnpm'
@@ -70,6 +79,8 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
         if ([IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Cache missing after test cleanup' }
     }
 }
+Invoke-Handoff 2 'failed' 'late-backup'
+Assert-Version 1
 Invoke-Handoff 2 'failed' 'late-junction'
 Assert-Version 1
 $holdPath = Join-Path $target 'resources/app/package.json'
@@ -79,6 +90,11 @@ try {
     Assert-Version 1
     if ((Get-Content $holdPath -Raw | ConvertFrom-Json).version -ne '0.2.2-rc.1' -or -not (Test-Path (Join-Path $target 'resources/app.asar.purge-qa.bak'))) { throw 'Previous layout was not restored' }
 } finally { $hold.Dispose() }
+# Retain only the old backup junction. Exercise the real JS handoff and
+# post-exit PowerShell checks before and after the signed install.
+$backup = Join-Path $target 'resources/app.dshpurge-prev-1797000000000'
+New-Item -ItemType Directory -Path $backup | Out-Null
+New-Item -ItemType Junction -Path (Join-Path $backup 'runtime') -Target (Join-Path $target 'resources/runtime') | Out-Null
 Invoke-Handoff 2 'installed'
 Assert-Version 2
 Invoke-Handoff 1 'installed'

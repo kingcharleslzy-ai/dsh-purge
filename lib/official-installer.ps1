@@ -26,11 +26,23 @@ function Assert-UpgradeLayout([IO.DirectoryInfo]$resources) {
     foreach ($entry in $resources.GetFileSystemInfos()) {
         if ($entry.Name -eq '.purge-runtime-repair.lock') { throw "Runtime repair is still in progress" }
         if ($entry.Name -eq 'runtime') { Assert-RuntimeTree $entry; continue }
-        if ($entry.Name -notmatch '^app(\.asar\.unpacked|\.dshpurge-next(-.+)?|\.dshpurge-prev(-[a-f0-9-]{36})?)?$') { continue }
+        if ($entry.Name -notmatch '^app(\.asar\.unpacked|\.dshpurge-(next|prev|failed)(-.+)?)?$') { continue }
         if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked application directory: $entry" }
         foreach ($item in $entry.GetFileSystemInfos('runtime*')) {
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe runtime link before upgrade: $($item.FullName)" }
             if ($item -is [IO.DirectoryInfo]) { Assert-RuntimeTree $item }
+        }
+    }
+}
+# A successful installer exit and a new EXE are possible even after the
+# old uninstaller removed the new runtime through an absolute junction.
+function Assert-InstalledRuntime([IO.DirectoryInfo]$resources) {
+    Assert-UpgradeLayout $resources
+    $primary = Join-Path $resources.FullName 'runtime\primary-runtime'
+    foreach ($relative in 'dependencies\pnpm\bin\pnpm.mjs','dependencies\node\bin\node.exe') {
+        $file = [IO.FileInfo](Join-Path $primary $relative)
+        if (!$file.Exists -or !$file.Length) {
+            throw "Incomplete desktop runtime after update: $($file.FullName). Repair with the matching signed installer."
         }
     }
 }
@@ -57,6 +69,7 @@ try {
     if ($installerCode -ne 0) { throw "Official installer exited with code $installerCode" }
     $version = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
     if ($version -cne $expected) { throw "Expected $expected, found $version after install" }
+    Assert-InstalledRuntime (Join-Path $target 'resources')
     Write-State 'installed' $version
 } catch {
     Write-State 'failed' $_.Exception.Message

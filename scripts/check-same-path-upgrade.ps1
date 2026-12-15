@@ -45,6 +45,8 @@ if ($Mode -like 'rc5-*') {
     if ($LASTEXITCODE -or (Get-FileHash $old).Hash -ne '5b3d66e804ea0b1cf6ef01035a292755ab9fea771b8f5338000954075dd6b45a') { throw 'Incorrect historical plugin digest' }
     tar.exe -xf $old -C $root package/lib package/package.json
     if ($LASTEXITCODE) { throw 'Cannot stage historical layout helper' }
+    $pkg = npm pack --ignore-scripts --silent --pack-destination $root
+    if ($LASTEXITCODE) { throw 'Cannot pack local plugin for the rc.5 CLI' }
     node scripts/check-upgrade-280.mjs before $root $Mode
     if ($LASTEXITCODE) { throw 'Could not prepare the rc.2 test layout' }
     # Sample the physical install path independently of the installer. A sample
@@ -74,7 +76,7 @@ if ($Mode -like 'rc5-*') {
         Receive-Job $observer -Wait -AutoRemoveJob
     }
     $env:USERPROFILE = Join-Path $root 'user'
-    node scripts/check-upgrade-280.mjs after $root $Mode
+    node scripts/check-upgrade-280.mjs after $root $Mode (Join-Path $root $pkg)
     if ($LASTEXITCODE) { throw 'Signed runtime verification failed' }
     return
 }
