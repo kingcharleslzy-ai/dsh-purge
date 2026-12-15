@@ -49,17 +49,13 @@ test("runtime from another installation is not target evidence; unrelated args n
   } finally { f.close(); other.close(); }
 });
 
-test("#19 Web surface can skip the existing Desktop handoff despite an archive on disk (read-only reproduction)", () => {
+test("#463 an invalid archive cannot pair with the Windows test runner executable", {skip:process.platform!=="win32"}, () => {
   const f = fixture();
   try {
-    const exe = path.join(f.root, "DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness");
-    fs.mkdirSync(path.dirname(exe), { recursive: true }); fs.writeFileSync(exe, "fixture");
-    const archive = path.join(f.resources, "app.asar"), before = fs.statSync(archive);
-    assert.equal(sealedAsarHandoff({ surface: "web", execPath: exe, resourcesPath: f.resources }), null);
-    assert.equal(sealedAsarHandoff({ surface: "desktop", execPath: exe, resourcesPath: f.resources }).asar, archive);
-    assert.equal(fs.readFileSync(archive, "utf8"), "original archive");
-    assert.equal(fs.statSync(archive).mtimeMs, before.mtimeMs);
-    assert(!fs.existsSync(archive + ".bak"));
+    const options = {execPath:process.execPath, resourcesPath:f.resources, argv:[], env:{}};
+    assert.equal(sealedAsarHandoff({...options, surface:"web"}), null);
+    assert.throws(() => sealedAsarHandoff({...options, surface:"desktop"}), /当前桌面与所选目标不一致/);
+    assert.equal(fs.readFileSync(path.join(f.resources,"app.asar"),"utf8"), "original archive");
   } finally { f.close(); }
 });
 
