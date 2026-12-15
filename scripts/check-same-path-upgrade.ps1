@@ -73,7 +73,10 @@ if ($Mode -like 'rc5-*') {
         Install-Signed '0.2.2-rc.5' 'stable/' '6482e4cab56c389c9dfa643a8e1dbc8c051d8e73944c6fca4a649234de4a5a2d' '--updated '
     } finally {
         [IO.File]::WriteAllText((Join-Path $root 'stop'),'done')
-        Receive-Job $observer -Wait -AutoRemoveJob
+        # A thread job may no longer be registered when Receive-Job tries to
+        # auto-remove it. This step owns a short-lived PowerShell process.
+        Receive-Job -Job $observer -Wait -ErrorAction Stop
+        if ($observer.State -ne 'Completed') { throw "Runtime observer ended in state $($observer.State)" }
     }
     $env:USERPROFILE = Join-Path $root 'user'
     node scripts/check-upgrade-280.mjs after $root $Mode (Join-Path $root $pkg)
