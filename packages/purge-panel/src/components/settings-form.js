@@ -62,6 +62,8 @@ export function PurgifySection({
   const promptPending = useRef(false);
   const ownRef = useRef("");
   ownRef.current = ownServers;
+  const [repair, setRepair] = useState(null);
+  const [confirmRepair, setConfirmRepair] = useState(false);
   const [patchBusy, setPatchBusy] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [canApplyUpdate, setCanApplyUpdate] = useState(false);
@@ -303,6 +305,8 @@ export function PurgifySection({
         if (ticket !== generation.current) return;
         if (d && d.ok) {
           setState(d);
+          setRepair(d.runtime_repair || null);
+          setConfirmRepair(false);
           try {
             setScannedAt(
               new Date().toLocaleTimeString("zh-CN", {
@@ -347,6 +351,53 @@ export function PurgifySection({
       generation.current++;
     };
   }, [active, refreshStatus]);
+  const repairBusy = !!repair?.running;
+  useEffect(() => {
+    if (!repairBusy || !active) return;
+    let stopped = false;
+    let timer;
+    const poll = async () => {
+      try {
+        const { job } = await apiJson("/dsh-purge/runtime-repair");
+        if (stopped) return;
+        setRepair(job);
+        if (!job?.running) refreshStatus();
+        else timer = setTimeout(poll, 1500);
+      } catch (error) {
+        if (!stopped) {
+          setRepair({ error: error.message });
+          refreshStatus();
+        }
+      }
+    };
+    timer = setTimeout(poll, 1500);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [active, repairBusy, refreshStatus]);
+  const beginRepair = async () => {
+    setConfirmRepair(false);
+    setNotice({ kind: "idle", text: "" });
+    generation.current++;
+    setPatchBusy(true);
+    try {
+      const data = await apiJson("/dsh-purge/runtime-repair", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-purge-repair": "confirm",
+        },
+        body: JSON.stringify({ version: state.runtime_issue.version }),
+      });
+      setRepair(data.job);
+    } catch (error) {
+      setNotice({ kind: "error", text: error.message });
+      refreshStatus();
+    } finally {
+      setPatchBusy(false);
+    }
+  };
   const phase = state?.asar_handoff?.phase;
   useEffect(() => {
     if (
@@ -504,6 +555,7 @@ export function PurgifySection({
           .catch((e) => {
             if (ticket !== actionTicket.current) return;
             if (e.needPrompt) return rejectNeedPrompt(tr);
+            if (e.status === 409) refreshStatus();
             const timedOut =
               [408, 504].includes(e.status) ||
               /\btime(?:d)?\s*out\b/i.test(e.message);
@@ -861,7 +913,12 @@ export function PurgifySection({
             {
               kind: "primary",
               className: "dshpp-btn-apply",
-              disabled: patchBusy || uninstallBusy || !overrideLoaded,
+              disabled:
+                repairBusy ||
+                !!s?.runtime_issue ||
+                patchBusy ||
+                uninstallBusy ||
+                !overrideLoaded,
               onClick: () => doAction("apply", "action.apply"),
             },
             patchBusy
@@ -872,7 +929,7 @@ export function PurgifySection({
             Btn,
             {
               kind: "danger",
-              disabled: patchBusy || uninstallBusy,
+              disabled: repairBusy || patchBusy || uninstallBusy,
               onClick: () => doAction("revert", "action.revert"),
             },
             t("btn.revert"),
@@ -881,7 +938,7 @@ export function PurgifySection({
             Btn,
             {
               kind: "solid-danger",
-              disabled: patchBusy || uninstallBusy,
+              disabled: repairBusy || patchBusy || uninstallBusy,
               onClick: () => setAskUninstall(true),
             },
             uninstallBusy ? t("btn.uninstall.busy") : t("btn.uninstall"),
@@ -892,7 +949,7 @@ export function PurgifySection({
               type: "button",
               className: "dshpp-scan",
               onClick: refreshStatus,
-              disabled: patchBusy || uninstallBusy,
+              disabled: repairBusy || patchBusy || uninstallBusy,
               title: t("scan.hint"),
             },
             scannedAt ? t("scan.recent", { time: scannedAt }) : t("scan.hint"),
@@ -907,6 +964,103 @@ export function PurgifySection({
           )
         : null,
       noticeNode(notice),
+      (s?.runtime_issue || repair) &&
+        h(
+          "section",
+          {
+            className: "dshpp-fold is-open",
+            "aria-live": "polite",
+            style: { overflowWrap: "anywhere" },
+          },
+          repairBusy
+            ? h("p", null, repair.step || t("runtime.busy"))
+            : h(
+                "div",
+                null,
+                repair?.error && h("p", { role: "alert" }, repair.error),
+                repair?.result &&
+                  !s.runtime_issue &&
+                  h(
+                    "p",
+                    null,
+                    t("runtime.done"),
+                    repair.result.backup &&
+                      h(
+                        "span",
+                        null,
+                        " ",
+                        t("runtime.backup"),
+                        " ",
+                        repair.result.backup,
+                      ),
+                    ...(repair.result.warnings || []),
+                  ),
+                s?.runtime_issue &&
+                  h(
+                    "div",
+                    null,
+                    h("p", { role: "alert" }, s.runtime_issue.error),
+                    h(
+                      "details",
+                      null,
+                      h("summary", null, t("runtime.details")),
+                      h(
+                        "p",
+                        null,
+                        "DSH ",
+                        s.runtime_issue.version,
+                        " · ",
+                        s.runtime_issue.code,
+                      ),
+                      h(
+                        "code",
+                        null,
+                        s.runtime_issue.path,
+                        s.runtime_issue.target &&
+                          " → " + s.runtime_issue.target,
+                      ),
+                    ),
+                    s.runtime_issue.repairable &&
+                      (confirmRepair
+                        ? h(
+                            "div",
+                            null,
+                            h("p", null, t("runtime.help")),
+                            h(
+                              Btn,
+                              {
+                                kind: "primary",
+                                onClick: beginRepair,
+                                disabled: patchBusy || uninstallBusy,
+                              },
+                              t("runtime.confirm"),
+                            ),
+                            h(
+                              Btn,
+                              { onClick: () => setConfirmRepair(false) },
+                              t("runtime.cancel"),
+                            ),
+                          )
+                        : h(
+                            Btn,
+                            {
+                              kind: "primary",
+                              onClick: () => setConfirmRepair(true),
+                              disabled: patchBusy || uninstallBusy,
+                            },
+                            t("runtime.repair"),
+                          )),
+                    h(
+                      Btn,
+                      {
+                        onClick: refreshStatus,
+                        disabled: patchBusy || uninstallBusy,
+                      },
+                      t("runtime.check"),
+                    ),
+                  ),
+              ),
+        ),
       h(PatchHealth, { state: s }),
       h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
       h(
