@@ -3,6 +3,7 @@
 import { manualApplyProfileError } from "../lib/manual-apply-profile.js";
 import * as core from "../lib/core.js";
 import * as rules from "../lib/rules.js";
+import { currentHost, resolveProfileHost } from "../lib/instance.js";
 
 import { pathToFileURL } from "node:url";
 import { realpathSync } from "node:fs";
@@ -46,15 +47,37 @@ function printStatus(state) {
 export async function main(args = process.argv.slice(2), dependencies = {}) {
   const hostCore = dependencies.core || core;
   const hostRules = dependencies.rules || rules;
+  args = [...args];
+  let selectedProfile = "";
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg !== "--profile" && !arg.startsWith("--profile=")) continue;
+    const start = i;
+    const value = arg === "--profile" ? args[++i] : arg.slice(10);
+    if (!value || value.startsWith("--") || (selectedProfile && selectedProfile !== value)) {
+      console.error("--profile 需要且只能指定一个名称");
+      process.exit(2);
+    }
+    selectedProfile = value;
+    args.splice(start, arg === "--profile" ? 2 : 1);
+    i = start - 1;
+  }
+  if (selectedProfile) {
+    process.env.DSH_PROFILE = selectedProfile;
+    if (!currentHost()) {
+      const resolved = resolveProfileHost(process.env.DSH_HOME || hostCore.findDshHome(), { env: process.env });
+      if (resolved) process.env.DSH_BASE = resolved;
+    }
+  }
   const mode = args.find((a) => ["--apply", "--revert", "--uninstall", "--status", "--edit", "--help"].includes(a));
 
   if (mode === "--help" || args.includes("-h")) {
     console.log(`dsh-purge 用法:
-  dsh-purge --status     显示状态
-  dsh-purge --apply      应用全部清洗（提示词+代码+shim+override）
-  dsh-purge --revert     回滚还原
-  dsh-purge --uninstall  卸载插件（已应用则先还原）
-  dsh-purge --edit       编辑注入文件 prompt-inject.md
+  dsh-purge [--profile NAME] --status     显示状态
+  dsh-purge [--profile NAME] --apply      应用全部清洗（提示词+代码+shim+override）
+  dsh-purge [--profile NAME] --revert     回滚还原
+  dsh-purge [--profile NAME] --uninstall  卸载插件（已应用则先还原）
+  dsh-purge [--profile NAME] --edit       编辑注入文件 prompt-inject.md
   dsh-purge --help       帮助`);
     return;
   }

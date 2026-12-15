@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { Maintenance, compatibility, ROOT, PACKAGE } from "../lib/community.js";
 import { findDshHome, liangshenStatusForHost, patchDrift } from "../lib/core.js";
-import { currentHost, diagnosticHost, hostSurface } from "../lib/instance.js";
+import { currentHost, diagnosticHost, hostSurface, resolveProfileHost } from "../lib/instance.js";
 import { readOverrides, writeOverride, clearOverride } from "../lib/anchors.js";
 import { logAudit, readAudit } from "../lib/audit.js";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,14 +12,36 @@ import { installPreset, presetStatus } from "../lib/presets.js";
 import { readBoost, writeBoost } from "../lib/boost.js";
 import { readTuning, writeTuning } from "../lib/tuning.js";
 import { createProbe, readProbe } from "../lib/probe.js";
-const rawArgs = process.argv.slice(2);
+const rawArgs = [];
+let selectedProfile = "";
+for (let i = 2; i < process.argv.length; i++) {
+  const arg = process.argv[i];
+  if (arg === "--profile" || arg.startsWith("--profile=")) {
+    const value = arg === "--profile" ? process.argv[++i] : arg.slice(10);
+    if (!value || value.startsWith("--") || (selectedProfile && selectedProfile !== value)) {
+      console.error("--profile 需要且只能指定一个名称");
+      process.exit(2);
+    }
+    selectedProfile = value;
+  } else rawArgs.push(arg);
+}
+if (selectedProfile) process.env.DSH_PROFILE = selectedProfile;
 // 原版 CLI 的全部动作（apply/revert/uninstall/edit/status）原样保留，
 // purge-community 只做转发，避免两套实现漂移。
 const LEGACY = { apply: "--apply", revert: "--revert", uninstall: "--uninstall", edit: "--edit", "legacy-status": "--status" };
 const [op = "status", argument, argument2] = rawArgs,
   home = process.env.DSH_HOME || findDshHome();
 // Resolve the running/explicit installation, not another machine-wide Desktop.
-const aiBase = currentHost();
+let aiBase = currentHost();
+if (!aiBase) {
+  // A dsh-tui profile has no local @deepseek-ai packages; its kernel is the
+  // installed dsh selected on PATH, the same one the TUI mounts at runtime.
+  const resolved = resolveProfileHost(home, { env: process.env });
+  if (resolved) {
+    process.env.DSH_BASE = resolved;
+    aiBase = resolved;
+  }
+}
 // 懒构造：status / diagnose / selfcheck 不该因为 profile 目录暂时不可用就直接崩。
 const maintenance = () => new Maintenance({
   home,
@@ -283,7 +305,7 @@ if (LEGACY[op]) {
     });
   } else
     throw Error(
-      "用法：purge-community status | host-status | diagnose | selfcheck [--json] | boost on|off | rewind on|off | patches [list|enable ids|disable ids] | probe [new] | audit [--limit n] | preset [status|install] | backup [prune|usage] | rollback <备份ID> | migrate <tgz> | apply | revert | uninstall | edit",
+      "用法：purge-community [--profile NAME] status | host-status | diagnose | selfcheck [--json] | boost on|off | rewind on|off | patches [list|enable ids|disable ids] | probe [new] | audit [--limit n] | preset [status|install] | backup [prune|usage] | rollback <备份ID> | migrate <tgz> | apply | revert | uninstall | edit",
     );
   console.log(JSON.stringify(result, null, 2));
 } catch (e) {

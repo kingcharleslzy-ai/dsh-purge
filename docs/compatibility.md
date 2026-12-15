@@ -11,7 +11,7 @@
 | --- | --- |
 | 插件版本 | `dsh-purge-community` 1.8.0 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.3.0"` |
-| profile | `desktop`、`web` |
+| profile | `desktop`、`web`、`dsh-tui` |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
 
 | 宿主发行 | 状态 | 依据 / 备注 |
@@ -27,6 +27,16 @@
 | 0.2.1-rc.4 | `unknown` | manifest 未声明 |
 | 其它 0.2.x | 允许应用，但 `selfcheck` 标"未验证" | 先看 `diagnose`，别把"能写盘"当"已适配" |
 | 0.3.0 及以上 / <0.2.1-rc.1 | 不在声明范围 | 不要用 README 的范围或相邻版本推断补一条 |
+
+### dsh-tui profile
+
+`dsh-tui` 是独立的终端客户端，不是另一套 DSH 内核。它把已安装的 `@deepseek-ai/dsh` 通过 `profileContext.installAnchor` 挂进自身进程，并读取 `$DSH_HOME/profiles/dsh-tui`。插件在运行时通过该 profileContext 解析真实宿主与 profile，`purge-community --profile dsh-tui …` 则在独立进程中按 TUI 相同的 PATH 规则定位 `dsh`，不会去写 Desktop 的 `resources/app`。
+
+- TUI 没有 Web 面板；用 `purge-community --profile dsh-tui selfcheck` / `apply`，或在 TUI 中执行 `/purge status`、`/purge apply`。
+- 补丁写入的是 TUI 实际挂载的 DSH 内核；需要退出并重新打开 dsh-tui 才能加载。插件不会为 TUI 创建或重启 Web 服务。
+- 内核版本、补丁锚点和 `dshReleases` 仍按 DSH 版本判断；`dsh-tui` 外壳版本单独记录，不代表内核版本。
+- 隔离运行已验证 dsh-tui 0.20.2 + DSH 0.2.1-rc.5、dsh-tui 0.21.3 + DSH 0.3.0-rc.2：插件从 `profileContext` 识别内核，启动日志 `surface=tui`；在可丢弃的 0.3.0-rc.2 宿主上执行 `--profile dsh-tui apply` 后 56 条适用补丁全部落盘，TUI 内 `/purge status`、`/purge apply` 也命中同一宿主。未替代真实账号会话的模型行为验收。
+- `headless` profile 仍没有独立适配，`selfcheck` 继续报告该边界。
 
 ### 0.3.0-rc.1 与 rc.2 升级边界
 

@@ -76,7 +76,7 @@ Leave the npm registry at its working value. If pnpm requests `github.com/…/ya
 dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.0/dsh-purge-community-1.8.0.tgz"
 ```
 
-Use the actual instance's profile and `DSH_HOME`. This project distributes via GitHub; do not substitute bare npm package names. The official command does not run our extra Release SHA256 check, migration snapshot or rollback wrapper.
+Use the actual instance's profile and `DSH_HOME`. For the terminal client, use `--profile dsh-tui`, then run `purge-community --profile dsh-tui apply` (or `/purge apply` inside the TUI) and reopen dsh-tui. The TUI shares the DSH kernel and host patches but has no Web panel; `headless` has no independent adaptation yet. This project distributes via GitHub; do not substitute bare npm package names. The official command does not run our extra Release SHA256 check, migration snapshot or rollback wrapper.
 
 [Copyable macOS, Windows and Linux installer commands](../README.md#安装) start with downloading the script; no source checkout is assumed. macOS defaults to `/Applications/DeepSeek Harness.app`; Windows requires a uniquely identified exe (otherwise pass `-DshExe`). Open DSH once first to initialize its profile. Paths, custom home/profile and recovery commands are explained in the [installation guide](INSTALLATION.md).
 
@@ -104,7 +104,7 @@ Two separate preferences (check / install), default check-only every six hours. 
 
 Historical macOS tests on 0.2.2-rc.2 found no patch drift. Windows coverage for that version was limited to preset cards and startup diagnostics. The built-in rewind button has been retired.
 
-Plugin `dsh-purge-community` 1.8.0 · verified on DSH Desktop [0.3.0-rc.2 (source) / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
+Plugin `dsh-purge-community` 1.8.0 · verified on DSH Desktop [0.3.0-rc.2 (source) / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · `dsh-tui` profile shares the DSH kernel and host patches (record the TUI shell version separately) · Node ≥ 18.
 
 ## Troubleshooting
 

@@ -462,11 +462,11 @@ test("#378 preflight keeps the selected desktop and npm Web profiles separate", 
     env: {DSH_PROFILE:profile, DSH_SURFACE:surface}, argv:["node", "main.js"]
   });
   assert.equal(check("desktop"), "");
-  for (const name of ["web", "tui", "headless", "bili-duty"])
+  for (const name of ["web", "tui", "dsh-tui", "headless", "bili-duty"])
     write(path.join(fx.home, "profiles", name, "package.json"), "{}");
   assert.equal(check("desktop"), "");
   assert.equal(check("bili-duty"), "");
-  for (const name of ["web", "tui", "headless"]) assert.match(check(name), /已阻止/);
+  for (const name of ["web", "tui", "dsh-tui", "headless"]) assert.match(check(name), /已阻止/);
   assert.match(check("desktop", "web"), /已阻止/);
   assert.match(check("missing"), /未找到/);
   const web = {surface:"web", ai_base:path.join(TMP, "npm"), dsh_home:fx.home};

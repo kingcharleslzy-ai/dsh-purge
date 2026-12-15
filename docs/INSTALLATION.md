@@ -188,6 +188,15 @@ node "$DSH_HOME/profiles/$DSH_PROFILE/node_modules/dsh-purge-community/bin/commu
 
 `status` 返回维护状态中的 `backups` 数组。选定实际存在的 `id` 后，把同一命令末尾的 `status` 换成 `rollback "实际备份ID"`；不要使用示例/其他实例的 ID。回滚后核对版本和 bundle，保留回滚后新增的用户配置；旧进程仍需要用户手动重开。
 
+dsh-tui profile 没有 Web 面板，可用同一个 CLI 的 `--profile dsh-tui`；它按 TUI 的 PATH 规则定位实际挂载的 `dsh` 内核（也可显式设置 `PURGE_DSH_CLI`）：
+
+```sh
+node "$DSH_HOME/profiles/dsh-tui/node_modules/dsh-purge-community/bin/community.js" --profile dsh-tui selfcheck --json
+node "$DSH_HOME/profiles/dsh-tui/node_modules/dsh-purge-community/bin/community.js" --profile dsh-tui apply
+```
+
+应用后退出并重新打开 dsh-tui，宿主补丁才会加载；插件不会为 TUI 自动重启或启动 Web 服务。
+
 macOS Desktop（下列示例用于可执行文件仍叫 `DeepSeek Harness` 的安装；自定义应用路径先修改 `DSH_APP`，改名的可执行文件须使用该应用 plist 中已核实的名称，不能猜测另一份安装）：
 
 ```sh

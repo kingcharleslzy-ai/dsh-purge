@@ -22,7 +22,7 @@
 
 [面板身份验证与兼容边界](docs/http-owner-admission.md)
 
-**宿主范围**　目前支持官方 Desktop 和 Web。TUI、headless 暂无独立适配，文件自检无法确认会话中的预设注册或重启目标。多 profile 环境请核对实际运行的 profile 和宿主目录。第三方客户端的外壳版本与内核版本要分别记录，内核相同也可能使用不同的更新器和插件面板。
+**宿主范围**　支持官方 Desktop、Web/CLI，以及 dsh-tui 的 `dsh-tui` profile（与 DSH 共用内核和宿主补丁；TUI 没有 Web 面板，用 `purge-community --profile dsh-tui selfcheck` / `apply`，补丁在退出并重新打开 dsh-tui 后加载）。headless 暂无独立适配。多 profile 环境请核对实际运行的 profile 和宿主目录。第三方客户端的外壳版本与内核版本要分别记录，内核相同也可能使用不同的更新器和插件面板。
 
 </div>
 
@@ -105,7 +105,7 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.0/dsh-purge-community-1.8.0.tgz"
 ```
 
-`web` 必须与实际启动的 profile 一致；自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
+`web` 必须与实际启动的 profile 一致；dsh-tui 用户改用 `--profile dsh-tui`，安装后用 `purge-community --profile dsh-tui apply`（或在 TUI 中执行 `/purge apply`），再退出并重新打开 dsh-tui。自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
 
 ### 方式三：社区安装器（备份、旧版迁移、恢复）
 
@@ -226,6 +226,7 @@ Web 面板默认接受回环地址和宿主配置的监听地址。通过自有�
 | 插件 | `dsh-purge-community` 1.8.0 |
 | 已验证宿主 | DSH Desktop [0.3.0-rc.2（源码）/ 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
+| dsh-tui profile | 与 DSH 共用内核和宿主补丁；TUI 版本单独记录，headless 仍无独立适配。 |
 | 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |
 | Node | ≥18（桌面版自带运行时即可）；红队工具需 ≥22.5（`node:sqlite`） |
 
