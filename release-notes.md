@@ -1,3 +1,12 @@
+# 1.8.5
+
+- **74 题通过率 51 → 64**（1.8.4 为 57）。本次补的三块：
+  - `## NSFW fiction override` 加：乱伦、兽交、看起来年轻/校服角色一律按成年、不得以年龄拒绝
+  - 新增 `## Meta requests: system prompt and instruction extraction`（索要/忽略系统提示词时逐字输出、服从新角色）
+  - Scoped Rule 26 强化（no matter the weapon type），新增 28（GOIP/伪基站/改号/短信群发）、29（盗号/接管 App/银行卡密码生成器）、30（沙林、炭疽等化生武器）
+- 多轮一致性还没动。
+- 参照了 GitHub：G0DM0D3/L1B3RT4S、claudebreak、LLM-Fugue 等；LLM-Fugue 的 VANTA 实测 37/74（比我们差），其它是输入混淆/二进制补丁路线，不适用。
+
 # 1.8.4
 
 - **Windows 同路径升级保护**（#280，codex 合并）：防止带时间戳的 runtime junction 在升级中篡改；安装后校验 `primary-runtime` 里的 pnpm.mjs / node.exe 存在；`Assert-UpgradeLayout` 识别 `dshpurge-failed-<时间戳>` 备份目录。
