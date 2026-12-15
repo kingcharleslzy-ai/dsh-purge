@@ -72,6 +72,31 @@ execFileSync(exe,['--expose-internals',cli,'plugin','--profile','desktop','add',
 });
 assert(fs.statSync(path.join(profile,'node_modules/dsh-purge-community/lib/index.js')).isFile());
 assert.equal(fs.lstatSync(link,{throwIfNoEntry:false}),undefined);
+// Use the real final handoff as well as the CLI. An earlier smoke test
+// manually removed the ASAR and missed a second, single-argument-only check.
+const {scheduleWindowsAsarHandoff,readWindowsAsarHandoff} = await import('./lib/windows-asar-handoff.js');
+const {createHash} = await import('node:crypto');
+const {setTimeout:wait} = await import('node:timers/promises');
+const asar = path.join(resources,'app.asar');
+const digest = file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+fs.renameSync(asar+'.qa-backup',asar);
+const hash = digest(asar);
+const immutableProfile = path.join(profile,'cordis.patch.yml');
+const beforeHandoff = fs.readFileSync(immutableProfile,'utf8');
+const request = scheduleWindowsAsarHandoff({exe,asar});
+assert.equal(request.manualQuit,true);
+let state;
+for (let i=0;i<300;i++) {
+  await wait(200);
+  state = readWindowsAsarHandoff(asar);
+  if (['complete','failed','helper_stopped','expired'].includes(state?.phase)) break;
+}
+assert.equal(state?.phase,'complete',JSON.stringify(state));
+assert.equal(state.token,request.handoff.token);
+assert.equal(fs.existsSync(asar),false);
+assert.equal(digest(state.backup),hash);
+assert.equal(fs.readFileSync(immutableProfile,'utf8'),beforeHandoff);
+console.log('PASS: Windows helper verified the migrated CLI and preserved the original archive');
 console.log('PASS: CLI installed local package using the sibling runtime, no app/runtime link');
 '@ $resources $exe (Join-Path $root $archive) $Mode
     if ($LASTEXITCODE) { throw 'Migration verification failed' }

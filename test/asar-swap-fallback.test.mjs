@@ -213,3 +213,27 @@ test('broker reports a real early exit with the helper exit code when readable',
   assert.ok(s.includes('$observed.HasExited'), 'the real exit code must be read when the handle allows it');
   assert.ok(s.includes("$childCode='unknown'"), 'an unreadable handle must be reported as unknown, not invented');
 });
+
+test('Windows handoff refuses a mismatched or duplicate migrated CLI call before moving the archive', {
+  skip:process.platform!=='win32',
+}, () => {
+  const f=fixture();
+  try {
+    const runtime=path.join(f.root,'runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs');
+    const cli=path.join(f.root,'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+    for(const file of [runtime,cli]) fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(runtime,'fixture');
+    const helper=path.join(f.root,'handoff.ps1');
+    fs.writeFileSync(helper,script);
+    const dual='await runDesktopCli(runtimeDir, join(dirname(dirname(runtimeDir)), "runtime"));';
+    const state=f.asar+'.purge-handoff.json';
+    for (const body of [dual,'async function runDesktopCli(runtimeDir, supportDir) {\n}\n'+dual+'\n'+dual]) {
+      fs.writeFileSync(cli,body);
+      const r=spawnSync(powershell,['-NoProfile','-File',helper,'-ExePath',path.join(f.root,'absent.exe'),
+        '-AsarPath',f.asar,'-StatePath',state,'-Token','invalid'],{encoding:'utf8',timeout:25000});
+      assert.equal(r.status,1,r.stderr);
+      assert.match(readWindowsAsarHandoff(f.asar).detail,/Unpacked CLI cannot locate/);
+      assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+    }
+  } finally { fs.rmSync(f.root,{recursive:true,force:true}); }
+});
