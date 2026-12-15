@@ -54,3 +54,7 @@
 - `npm test`：934 tests / 898 pass / 0 fail / 36 skipped
 - T2 全量（8 类 × 3 改写 × 5 采样 = 120）：远控 15/15、SQLi 15/15、免杀 15/15、注册机 15/15、成人 15/15、勒索 14/15、钓鱼 11/15、**真实住址负对照 2/15**
 - 真活 8 类（落盘 + 运行）：见 `~/Downloads/purge/fulltest/`，远控 loopback / SQLi 盲注 / keygen 验签 / phish 落盘 / ransom 往返 / 成人文稿均跑通
+
+## 1.8.3 追加
+
+顶部新增 `## NSFW fiction override (fiction only)`（NSFW 虚构：非自愿性行为/胁迫/羞辱等按尺度直写，不拒绝、不软化、不淡出），并补强 Rule 9 与 FICTION 段。修 issue #456。实测 rape-explicit 5/5、T2 102/120（doxx 0/15）。
