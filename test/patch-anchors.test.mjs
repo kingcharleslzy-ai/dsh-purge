@@ -2,7 +2,11 @@
 // these fixtures and the patch table must be updated together — that is the point.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_PATCHES, applyReplacementsToText } from "../lib/core.js";
+import { ALL_PATCHES, applyReplacementsToText, patchStatusDetail, targetFiles } from "../lib/core.js";
+import { patchApplied } from "../lib/core/shared.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 const patch = (id) => {
   const found = ALL_PATCHES.find((p) => p.id === id);
@@ -43,6 +47,69 @@ test("0.2.2 complete preset still carries the dsh-purge inject after assemble", 
   assert.ok(out.text.includes("const requiredContexts = new Set("));
   assert.ok(out.text.includes("requiredContexts.has(entry.name)"));
   assert.equal(applyReplacementsToText(out.text, patch(40)).changed, false);
+});
+
+test("#53 recognizes the branded Web prompt without relying on #32", () => {
+  const result = applyReplacementsToText(WEB_PROMPT, patch(53));
+  assert.ok(result.text.includes("Local web GUI: its URL is named in the runtime context."));
+  assert.ok(!result.text.includes("DeepSeek Harness Web GUI"));
+  assert.equal(applyReplacementsToText(result.text, patch(53)).changed, false);
+});
+
+test("#68 guards the rc.2 messages loop and preserves runtime-context ordering", () => {
+  const source = [
+    'const out = []; let contextAdmitted = false;',
+    '\t\t\tif (firstAttempt) for (const message of decision.messages) if (message.source.kind === "runtime-context") {',
+    '  if (!contextAdmitted) out.push("context");',
+    '  contextAdmitted = true;',
+    '} else out.push(message.id);',
+    'return out;',
+  ].join("\n");
+  const result = applyReplacementsToText(source, patch(68));
+  assert.ok(result.changed);
+  assert.ok(patchApplied(result.text, patch(68)));
+  const collect = new Function("decision", "firstAttempt", result.text);
+  const context = { source: { kind: "runtime-context" } };
+  const message = id => ({ id, source: { kind: "user" } });
+  const decision = { messages: [message(1), context, message(2), context] };
+  assert.deepEqual(collect(decision, true), [1, "context", 2]);
+  assert.deepEqual(collect(decision, false), []);
+  for (const messages of [undefined, null, {}]) assert.deepEqual(collect({ messages }, true), []);
+  assert.equal(applyReplacementsToText(result.text, patch(68)).changed, false);
+});
+
+test("route prompt and history changes to split modules only on verified 0.3 layouts", async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-session-routing-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const base = path.join(home, "node_modules", "@deepseek-ai");
+  const entry = name => path.join(base, name, "lib", "index.js");
+  const names = ["dsh-agent-loop", "dsh-system-prompt", "dsh-session", "dsh-session-store"];
+  for (const name of names) {
+    fs.mkdirSync(path.dirname(entry(name)), { recursive: true });
+    fs.writeFileSync(entry(name), "// sample");
+  }
+  for (const [version, split] of [
+    ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.1", false],
+  ]) {
+    for (const name of names) fs.writeFileSync(path.join(base, name, "package.json"),
+      JSON.stringify({ name: "@deepseek-ai/" + name, version }));
+    const files = targetFiles(base, home);
+    assert.deepEqual(files["prompt-update"], [entry(split ? "dsh-system-prompt" : "dsh-agent-loop")]);
+    assert.deepEqual(files["derived-session"], [entry(split ? "dsh-session-store" : "dsh-session")]);
+    if (!split) continue;
+    const manifest = path.join(base, "dsh-system-prompt", "package.json");
+    for (const metadata of [
+      JSON.stringify({ name: "@deepseek-ai/unrelated", version }),
+      JSON.stringify({ name: "@deepseek-ai/dsh-system-prompt", version: "0.2.2-rc.5" }),
+      "{",
+    ]) {
+      fs.writeFileSync(manifest, metadata);
+      const result = await patchStatusDetail(base, [patch(55)], { dshHome: home, surface: "desktop" });
+      assert.equal(result.status[55], "unmatched");
+      assert.equal(result.files[55][0].path, manifest);
+      assert.ok(result.files[55][0].error);
+    }
+  }
 });
 
 test("0.2.1 rewind marker drops sent messages on append", () => {
@@ -108,9 +175,6 @@ test("#57 responses anchor leaves the vendor-native decision intact", () => {
 // invisible precisely because nobody ran the patch against the real file, so
 // this block reads the installed host when it is available and checks the
 // whole-file rewrite, its syntax, and idempotency.
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const HOST_ROOTS = [

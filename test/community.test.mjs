@@ -694,3 +694,20 @@ test('backup copy failure preserves file error and never starts the installer', 
   assert.equal(fs.readFileSync(source,'utf8'),'original client');
   assert.equal(f.manager.list().length,0);
 });
+test("Web rc.2 qualification requires the matching CLI and components, and stops at that exact release", () => {
+  const f = setup();
+  try {
+    fs.mkdirSync(path.join(f.aiBase, "dsh"));
+    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3"]) {
+      for (const pkg of ["dsh-agent-loop", "dsh-system-prompt", "dsh"]) {
+        fs.writeFileSync(path.join(f.aiBase, pkg, "package.json"), JSON.stringify({
+          name: "@deepseek-ai/" + pkg, version,
+        }));
+        if (pkg === "dsh-system-prompt") assert.equal(compatibility(f.aiBase).qualified, false);
+      }
+      assert.equal(compatibility(f.aiBase).qualified, version === "0.3.0-rc.2");
+    }
+  } finally {
+    f.close();
+  }
+});

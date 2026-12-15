@@ -37,7 +37,9 @@ const GATE_FINGERPRINTS = {
   // 1.6.74: correct the literal newline escape and migrate only its malformed
   // output; the two existing message-length conditions are unchanged.
   67: "1cb9cbbaf23fb2d8",
-  68: "2590e742617f1242",
+  // 0.3.0-rc.2: add the current decision.messages loop anchor; semantics and
+  // guard behaviour of the existing replacements are unchanged.
+  68: "3a04fb145ba1ee89",
 };
 
 function fingerprint(patch) {

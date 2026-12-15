@@ -10,17 +10,21 @@ import {extractAsar, overlayAsarUnpacked, verifyStagedAsar} from '../lib/extract
 
 const [, , root, version] = process.argv;
 const [offset, length, asarDigest, count] = {
+  '0.3.0-rc.2-win-x64': [889416, 311389140, '538cc0e286ab6b41e3e7f0c9e24452a536f066e81d82a06ba5378800060ce32c', 3],
   '0.3.0-rc.1-win-x64': [889407, 310260044, 'a9d03513bcd6028132cb9e8061715a0ffb42267d027aff42a4a87f4d1b38ced1', 3],
+  '0.3.0-rc.2-mac-arm64': [0, 0, '680295f6d60ac5a85f253ade83ba17d1b6620a803eca2a96dd7f69c495c81c54', 3],
   '0.3.0-rc.1-mac-arm64': [0, 0, 'a026d0973f8b6c10791ea3172414e97edfaeae12809012ef0a9cf0df7849c2ff', 3],
   'v0.14.1': [676815, 328789850, '54e7201a95263cbe605b729eabdf798d4ac4a50516615b28310c78c459ca84f3', 22],
   'v0.12.1': [675726, 284095307, '1d0e3bfef696b1992ee066fa981eabac7d9b25345f9c2bd7bb0604bdc58b7fde', 20],
 }[version];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const official030 = version.startsWith('0.3.0-rc.');
+const windows030 = official030 && version.endsWith('-win-x64');
 if (length) {
   const payload = path.join(root, 'payload.7z');
   const installer = fs.readFileSync(path.join(root, 'installer.exe'));
   fs.writeFileSync(payload, installer.subarray(offset, offset + length), {flag:'wx'});
-  const pnpm = version === '0.3.0-rc.1-win-x64'
+  const pnpm = windows030
     ? ['resources/runtime/primary-runtime/runtime.json', 'resources/runtime/primary-runtime/dependencies/pnpm/*'] : [];
   execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*', ...pnpm], {cwd:root});
 }
@@ -29,7 +33,6 @@ const bytes = fs.readFileSync(archive);
 assert.equal(digest(bytes), asarDigest);
 const table = signedSidecars.get(digest(bytes.subarray(16, 16 + bytes.readUInt32LE(12))));
 assert.equal(table?.size, count);
-const official030 = version.startsWith('0.3.0-rc.1-');
 const stage = official030 ? path.join(root, 'isolated-030', 'resources', 'app') : path.join(root, 'stage');
 if (official030) fs.mkdirSync(path.dirname(stage), {recursive: true});
 extractAsar(archive, stage);
@@ -50,13 +53,13 @@ for (const [rel, hash] of table) {
 }
 console.log(version, count, 'full file digests verified, substitution rejected');
 
-if (version === '0.3.0-rc.1-win-x64') {
+if (windows030) {
   const {readVerifiedPnpm, checkDesktopCli} = await import('../lib/desktop-pnpm.js');
   const selected = checkDesktopCli(path.join(stage,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'));
   const home = path.join(root, 'pnpm-test');
   fs.mkdirSync(path.join(home,'dsh-runtimes'), {recursive:true});
   fs.renameSync(path.join(root,'resources/runtime/primary-runtime'),path.join(home,'dsh-runtimes/dsh-primary-runtime'));
-  assert.equal(selected,'0.3.0-rc.1');
+  assert.equal(`${selected}-win-x64`, version);
   assert.equal(readVerifiedPnpm(home,selected).size,447);
   assert.throws(() => readVerifiedPnpm(home,'0.2.2-rc.5'), /不匹配/);
 }

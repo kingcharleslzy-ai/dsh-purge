@@ -56,3 +56,13 @@ Object.assign(owner, {
 });
 const state = await owner.install(version);
 if (!quit || state.phase !== "installing") throw new Error(state.message || "Host did not authorize a normal exit");
+if (process.argv[5] === "late-junction") {
+  // The verified worker has acknowledged the handoff but is still waiting for
+  // this process to exit. Reproduce a layout change during that wait.
+  const cache = path.join(home, "simulated-cache");
+  const link = path.join(resources, "runtime", "purge-qa-late", "dependencies", "pnpm");
+  disk.mkdirSync(cache);
+  disk.writeFileSync(path.join(cache, "sentinel"), "keep");
+  disk.mkdirSync(path.dirname(link), {recursive:true});
+  disk.symlinkSync(cache, link, "junction");
+}

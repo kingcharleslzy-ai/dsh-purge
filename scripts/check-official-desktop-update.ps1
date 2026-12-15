@@ -41,10 +41,10 @@ fs.renameSync(archive, archive + '.purge-qa.bak');
 & node $layoutDriver (Resolve-Path lib/extract-asar.js).Path (Join-Path $target 'resources')
 if ($LASTEXITCODE) { throw "Legacy layout preparation failed: $LASTEXITCODE" }
 $driver = (Resolve-Path scripts/drive-official-desktop-update.mjs).Path
-function Invoke-Handoff($rc, $want) {
+function Invoke-Handoff($rc, $want, $scenario = 'normal') {
     $homeDir = Join-Path $root ([Guid]::NewGuid().ToString('N'))
     $env:ELECTRON_RUN_AS_NODE = '1'
-    $argsList = @($driver, $homeDir, "$rc", (Join-Path $root "$rc.exe"))
+    $argsList = @($driver, $homeDir, "$rc", (Join-Path $root "$rc.exe"), $scenario)
     # Use the official Electron executable as the parent PID that the external worker waits for.
     & $exe @argsList | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Coordinator exited $LASTEXITCODE" }
@@ -57,7 +57,21 @@ function Invoke-Handoff($rc, $want) {
     } while ([DateTime]::UtcNow -lt $limit)
     Write-Output ($last | ConvertTo-Json -Compress)
     if ($last.phase -ne $want) { throw "Expected $want, got $($last.phase)" }
+    if ($scenario -eq 'late-junction') {
+        $probe = Join-Path $target 'resources/runtime/purge-qa-late'
+        $link = Join-Path $probe 'dependencies/pnpm'
+        $sentinel = Join-Path $homeDir 'simulated-cache/sentinel'
+        if ($null -ne $last.installerCode -or $last.detail -notlike 'Unsafe runtime link before upgrade:*purge-qa-late*pnpm') { throw 'Expected refusal before installer launch' }
+        if ((Get-Item -LiteralPath $link -Force).LinkType -ne 'Junction' -or [IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Link or cache was modified' }
+        # Only detach this test's junction. The cache must survive.
+        [IO.Directory]::Delete($link)
+        [IO.Directory]::Delete((Join-Path $probe 'dependencies'))
+        [IO.Directory]::Delete($probe)
+        if ([IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Cache missing after test cleanup' }
+    }
 }
+Invoke-Handoff 2 'failed' 'late-junction'
+Assert-Version 1
 $holdPath = Join-Path $target 'resources/app/package.json'
 $hold = [IO.File]::Open($holdPath, 'Open', 'Read','Read')
 try {
