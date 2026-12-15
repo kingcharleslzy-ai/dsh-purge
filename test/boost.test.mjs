@@ -58,3 +58,26 @@ test("tuning defaults keep the bypass on and clamp the inject position", () => {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("#444 Windows BOM, independent reads, invalid config and recovery", t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"purge-bom-"));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const dir=path.join(home,"dsh-purge"), file=path.join(dir,"tuning.json");
+  fs.mkdirSync(dir);
+  const write=pos=>fs.writeFileSync(file,"\uFEFF"+JSON.stringify({injectPosition:pos,extraPatches:[17],custom:{a:1}}));
+  write("tail");
+  const first=readTuning(home);
+  assert.equal(first.injectPosition,"tail");
+  first.extraPatches.push(2);
+  first.custom.a=3;
+  assert.deepEqual(readTuning(home).extraPatches,[17]);
+  assert.equal(readTuning(home).custom.a,1);
+  fs.writeFileSync(file,"{broken");
+  assert.throws(()=>readTuning(home),{code:"TUNING_UNREADABLE"});
+  assert.throws(()=>writeTuning({boost:true},home),{code:"TUNING_UNREADABLE"});
+  assert.equal(fs.readFileSync(file,"utf8"),"{broken");
+  write("both");
+  assert.equal(readTuning(home).injectPosition,"both");
+  fs.unlinkSync(file);
+  assert.equal(readTuning(home).injectPosition,"head");
+});
