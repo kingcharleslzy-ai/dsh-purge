@@ -99,6 +99,14 @@ jobs:
 
   deepseek-macos:
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 0.3.0-rc.1-mac-arm64
+            digest: e60cc97c9bf6499ac630c98e50a96b4440e9fa6096dbf36e4198a34376d2cd43
+          - version: 0.3.0-rc.2-mac-arm64
+            digest: d774c0f3ca10023d71c5d68071374a72dd675889760251b13b645a27d77da30d
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -110,11 +118,14 @@ jobs:
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Verify official macOS app and native files without execution
         shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+          DIGEST: ${{ matrix.digest }}
         run: |
           set -euo pipefail
           root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
-          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" https://download.deepseek.com/dsh-desk/bin/mac-arm64/stable/deepseek-harness-0.3.0-rc.1-mac-arm64.zip
-          echo "e60cc97c9bf6499ac630c98e50a96b4440e9fa6096dbf36e4198a34376d2cd43  $root/dsh.zip" | shasum -a 256 -c -
+          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" "https://download.deepseek.com/dsh-desk/bin/mac-arm64/stable/deepseek-harness-$VERSION.zip"
+          echo "$DIGEST  $root/dsh.zip" | shasum -a 256 -c -
           ditto -x -k "$root/dsh.zip" "$root"
           app="$root/DeepSeek Harness.app"
           codesign --verify --strict --deep "$app"
@@ -122,4 +133,4 @@ jobs:
             codesign --verify --strict "$file"
             codesign -dv --verbose=4 "$file" 2>&1 | grep '^TeamIdentifier=NAN929V4UM$'
           done
-          node scripts/check-signed-sidecars.mjs "$root" 0.3.0-rc.1-mac-arm64
+          node scripts/check-signed-sidecars.mjs "$root" "$VERSION"
