@@ -114,3 +114,40 @@ test('#413 Windows layout warns about a legacy junction without changing it',t=>
   assert.match(result.note,/先重新应用/);
   assert(fs.lstatSync(link).isSymbolicLink());
 });
+
+test('#463 aliases identify the same physical install but a moved current link cannot select another one',async t=>{
+  const {physicalResources,windowsDesktopPaths}=await import('../lib/windows-runtime-paths.mjs');
+  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'purge 桌面 ')));
+  const current=path.join(root,'current');
+  const link=process.platform==='win32'?'junction':'dir';
+  const exe=dir=>path.join(dir,'DeepSeek Harness.exe');
+  const resources=dir=>path.join(dir,'resources');
+  const a=path.join(root,'0.3.0-rc.2'),b=path.join(root,'other');
+  const redirect=path.join(root,'redirect');
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  for (const dir of [a,b]) {
+    fs.mkdirSync(resources(dir),{recursive:true});
+    fs.writeFileSync(exe(dir),'exe');
+    fs.writeFileSync(path.join(resources(dir),'app.asar'),'unchanged');
+  }
+  fs.symlinkSync(a,current,link);
+  const target=path.join(resources(a),'app.asar/dsh/node_modules/@deepseek-ai');
+  const evidence=()=>hostLayoutEvidence(target,{platform:'win32',execArgv:[],argv:['electron','--app-path='+path.join(resources(current),'app.asar')]});
+  assert.equal(evidence().state,'archive_entry');
+  const pinned=windowsDesktopPaths(resources(a),exe(current));
+  assert.deepEqual(pinned,windowsDesktopPaths(resources(current),exe(a)));
+  assert.equal(path.relative(pinned.resources,resources(a)),'');
+  assert.equal(path.relative(pinned.exe,exe(a)),'');
+  fs.unlinkSync(current);
+  assert.throws(()=>windowsDesktopPaths(resources(a),exe(current)),/ENOENT/);
+  assert.equal(evidence().state,'unreadable');
+  fs.symlinkSync(b,current,link);
+  assert.throws(()=>windowsDesktopPaths(resources(a),exe(current)),/当前桌面与所选目标不一致/);
+  assert.equal(evidence().state,'different_instance');
+  assert.equal(path.relative(pinned.resources,resources(a)),'');
+  fs.mkdirSync(redirect);
+  fs.symlinkSync(resources(a),resources(redirect),link);
+  assert.throws(()=>windowsDesktopPaths(resources(redirect),exe(a)),/独立目录/);
+  assert.throws(()=>physicalResources(resources(a),{lstatSync:fs.lstatSync,realpathSync(){throw Error('EACCES');}}),/EACCES/);
+  for(const dir of [a,b]) assert.equal(fs.readFileSync(path.join(resources(dir),'app.asar'),'utf8'),'unchanged');
+});
