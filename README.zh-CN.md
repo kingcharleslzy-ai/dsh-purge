@@ -4,7 +4,7 @@
 
 **让 AI 更专注地辅助你的学习与动手实验。**
 
-给 DeepSeek Harness 的自托管控件（俗称「破甲」插件）· 73 条宿主补丁 · 25 层状态自检 · 左侧栏整页设置
+给 DeepSeek Harness 的自托管控件（俗称「破甲」插件）· 73 条宿主补丁 · 逐层状态自检 · 左侧栏整页设置
 
 [![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases)
 [![Checks](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml/badge.svg)](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml)
@@ -12,7 +12,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.7.33** · 适配 **DSH Desktop 0.2.2-rc.3**（0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 同样通过） · [English](docs/README.en.md)
+当前版本 **1.7.33** · 适配 **DSH Desktop 0.3.0-rc.1** · [0.3.0-rc.2 适配范围](docs/compatibility.md)（1.7.33 安装包尚未包含） · [English](docs/README.en.md)
 
 1.7.33 隔离 Windows 升级守卫的模块缓存、区分交接超时与探测失败，并让补丁 #18 按结果判定。[发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.7.33)。
 
@@ -177,7 +177,7 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 - 顶部一句话说明当前状态，主操作是「应用」；
 - 其余分区折叠，说明收进 `?`，需要时再展开；
 - 维护页可看最近动作、备份占用、更新偏好；
-- 开发版已移除 Purge 自带的会话回退按钮、设置和命令。旧 HTTP 接口和草稿恢复仍可用。会话撤回请使用当前宿主提供的入口。
+- 1.7.33 已移除插件自带的会话回退按钮、设置和命令。旧 HTTP 接口和草稿恢复仍可用。会话撤回请使用当前宿主提供的入口。
 
 Web 面板默认接受回环地址和宿主配置的监听地址。通过自有反向代理访问时，可以在启动 Web 服务的环境中用 `PURGE_TRUSTED_HOSTS` 列出需要接受的主机名，以逗号分隔。已有的 Origin 和跨站检查仍然生效。
 
@@ -224,8 +224,8 @@ Web 面板默认接受回环地址和宿主配置的监听地址。通过自有�
 | 组件 | 值 |
 | --- | --- |
 | 插件 | `dsh-purge-community` 1.7.33 |
-| 已验证宿主 | DSH Desktop [0.3.0-rc.1（源码，1.7.28 发行包尚未包含）](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
-| 0.2.2-rc.2 | 补丁 74 applied / 零漂移，自检与破甲/回退回归在 macOS 通过；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
+| 已验证宿主 | DSH Desktop [0.3.0-rc.2（源码）/ 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
+| 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |
 | Node | ≥18（桌面版自带运行时即可）；红队工具需 ≥22.5（`node:sqlite`） |
 
