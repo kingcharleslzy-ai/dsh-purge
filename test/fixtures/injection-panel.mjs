@@ -31,11 +31,19 @@ try {
   }));
   await writeFile(path.join(plugin,'package.json'), JSON.stringify({
     name:manifest.name,version:manifest.version,type:'module',main:'index.js',
-    exports:{'.':'./index.js','./client':'./client.js','./package.json':'./package.json'},
+    exports:{'.':'./index.js','./client':'./client.js','./store':'./store.js','./ui':'./ui.js','./package.json':'./package.json'},
     dsh:{client:manifest.dsh.client,bundle:{patch:'./cordis.patch.yml'}},
   }));
   await copyFile(new URL('../../client.js',import.meta.url),path.join(plugin,'client.js'));
-  await writeFile(path.join(plugin,'cordis.patch.yml'),yaml.stringify([{insert:[{id:'dsh-purge',name:manifest.name,config:{enabled:true}}]}]));
+  // The UI and its store mount on their own contexts, independently of Purge.
+  for (const id of ['store','ui']) {
+    await writeFile(path.join(plugin,id+'.js'),`export * from ${moduleUrl('redteam/'+id+'.js')};`);
+  }
+  await writeFile(path.join(plugin,'cordis.patch.yml'),yaml.stringify([{insert:[
+    {id:'dsh-purge',name:manifest.name,config:{enabled:true}},
+    {id:'dsh-purge-redteam-store',name:manifest.name+'/store',config:{root:path.join(home,'redteam')}},
+    {id:'dsh-purge-redteam-ui',name:manifest.name+'/ui'},
+  ]}]));
   const savedConfig=path.join(profile,'cordis.patch.yml');
   await writeFile(savedConfig,yaml.stringify([{id:'dsh-purge',name:manifest.name,config}]));
   // Use the actual off-state startup. In the on state mount only HTTP
@@ -89,6 +97,11 @@ try {
     assert.equal(await toggle.isChecked(),false);
   }
   await openPanel();
+  // The first authenticated read must work without a warm-up request.
+  assert.equal(await page.evaluate(async()=> (await fetch('/redteam/api',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'platformEnvAdaptStatus'}),
+  })).status),200);
+  assert.equal((await fetch(new URL('/redteam/api',launch))).status,401);
   for (const enabled of [true,false]) {
     const post=page.waitForResponse(r=>r.url().endsWith('/dsh-purge/inject-config') && r.request().method()==='POST');
     await toggle.click();

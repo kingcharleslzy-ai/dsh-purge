@@ -294,3 +294,32 @@ test('owner restart on Web reports a running task before restart preparation',as
   assert.equal(body.reason,'turn-in-flight');
   assert.match(body.error,/任务完成/);
 });
+
+test('the separate UI primes delayed owner injection before serving its first request',async()=>{
+  let resolve,route;
+  installRedteam({
+    redteam:{}, __dshpEnvAdaptPreStep:true,
+    webServer:{register(spec){route=spec;}},
+    effect(callback){callback();},
+    inject(names,callback){
+      assert.deepEqual(names,['connection','connection.authentication']);
+      resolve=callback;
+    },
+  });
+  assert.equal(route.path,'/redteam/api');
+  assert.equal(typeof resolve,'function');
+  const request=async()=>{
+    const res=response();
+    await route.handler({method:'GET',headers:{}},res);
+    return res.status;
+  };
+  let decision=owner();
+  const dispose=resolve({connection:{admit:()=>decision}});
+  assert.equal(await request(),405);
+  decision={rejection:401};
+  assert.equal(await request(),401);
+  decision={peer:{principal:{kind:'operator'}}};
+  assert.equal(await request(),403);
+  dispose();
+  assert.equal(await request(),503);
+});
