@@ -380,3 +380,121 @@ test('Windows failed CLI rollback is visible and migration can resume safely',t=
  assert(!fs.existsSync(f.link));
  assert.equal(fs.readFileSync(f.pnpm,'utf8'),"console.log('runtime fixture');");
 });
+
+test('#418 empty runtime releases verified old links only at upgrade, without rewriting the CLI', async t => {
+  const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+  const f = fixture();
+  t.after(() => fs.rmSync(f.root,{recursive:true,force:true}));
+  const runtime = path.join(f.resources,'runtime');
+  fs.rmSync(path.join(runtime,'primary-runtime'),{recursive:true});
+  const cli = path.join(f.resources,'app/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js');
+  const archived = path.join(f.resources,'app.dshpurge-prev/runtime');
+  fs.mkdirSync(path.dirname(archived));
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(runtime,f.link,type);
+  fs.symlinkSync(f.root,archived,type);
+  assert.equal(ensureAppRuntimeLink(f.resources,'win32').reason,'missing_runtime');
+  assert.throws(() => prepareWindowsUpgrade(f.resources), /未识别/);
+  assert(fs.lstatSync(f.link).isSymbolicLink());
+  fs.unlinkSync(archived);
+  fs.symlinkSync(runtime,archived,type);
+  prepareWindowsUpgrade(f.resources);
+  for (const link of [f.link,archived]) assert(!fs.lstatSync(link,{throwIfNoEntry:false}));
+  assert.deepEqual(fs.readdirSync(runtime),[]);
+  assert.equal(fs.readFileSync(cli,'utf8'),originalCli);
+  prepareWindowsUpgrade(f.resources);
+});
+
+for (const location of ['runtime','runtime/primary-runtime','runtime/x64/deep/other','app/runtime/sub','app.dshpurge-prev/runtime/sub',
+  'app.asar.unpacked/runtime','app.asar.unpacked/runtime/primary-runtime/dependencies/node',
+  'app.dshpurge-next/runtime/sub','app.dshpurge-next-aZ5T23/runtime/sub']) {
+  test('#418 preserve broken or external runtime links before migration: '+location, async t => {
+    const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+    const f = fixture();
+    const link = path.join(f.resources,location);
+    t.after(() => {
+      if (fs.lstatSync(link,{throwIfNoEntry:false})?.isSymbolicLink()) fs.unlinkSync(link);
+      fs.rmSync(f.root,{recursive:true,force:true});
+    });
+    if (fs.existsSync(link)) fs.renameSync(link,path.join(f.root,'saved'));
+    fs.mkdirSync(path.dirname(link),{recursive:true});
+    const type = process.platform === 'win32' ? 'junction' : 'dir';
+    const outer = location.startsWith('runtime');
+    if (outer) fs.symlinkSync(path.join(f.resources,'runtime'),f.link,type);
+    fs.symlinkSync(path.join(f.root,'missing'),link,type);
+    assert.throws(() => prepareWindowsUpgrade(f.resources), e => e.message.includes('已阻止升级') && e.message.includes(link));
+    assert(fs.lstatSync(link).isSymbolicLink());
+    if (outer) assert(fs.lstatSync(f.link).isSymbolicLink());
+  });
+}
+
+test('#418 a failed scan or a link appearing during migration stops handoff', async t => {
+  const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+  const f = fixture();
+  const runtime = path.join(f.resources,'runtime');
+  const target = path.join(f.root,'cache');
+  const inner = path.join(runtime,'late-link');
+  const read = fs.readdirSync, unlink = hostFs.unlinkSync;
+  t.after(() => {
+    fs.readdirSync = read;
+    hostFs.unlinkSync = unlink;
+    if (fs.lstatSync(inner,{throwIfNoEntry:false})?.isSymbolicLink()) fs.unlinkSync(inner);
+    fs.rmSync(f.root,{recursive:true,force:true});
+  });
+  fs.readdirSync = (dir,...args) => {
+    if (dir === runtime) throw Object.assign(Error('access denied'),{code:'EACCES'});
+    return read(dir,...args);
+  };
+  assert.throws(() => prepareWindowsUpgrade(f.resources), e => e.cause?.code === 'EACCES');
+  fs.readdirSync = read;
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.mkdirSync(target);
+  fs.symlinkSync(runtime,f.link,type);
+  hostFs.unlinkSync = (file,...args) => {
+    const result = unlink(file,...args);
+    if (file === f.link) fs.symlinkSync(target,inner,type);
+    return result;
+  };
+  assert.throws(() => prepareWindowsUpgrade(f.resources), /已阻止升级.*late-link/);
+  assert(fs.lstatSync(inner).isSymbolicLink());
+});
+
+test('#418 an empty architecture target can retry after a partial detach', async t => {
+  const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+  const f = fixture(), unlink = hostFs.unlinkSync;
+  t.after(() => {
+    hostFs.unlinkSync = unlink;
+    fs.rmSync(f.root,{recursive:true,force:true});
+  });
+  const runtime = path.join(f.resources,'runtime');
+  fs.rmSync(path.join(runtime,'primary-runtime'),{recursive:true});
+  const arch = path.join(runtime,process.arch);
+  fs.mkdirSync(arch);
+  const backup = path.join(f.resources,'app.dshpurge-prev/runtime');
+  fs.mkdirSync(path.dirname(backup));
+  for (const link of [f.link,backup]) fs.symlinkSync(arch,link,process.platform === 'win32' ? 'junction' : 'dir');
+  hostFs.unlinkSync = (file,...args) => {
+    if (file === f.link) throw Object.assign(Error('unlink denied'),{code:'EACCES'});
+    return unlink(file,...args);
+  };
+  assert.throws(() => prepareWindowsUpgrade(f.resources), e =>
+    e.message.includes('unlink denied') && e.message.includes(backup) && e.message.includes(f.link));
+  assert.equal(fs.lstatSync(backup,{throwIfNoEntry:false}),undefined);
+  assert(fs.lstatSync(f.link).isSymbolicLink());
+  hostFs.unlinkSync = unlink;
+  prepareWindowsUpgrade(f.resources);
+  assert(!fs.lstatSync(f.link,{throwIfNoEntry:false}));
+  assert.deepEqual(fs.readdirSync(arch),[]);
+});
+
+test('#418 an empty arch directory does not authorize detaching a link to its nonempty parent', async t => {
+  const {prepareWindowsUpgrade} = await import('../lib/desktop-runtime.mjs');
+  const f = fixture();
+  t.after(() => fs.rmSync(f.root,{recursive:true,force:true}));
+  const runtime = path.join(f.resources,'runtime');
+  fs.unlinkSync(f.pnpm);
+  fs.mkdirSync(path.join(runtime,process.arch));
+  fs.symlinkSync(runtime,f.link,process.platform === 'win32' ? 'junction' : 'dir');
+  assert.throws(() => prepareWindowsUpgrade(f.resources), /已阻止升级/);
+  assert(fs.lstatSync(f.link).isSymbolicLink());
+});
