@@ -237,7 +237,8 @@ export const zh = {
   delete: "删除",
   "btn.apply": "应用",
   "runtime.repair": "修复运行时",
-  "runtime.help": "将核对本机安装包，必要时从 DeepSeek 下载同版本签名包。保留外部缓存，不会重启或应用补丁。",
+  "runtime.help":
+    "将核对本机安装包，必要时从 DeepSeek 下载同版本签名包。保留外部缓存，不会重启或应用补丁。",
   "runtime.done": "修复完成，请重新点击「应用」。",
   "runtime.backup": "旧目录备份",
   "runtime.details": "查看详情",
@@ -771,7 +772,8 @@ export const en = {
   delete: "Delete",
   "btn.apply": "Apply",
   "runtime.repair": "Repair runtime",
-  "runtime.help": "Check the local installer or download the matching signed release from DeepSeek. Keep external data and do not restart or apply patches.",
+  "runtime.help":
+    "Check the local installer or download the matching signed release from DeepSeek. Keep external data and do not restart or apply patches.",
   "runtime.done": "Runtime restored. Select Apply to continue.",
   "runtime.backup": "Previous runtime backup",
   "runtime.details": "Details",

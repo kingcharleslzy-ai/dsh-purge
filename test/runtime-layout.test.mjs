@@ -578,7 +578,7 @@ test('#447 preserve both trees and report the location if rollback fails',t=>{
   assert.throws(()=>publishRuntime(f.resources,f.root,f.inspect(),()=>{
     fs.mkdirSync(f.staged);fs.writeFileSync(path.join(f.staged,'conflict'),'collision');
     throw Error('verification failed');
-  }),error=>error.message.includes('回滚失败')&&error.message.includes(f.root));
+  }),error=>error.preserveStage && error.message.includes('回滚失败')&&error.message.includes(f.root));
   assert.equal(fs.readFileSync(path.join(prev,'sentinel'),'utf8'),'original');
   assert.equal(fs.readFileSync(path.join(f.runtime,'sentinel'),'utf8'),'new');
 });
