@@ -16,7 +16,10 @@ for (const args of [
   process.stdout.write(result.stdout||'');process.stderr.write(result.stderr||'');
   assert.ifError(result.error);assert.equal(result.status,0,'Electron child must actually exit successfully');
   if(args[0]==='--test') {
-    assert.match(result.stdout,/# pass 13\b/);assert.match(result.stdout,/# fail 0\b/);
+    const count = label => Number(result.stdout.match(new RegExp("^# "+label+" (\\d+)\\r?$","m"))?.[1]);
+    assert.ok(count("tests") >= 15, "native prompt test coverage is missing");
+    assert.equal(count("pass"), count("tests"), "every native prompt test must run and pass");
+    assert.equal(count("fail"), 0);
   } else {
     const report=JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
     assert(report.electron,'actual Electron required');assert.equal(report.checks.length,7);

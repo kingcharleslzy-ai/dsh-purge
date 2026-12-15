@@ -88,3 +88,27 @@ test('a hand-written prompt that merely mentions the marker words is still the u
   assert.equal(core.seedPromptInjectAtBoot(home).action, 'kept_user_custom');
   assert.equal(fs.readFileSync(file, 'utf8'), mine);
 });
+
+test('#444 saved prompt tracks same-size atomic replacement, external edits and removal', async t=>{
+  const {resolveInjectText} = await import('../lib/rules.js');
+  const home=fixture(t), file=core.findOverrideFile(home);
+  await core.saveOverrideContent(home,'draft A');
+  assert.equal(resolveInjectText(home).text,'draft A');
+  const before=fs.statSync(file);
+  fs.writeFileSync(file+'.tmp',fs.readFileSync(file,'utf8').replace('A','B'));
+  fs.utimesSync(file+'.tmp',before.atime,before.mtime);
+  fs.renameSync(file+'.tmp',file);
+  assert.equal(resolveInjectText(home).text,'draft B');
+  assert.equal(core.peekCommittedOverride(home),null);
+  fs.writeFileSync(file,'editor update');
+  assert.equal(resolveInjectText(home).text,'editor update');
+  fs.unlinkSync(file);
+  assert.equal(resolveInjectText(home).source,'default');
+  fs.writeFileSync(file,core.defaultOverrideText());
+  core.rememberCommittedOverride(home,core.defaultOverrideText());
+  assert.equal(resolveInjectText(home).source,'default');
+  fs.unlinkSync(file);
+  fs.mkdirSync(file);
+  assert.throws(()=>resolveInjectText(home));
+  await assert.rejects(core.readOverrideForUi(home));
+});
