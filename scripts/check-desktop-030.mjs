@@ -46,6 +46,7 @@ export async function checkDesktopStage(stage) {
   const originalDelegation = new Map([...files]
     .filter(file => file.includes(path.sep + 'dsh-subagent' + path.sep))
     .map(file => [file, delegation(file)]));
+  const originals = new Map([...originalDelegation.keys()].map(file => [file, fs.readFileSync(file)]));
   assert.equal(hostCleanMarkersPresent(base), false);
   const apply = async () => {
     assert.deepEqual((await backupAll(base)).errors, []);
@@ -91,6 +92,14 @@ export async function checkDesktopStage(stage) {
       for (const file of details.targets[key]) {
         assert.ok(originalDelegation.get(file), file);
         assert.equal(delegation(file), originalDelegation.get(file), file);
+        // #452: simulate either component reverting during a package update.
+        fs.writeFileSync(file, originals.get(file));
+        const mixed = await patchStatusDetail(base, ALL_PATCHES, options);
+        assert.equal(mixed.status[37], 'partial');
+        assert.equal(mixed.files[37].find(row => row.path === file)?.status, 'pending');
+        assert.ok(mixed.files[37].some(row => row.status === 'applied'));
+        await apply();
+        assert.deepEqual(snapshot(), after);
       }
     }
   }

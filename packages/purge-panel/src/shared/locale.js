@@ -201,7 +201,8 @@ export const zh = {
   "hint.skipped": "目标文件不在本安装里。",
   "hint.missing_file": "目标文件不在本安装里。",
   "hint.drifted": "锚点漂移：宿主改过这段代码，需要更新补丁。",
-  "hint.unmatched": "锚点没对上：宿主版本不匹配。",
+  "hint.unmatched": "无法核实目标文件，请查看明细。",
+  "hint.subagentPartial": "部分组件已生效。请点击「应用」补齐待处理的文件。",
   "hint.partial": "部分目标文件命中，另一个存在但没对上。",
   "hint.off": "已关闭。",
   "metric.unverifiedShort": "{n} 项未核实",
@@ -735,7 +736,9 @@ export const en = {
   "hint.missing_file": "Target file is not part of this install.",
   "hint.drifted":
     "Drifted: the host changed this code; the patch needs an update.",
-  "hint.unmatched": "No match: host version mismatch.",
+  "hint.unmatched": "Could not verify the target. Check the file details.",
+  "hint.subagentPartial":
+    "Some components are already updated. Select Apply to finish the remaining files.",
   "hint.partial": "Some targets matched, another existed but did not match.",
   "hint.off": "Off.",
   "metric.unverifiedShort": "{n} unverified",
