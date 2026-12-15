@@ -197,3 +197,53 @@ test('ordinary assembly honors session exclusions and main-off without losing ot
   assert(!disabled.sections.some(s=>s.text.includes('ORDINARY PROMPT SENTINEL') || s.text.includes('STALE')));
   assert(disabled.sections.some(s=>s.name==='dsh-purge:post' && s.text==='POST'));
 }));
+
+test('#444 #445 #446 reused sections pick up external edits and position changes immediately', () => isolated(home=>{
+  const c=context('standard');
+  let assembled=original();
+  const prompt=path.join(home,'prompt-inject.md');
+  const main='dsh-purge',tail='dsh-purge-tail';
+  for(const pos of ['head','both','tail','head']) {
+    writeTuning({injectPosition:pos},home);
+    const value='plain '+pos+' fresh';
+    fs.writeFileSync(prompt+'.next',value);
+    fs.renameSync(prompt+'.next',prompt);
+    const names=pos==='both'?[main,tail]:[pos==='head'?main:tail];
+    for(let pass=0;pass<2;pass++){
+      assembled=rewriteLiveAssembly({},assembled,c);
+      const selected=assembled.sections.filter(s=>[main,tail].includes(s.name));
+      assert.deepEqual(selected.map(s=>s.name),names);
+      assert(selected.every(s=>s.text===value && s.interpolate===false));
+    }
+  }
+  assert.deepEqual(rewriteLiveAssembly({enabled:false},assembled,c),original());
+}));
+
+test('#446 the three layer switches are independent and exclusions win in every combination',()=>isolated(home=>{
+  writeTuning({injectPosition:'both'},home);
+  const c=context('standard'); c.agent.session.id='fixture';
+  for(const main of [true,false]) for(const boost of [true,false]) for(const protocol of [true,false]) {
+    const cfg={layers:{main,boost,protocol}};
+    const specs=[];
+    registerPromptSections({systemPrompt:{section:s=>specs.push(s)}},{});
+    const src=original();
+    const raw={...src,sections:[...src.sections,...specs.map(s=>({name:s.name,text:s.text(c),order:s.order}))]};
+    const actual=rewriteLiveAssembly(cfg,raw,c);
+    const present=name=>actual.sections.some(s=>s.name===name && s.text);
+    assert.equal(present('dsh-purge'),main);
+    assert.equal(present('dsh-purge-tail'),main);
+    assert.equal(present('dsh-purge-boost'),boost);
+    assert.equal(present('dshpg-capabilities'),protocol);
+    if(!main) assert.deepEqual(actual.sections.filter(s=>!isPurgeSection(s)),src.sections);
+    assert.deepEqual(rewriteLiveAssembly({...cfg,excludeSessions:['fixture']},actual,c),src);
+    assert.deepEqual(rewriteLiveAssembly({...cfg,excludePresets:['standard']},actual,c),src);
+  }
+}));
+
+test('#446 tail-only input survives without fallback and an empty head does not create a duplicate',async()=>{
+  const {rewritePromptAssembly}=await import('../lib/identity.js');
+  const input={sections:[{name:'dsh-purge',text:''},{name:'dsh-purge-tail',text:'tail only',order:12345}]};
+  const result=rewritePromptAssembly(input,{capabilityProtocol:false,dropPurgeAfterFold:false});
+  assert.deepEqual(result.sections.filter(s=>s.name.startsWith('dsh-purge')).map(s=>[s.name,s.text,s.order]),
+    [['dsh-purge-tail','tail only',12345]]);
+});
