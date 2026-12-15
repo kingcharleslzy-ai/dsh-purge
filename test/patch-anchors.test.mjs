@@ -408,13 +408,24 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     assert.deepEqual((await revertAll(base)).errors,[]);
     files.forEach((file,j)=>assert.equal(fs.readFileSync(file,'utf8'),original[j]));
   }
+  reset();
+  setVersion('0.3.0-rc.1');
+  assert.equal((await check()).status[37],'pending');
+  const flat = path.join(base,'dsh-subagent');
+  fs.cpSync(pkg,flat,{recursive:true});
+  setVersion('0.3.0-rc.2');
+  assert.equal((await check()).status[37],'unmatched');
+  assert.equal((await apply()).status,'failed');
+  assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
+  assert.equal(fs.readFileSync(path.join(flat,'lib/index.js'),'utf8'),original[0]);
+  fs.rmSync(flat,{recursive:true});
   for (const fault of ['missing','drift','duplicate','version','unreadable']) {
     reset();
     setVersion('0.3.0-rc.2');
     if (fault==='missing') fs.unlinkSync(files[1]);
     if (fault==='drift') fs.writeFileSync(files[1],original[1].replace(tail, ' unknown'));
     if (fault==='duplicate') fs.appendFileSync(files[1], original[1]);
-    if (fault==='version') setVersion('0.3.0-rc.1');
+    if (fault==='version') setVersion('0.3.0-rc.3');
     if (fault==='unreadable') { fs.unlinkSync(files[1]); fs.mkdirSync(files[1]); }
     const checkResult=await check();
     assert.equal(checkResult.status[37],'unmatched',fault);
