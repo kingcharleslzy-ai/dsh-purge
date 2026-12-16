@@ -7,6 +7,7 @@ import path from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {desktopIdentity,bundleExecutable} from '../lib/desktop-identity.js';
 import {isDesktopExecutable,isOfficialHarnessExecutable,findDesktopAppExecutable,commonDesktopInstallDirs} from '../lib/desktop.js';
+import {sealedAsarHandoff} from '../lib/core.js';
 import {isDesktopSurface} from '../lib/surface.js';
 import {hostFs} from '../lib/extract-asar.js';
 
@@ -34,6 +35,22 @@ function archive(f,linked=false) {
   pre.writeUInt32LE(4,0);pre.writeUInt32LE(8+padded,4);pre.writeUInt32LE(4+padded,8);pre.writeUInt32LE(json.length,12);json.copy(pre,16);
   fs.writeFileSync(path.join(f.resources,'app.asar'),Buffer.concat([pre,...data]));
 }
+test('#19 Web surface can skip the existing Desktop handoff despite an archive on disk (read-only reproduction)', t=>{
+  const f = fixture(t);
+  archive(f);
+  const exe = process.platform === 'win32' ? path.join(path.dirname(f.resources),'DeepSeek Harness.exe') : f.exe;
+  if (exe !== f.exe) fs.renameSync(f.exe,exe);
+  const file = path.join(f.resources,'app.asar');
+  const bytes = fs.readFileSync(file), before = fs.statSync(file);
+  const options = {execPath:exe,resourcesPath:f.resources,argv:[],env:{}};
+  assert.equal(sealedAsarHandoff({...options,surface:'web'}),null);
+  const desktop = sealedAsarHandoff({...options,surface:'desktop'});
+  assert.equal(path.relative(desktop.exe,exe),'');
+  assert.equal(path.relative(desktop.asar,file),'');
+  assert.deepEqual(fs.readFileSync(file),bytes);
+  assert.equal(fs.statSync(file).mtimeMs,before.mtimeMs);
+  assert(!fs.existsSync(file + '.bak'));
+});
 test('unrelated Electron and a misleading executable name are not DSH',t=>{
   const f=fixture(t);fs.writeFileSync(path.join(f.resources,'app.asar'),'not a valid archive');
   assert.equal(isDesktopExecutable(f.exe),false);assert.equal(isOfficialHarnessExecutable(f.exe),false);

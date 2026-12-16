@@ -46,7 +46,9 @@ test('confirmed same and different installations remain distinct without writes'
     const same = hostLayoutEvidence(host, {...options, appPath: archive});
     assert.equal(same.state, 'archive_entry');
     assert.equal(same.process.matches_target, true);
-    const other = hostLayoutEvidence(host, {...options, appPath: path.join(root, 'other', 'resources', 'app')});
+    const otherEntry = path.join(root, 'other', 'resources', 'app');
+    fs.mkdirSync(otherEntry, {recursive: true});
+    const other = hostLayoutEvidence(host, {...options, appPath: otherEntry});
     assert.equal(other.state, 'different_instance');
     assert.equal(other.process.matches_target, false);
     assert.equal(fs.readFileSync(archive, 'utf8'), 'unchanged archive');
