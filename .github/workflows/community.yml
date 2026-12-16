@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.3.0-rc.1', '0.3.0-rc.2']
+        dsh: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

@@ -5,6 +5,8 @@ on:
       - lib/signed-sidecars.mjs
       - lib/extract-asar.js
       - lib/desktop-pnpm.js
+      - lib/windows-runtime-releases.mjs
+      - lib/windows-runtime-repair.mjs
       - scripts/check-signed-sidecars.mjs
       - scripts/check-desktop-030.mjs
       - .github/workflows/sidecar-integrity.yml
@@ -117,6 +119,13 @@ jobs:
             digest: e60cc97c9bf6499ac630c98e50a96b4440e9fa6096dbf36e4198a34376d2cd43
           - version: 0.3.0-rc.2-mac-arm64
             digest: d774c0f3ca10023d71c5d68071374a72dd675889760251b13b645a27d77da30d
+          - version: 0.3.0-rc.3-mac-arm64
+            channel: stable
+            digest: 6643dedc93729185df33dd76e3fa57bb345411e04a662cd3ce704c68858cc6e5
+          - key: 0.3.0-rc.3-mac-arm64-develop
+            version: 0.3.0-rc.3-mac-arm64
+            channel: develop
+            digest: 8442bef505a84e4c35f0de680efe7a9ae8811300e6b258ae58c844034d125d69
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -130,11 +139,13 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ matrix.version }}
+          KEY: ${{ matrix.key || matrix.version }}
+          CHANNEL: ${{ matrix.channel || 'stable' }}
           DIGEST: ${{ matrix.digest }}
         run: |
           set -euo pipefail
           root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
-          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" "https://download.deepseek.com/dsh-desk/bin/mac-arm64/stable/deepseek-harness-$VERSION.zip"
+          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$CHANNEL/deepseek-harness-$VERSION.zip"
           echo "$DIGEST  $root/dsh.zip" | shasum -a 256 -c -
           ditto -x -k "$root/dsh.zip" "$root"
           app="$root/DeepSeek Harness.app"
@@ -143,4 +154,4 @@ jobs:
             codesign --verify --strict "$file"
             codesign -dv --verbose=4 "$file" 2>&1 | grep '^TeamIdentifier=NAN929V4UM$'
           done
-          node scripts/check-signed-sidecars.mjs "$root" "$VERSION"
+          node scripts/check-signed-sidecars.mjs "$root" "$KEY"
