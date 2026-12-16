@@ -264,7 +264,7 @@ test('overlapping host writes are rejected after admission and a failed Apply re
   const res=response();
   const pending=f.routes.get(path).handler(req,res);
   try {
-    for(const url of [path,'/dsh-purge/revert','/dsh-purge/uninstall']){
+    for(const url of [path,'/dsh-purge/pause','/dsh-purge/revert','/dsh-purge/uninstall']){
       const busy=await f.call(url);
       assert.equal(busy.status,409);
       assert.equal(JSON.parse(busy.body).code,'host_busy');
@@ -302,6 +302,7 @@ test('the separate UI primes delayed owner injection before serving its first re
     webServer:{register(spec){route=spec;}},
     effect(callback){callback();},
     inject(names,callback){
+      if(names[0]==='redteam')return callback(this);
       assert.deepEqual(names,['connection','connection.authentication']);
       resolve=callback;
     },

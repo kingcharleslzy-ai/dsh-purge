@@ -24,15 +24,7 @@
   name: dsh-redteam-mode/ui
   disabled: true
 
-- id: system-prompt
-  config:
-    # #479: includeHarnessIdentity is not volatile. Overriding it here
-    # rebuilds agentLoop while its own tool is waiting for set_bundle.
-    # Leave the host default alone. Disk patch #25 has its own lifecycle.
-    personaPrefix: ""
-    # The runtime checks cwd availability; the config layer must not require it.
-    personaSuffix: ""
-
+# Leave the host's persona settings intact, including while Purge is paused.
 - insert:
     - id: dsh-purge
       name: 'dsh-purge-community'

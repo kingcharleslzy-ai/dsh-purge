@@ -88,6 +88,14 @@ Record the exit code, installed version and backup ID. The running app can keep 
 
 A full page in the left sidebar: one line of state at the top, "Apply" as the primary action, everything else collapsed, help behind `?`. The maintenance page shows recent actions, backup usage and update preferences. Unused entries can be hidden for display only.
 
+The following controls are in the source tree and are pending release after 1.8.10. Save edits before using them.
+
+- **Restore** rolls back host patches and leaves the plugin active.
+- **Fully disable** restores host patches and pauses Purge in the current profile. The settings page, prompts, preferences, rules, presets, skills and drill data remain available for reuse. Profiles sharing a host installation share its patched files.
+- **Apply** on the paused panel enables Purge with the saved settings. Previously disabled options stay off.
+
+Quit and reopen DSH manually after each action. A partial restore reports the files that failed. Resolve the error and retry. An interrupted pause keeps automatic patching off.
+
 ## Commands
 
 `selfcheck`, `status`, `host-status`, `diagnose`, `reanchor`, `probe`, `audit`, `boost`, `preset`, `retry`, `usage` / `prune`, `backup` / `rollback`. See `purge-community --help`.

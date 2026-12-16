@@ -252,6 +252,18 @@ export const zh = {
   "action.timeout":
     "{action}请求超时，后台可能仍在处理。请稍后刷新状态，避免重复提交。\n{error}",
   "btn.revert": "还原",
+  "btn.pause": "完全停用",
+  "pause.retry": "重试停用",
+  "pause.confirm":
+    "将还原当前宿主的补丁，完整退出并重开 DSH 后停用本配置下的 Purge 功能。保留个人设置、提示词、规则、预设和技能。以后在 Purge 面板点「应用」即可重新启用。请先保存未提交的编辑。继续吗？",
+  "pause.requested":
+    "宿主文件已还原。请完整退出并重开 DSH，当前进程中的功能才会停用。个人配置已保留。",
+  "pause.stopped": "Purge 已完全停用。个人配置已保留，点「应用」即可重新启用。",
+  "pause.resume": "已按原配置应用。请完整退出并重开 DSH 以加载插件功能。",
+  "pause.incomplete":
+    "上次操作未完成，宿主可能只恢复了部分文件。请检查错误后重试停用，或点「应用」重新启用。",
+  "revert.done": "宿主文件已还原，插件仍启用。请完整退出并重开 DSH。",
+  "revert.failed": "还原未完成。失败项或错误详情为 {detail}",
   "btn.uninstall": "卸载",
   "btn.uninstall.busy": "卸载中…",
   "uninstall.title": "卸载 dsh-purge",
@@ -790,6 +802,22 @@ export const en = {
   "action.timeout":
     "{action} timed out. Work may still be running. Refresh the status before trying again.\n{error}",
   "btn.revert": "Restore",
+  "btn.pause": "Fully disable",
+  "pause.retry": "Retry disabling",
+  "pause.confirm":
+    "Restore host patches and disable Purge for this profile after you quit and reopen DSH? Your saved settings, prompts, rules, presets and skills will be kept. Click Apply to enable it again. Save any pending edits first.",
+  "pause.requested":
+    "Host files restored. Quit and reopen DSH to stop the running features. Your settings are saved.",
+  "pause.stopped":
+    "Purge is disabled. Your settings are saved. Click Apply to enable it again.",
+  "pause.resume":
+    "Saved settings applied. Quit and reopen DSH to load the plugin.",
+  "pause.incomplete":
+    "The last operation did not finish. Some files may still be modified. Review errors and retry disabling or click Apply to enable Purge.",
+  "revert.done":
+    "Host files restored. The plugin remains enabled. Quit and reopen DSH.",
+  "revert.failed":
+    "Restore incomplete. Failed items or error details follow. {detail}",
   "btn.uninstall": "Uninstall",
   "btn.uninstall.busy": "Uninstalling…",
   "uninstall.title": "Uninstall dsh-purge",
