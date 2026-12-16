@@ -61,6 +61,13 @@ jobs:
             digest: e0e8f12f07121ea5205a31ae396bb527f26d1f6792480dcdaca32029b766ff14
           - version: 0.3.0-rc.2-win-x64
             digest: 4fe6938d392f2620ef1b80542ddbff8ad6a23893356a255e5ef1e495cb7b2dd9
+          - version: 0.3.0-rc.3-win-x64
+            channel: stable
+            digest: c1aa5be8febe858da8ced39e400efe841e3b07e3db2d8858b8b181b5f2a10593
+          - key: 0.3.0-rc.3-win-x64-develop
+            version: 0.3.0-rc.3-win-x64
+            channel: develop
+            digest: 7ca398a0e248723ef391f0ec2ea3030136d3db05c0c7bf575c65bda9d411ded7
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +80,8 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ matrix.version }}
+          KEY: ${{ matrix.key || matrix.version }}
+          CHANNEL: ${{ matrix.channel || 'stable' }}
           DIGEST: ${{ matrix.digest }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -85,11 +94,11 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
           New-Item $root -ItemType Directory | Out-Null
           $installer = Join-Path $root 'installer.exe'
-          $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-$env:VERSION.exe"
+          $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/$env:CHANNEL/deepseek-harness-$env:VERSION.exe"
           & curl.exe --fail --location --retry 2 --max-time 300 --output $installer $url
           if ($LASTEXITCODE -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Assert-DeepSeekSignature $installer
-          node scripts/check-signed-sidecars.mjs $root $env:VERSION
+          node scripts/check-signed-sidecars.mjs $root $env:KEY
           if ($LASTEXITCODE) { throw 'Sidecar verification failed' }
           foreach ($name in 'frame-forwarding','shared-texture-hop','shared-texture-ingress') {
             # Give the Windows signature provider a recognized PE file extension.
