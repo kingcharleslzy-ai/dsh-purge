@@ -112,7 +112,7 @@ export async function checkDesktopStage(stage) {
   for (const key of ['drifted', 'optionalDrift', 'missing', 'chained']) assert.deepEqual(drift[key], []);
   assert.equal((await apply()).applied, 0);
   assert.deepEqual(snapshot(), after);
-  assert.deepEqual((await revertAll(base)).errors, []);
+  assert.deepEqual((await revertAll(base, {verifyRestore:true})).errors, []);
   assert.deepEqual(snapshot(), before);
   assert.equal(hostCleanMarkersPresent(base), false);
   console.log(host.host_version, first.applied, 'applied, no drift, repeat unchanged, rollback verified for', files.size, 'files');

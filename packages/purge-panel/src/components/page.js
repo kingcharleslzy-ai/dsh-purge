@@ -264,11 +264,19 @@ export function PurgePage() {
   const [tab, setTab] = useState("status");
   const [visited, setVisited] = useState({ status: true });
   const [info, setInfo] = useState(null);
+  const limited = info?.paused || info?.resume_restart_required;
   const select = (id) => {
     setTab(id);
     setVisited((v) => Object.assign({}, v, { [id]: true }));
   };
-  const mergeInfo = useCallback((s) => s && setInfo(s), []);
+  const mergeInfo = useCallback((s) => {
+    if (!s) return;
+    setInfo(s);
+    if (s.paused || s.resume_restart_required) {
+      setTab("status");
+      setVisited({ status: true });
+    }
+  }, []);
   const active = TABS.find((row) => row[0] === tab) || TABS[0];
   return h(
     "div",
@@ -298,11 +306,11 @@ export function PurgePage() {
     ),
     h(VersionNotice, { info }),
     h(LayoutNotice, { info }),
-    tab === "status" && h(LiangshenNotice, { info }),
+    !limited && tab === "status" && h(LiangshenNotice, { info }),
     h(
       "nav",
       { className: "dshpp-page-tabs", role: "tablist" },
-      TABS.map(([id, label]) =>
+      (limited ? TABS.slice(0, 1) : TABS).map(([id, label]) =>
         h(
           "button",
           {
@@ -323,14 +331,17 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "status", className: "dshpp-sec" },
-        h(StatusStrip, { info }),
+        !limited && h(StatusStrip, { info }),
         h(PurgifySection, {
           page: "status",
+          community: __COMMUNITY__,
           active: tab === "status",
           onStatus: mergeInfo,
         }),
-        h(StatusExtras),
-        h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
+        info?.ok && !limited && h(StatusExtras),
+        info?.ok &&
+          !limited &&
+          h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
       ),
       h(
         "div",

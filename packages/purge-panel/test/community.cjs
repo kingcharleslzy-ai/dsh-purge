@@ -37,6 +37,7 @@ let plugin,
 const responses = {
   "/dsh-purge/status": {
     ok: true,
+    paused: false,
     surface: "desktop",
     ai_base: "/fixture",
     patches_total: 68,
@@ -350,6 +351,77 @@ win.confirm = () => true;
   assert.equal(writes.length, before + 2);
   await click("状态");
   assert.doesNotMatch(JSON.stringify(tree.toJSON()), /状态读取失败/);
+  const visible = () => JSON.stringify(tree.toJSON());
+  const restore = "/dsh-purge/revert";
+  const status = responses["/dsh-purge/status"];
+  responses[restore] = { ok: true, errors: 2 };
+  await click("还原");
+  assert.match(visible(), /还原未完成.*2/);
+  assert.doesNotMatch(visible(), /"已完成"|宿主文件已还原/);
+  responses[restore] = {
+    ok: true,
+    errors: 0,
+    shim: { runtime: { cmd: "error:EACCES" } },
+  };
+  await click("还原");
+  assert.match(visible(), /runtime.*cmd.*EACCES/);
+  responses[restore] = { ok: true, complete: true, errors: 0 };
+  await click("还原");
+  assert.match(visible(), /插件仍启用/);
+  const beforePause = writes.length;
+  win.confirm = () => false;
+  await click("完全停用");
+  assert.equal(writes.length, beforePause);
+  win.confirm = () => true;
+  const pause = "/dsh-purge/pause";
+  responses[pause] = {
+    ok: false,
+    complete: false,
+    error: "index.js · bad backup",
+  };
+  Object.assign(status, { paused: true, pause_phase: "restoring" });
+  await click("完全停用");
+  assert.match(visible(), /index.js · bad backup/);
+  assert.match(visible(), /上次操作未完成/);
+  assert.doesNotMatch(visible(), /已完全停用/);
+  responses[pause] = { ok: true, complete: true, paused: true };
+  Object.assign(status, {
+    pause_phase: "paused",
+    pause_restart_required: true,
+  });
+  await click("重试停用");
+  assert.match(visible(), /请完整退出并重开/);
+  assert.equal(button("提示词"), undefined);
+  assert.equal(button("还原"), undefined);
+  assert.equal(button("应用").props.disabled, false);
+  assert.deepEqual(writes.at(-1), { path: pause, body: {} });
+  assert.doesNotMatch(visible(), /已完全停用/);
+  status.pause_restart_required = false;
+  await act(async () => {
+    root.findByProps({ className: "dshpp-scan" }).props.onClick();
+    await new Promise((r) => setTimeout(r, 15));
+  });
+  assert.match(visible(), /已完全停用/);
+  const apply = "/dsh-purge/apply";
+  responses[apply] = {
+    ok: true,
+    complete: false,
+    resume_errors: ["runtime/dsh.cmd · EACCES"],
+  };
+  status.pause_phase = "applying";
+  await click("应用");
+  assert.match(visible(), /runtime\/dsh.cmd · EACCES/);
+  assert.equal(button("应用").props.disabled, false);
+  responses[apply] = { ok: true, complete: true, resumed: true };
+  Object.assign(status, { paused: false, resume_restart_required: true });
+  await click("应用");
+  assert.deepEqual(writes.at(-1), { path: apply, body: { resume: true } });
+  assert.match(visible(), /已按原配置应用/);
+  assert.equal(button("应用").props.disabled, true);
+  assert.deepEqual(
+    writes.slice(beforePause).map((x) => x.path),
+    [pause, pause, apply, apply],
+  );
   await act(async () => tree.unmount());
   for (const life of lifecycle.reverse())
     if (typeof life.dispose === "function") life.dispose();

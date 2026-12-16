@@ -109,7 +109,7 @@ function makeInstall(root, { layout = "next", complete = true, identity = null }
   return { resources, physicalHost, sealedHost, home };
 }
 
-async function boot(fx, { maintenanceOnly = false } = {}) {
+async function boot(fx, { maintenanceOnly = false, startup = false } = {}) {
   const saved = {
     DSH_HOME: process.env.DSH_HOME,
     DSH_BASE: process.env.DSH_BASE,
@@ -138,7 +138,8 @@ async function boot(fx, { maintenanceOnly = false } = {}) {
   }
   await ctx.plugin(Connection);
   await ctx.plugin(Web);
-  if (maintenanceOnly) apply(ctx, { enabled: false });
+  if (startup) apply(ctx, {enabled:true, autoApplyOnStart:true});
+  else if (maintenanceOnly) apply(ctx, { enabled: false });
   else installWebServer(ctx, {});
   await new Promise((resolve) => setTimeout(resolve, 250));
 
@@ -170,7 +171,7 @@ async function boot(fx, { maintenanceOnly = false } = {}) {
       else process.env[key] = value;
     }
   };
-  return { read, dispose };
+  return { read, dispose, routes:ctx.webServer.routes };
 }
 
 test("NEXT 布局：DSH_BASE 指向归档时，三个 handler 都落到物理 app", async () => {
@@ -472,4 +473,111 @@ test("#378 preflight keeps the selected desktop and npm Web profiles separate", 
   const web = {surface:"web", ai_base:path.join(TMP, "npm"), dsh_home:fx.home};
   assert.equal(check("web", "web", web), "");
   assert.match(check("web", "desktop", web), /不一致/);
+});
+
+test("pause restores the selected desktop, keeps personal files and stops all five entries after reload", async () => {
+  const fx = makeInstall(path.join(TMP, "pause-profile"));
+  const file = path.join(fx.physicalHost, "dsh-agent-instructions/lib/index.js");
+  const samples = {
+    "profiles/desktop/cordis.patch.yml": "[]\n",
+    "profiles/desktop/node_modules/other-plugin/config.json": "{}\n",
+    "prompt-inject.md": "personal prompt\r\n",
+    "presets/mine.yml": "custom",
+    ".agent-presets/unrestricted/agent.cordis.yml": "# [dsh-purge] personal edit",
+    ".agent-presets/unrestricted/agent.cordis.yml.dshpurge.bak": "# old preset",
+    "skills/mine/SKILL.md": "test",
+    "dsh-purge/tuning.json": '{"boost":false}',
+    "dsh-purge/rules.json": "[]",
+    "profiles/web/package.json": "{}",
+  };
+  for (const [name, text] of Object.entries(samples)) write(path.join(fx.home, name), text);
+  write(file + ".dshpurge.bak", "// original");
+  write(file, "// [dsh-purge] fixture");
+  const first = await boot(fx);
+  try {
+    assert.equal((await first.read("lifecycle")).paused, false);
+    const result = await first.read("pause", {method:"POST"});
+    assert.equal(result.complete, true);
+    assert.equal(result.reverted, 1);
+    assert.equal(fs.readFileSync(file, "utf8"), "// original");
+    assert.equal((await first.read("status")).pause_restart_required, true);
+    await first.read("override", {method:"POST", expected:409});
+  } finally { await first.dispose(); }
+
+  const second = await boot(fx, {startup:true});
+  try {
+    const status = await second.read("status");
+    assert.equal(status.pause_phase, "paused");
+    assert.equal(status.pause_restart_required, false);
+    assert.equal(second.routes.has("/dsh-purge/community"), false);
+    assert.equal(second.routes.has("/dsh-purge/rules"), false);
+    assert.equal(second.routes.has("/dsh-purge/skills"), false);
+    await second.read("override");
+    const {pauseState} = await import("../lib/pause-state.mjs");
+    const {reapplyInstalled} = await import("../lib/reapply.js");
+    assert.equal(pauseState({get:()=>({dir:path.join(fx.home,"profiles/web")})}).paused,false);
+    assert.equal((await reapplyInstalled()).skipped, "paused");
+    for (const entry of ["presets-plugin","redteam/index","redteam/store","redteam/ui"]) {
+      const plugin = await import("../lib/" + entry + ".js");
+      await plugin.apply({get:()=>undefined, effect:assert.fail, provide:assert.fail, inject:assert.fail, on:assert.fail});
+    }
+    assert.equal((await second.read("pause", {method:"POST"})).ok, true);
+    for (const [name, text] of Object.entries(samples))
+      assert.equal(fs.readFileSync(path.join(fx.home,name),"utf8"),text,name);
+  } finally { await second.dispose(); }
+});
+
+test("partial restore, missing backup and interrupted resume stay visible and retryable", async () => {
+  const fx = makeInstall(path.join(TMP, "pause-partial"));
+  const file = path.join(fx.physicalHost, "dsh-agent-instructions/lib/index.js");
+  const backup = file + ".dshpurge.bak";
+  write(file, "// [dsh-purge] fixture");
+  const {read, dispose} = await boot(fx);
+  try {
+    const failed = await read("revert", {method:"POST",expected:500});
+    assert.equal(failed.ok,false);
+    assert.equal(failed.complete,false);
+    assert.ok(failed.error.includes(backup));
+    assert.equal(failed.paused,false);
+    write(backup,"");
+    const partial = await read("pause", {method:"POST",expected:500});
+    assert.equal(partial.ok,false);
+    assert.ok(partial.errors > 0);
+    assert.match(partial.error,/index\.js/);
+    assert.equal(fs.readFileSync(file,"utf8"),"// [dsh-purge] fixture");
+    assert.equal((await read("lifecycle")).pause_phase,"restoring");
+    write(backup,"// [dsh-purge] stale");
+    const stale = await read("pause", {method:"POST",expected:500});
+    assert.match(stale.error,/备份内仍有/);
+    assert.equal(fs.readFileSync(file,"utf8"),"// [dsh-purge] fixture");
+    write(backup,"// fixed");
+    assert.equal((await read("pause",{method:"POST"})).complete,true);
+    const {beginTransition,pauseFile} = await import("../lib/pause-state.mjs");
+    const finish = beginTransition(null,"applying");
+    assert.equal((await read("lifecycle")).pause_phase,"applying");
+    assert.equal((await read("pause",{method:"POST"})).complete,true);
+    assert.throws(finish,/停用状态已改变/);
+    const resume = beginTransition(null,"applying");
+    resume();
+    assert.equal((await read("lifecycle")).paused,false);
+    write(pauseFile(),"{");
+    assert.match((await read("lifecycle")).pause_error,/停用标记/);
+    assert.equal((await read("pause",{method:"POST",expected:500})).ok,false);
+    assert.equal(fs.readFileSync(pauseFile(),"utf8"),"{");
+  } finally {await dispose();}
+});
+
+test("restore refuses an incomplete host and reports nested launcher failures", async () => {
+  const fx = makeInstall(path.join(TMP,"pause-incomplete"),{complete:false});
+  const {read, dispose} = await boot(fx);
+  try {
+    const failure = await read("revert",{method:"POST",expected:500});
+    assert.equal(failure.ok,false);
+    assert.match(failure.error,/dsh-agent-instructions/);
+    const {operationErrors} = await import("../lib/restore-host.mjs");
+    const errors = operationErrors({dir:"runtime",cleaned:["deleted:a","delete_failed:b:locked"],cmd:"error:EACCES",ps1:"missing"});
+    assert.equal(errors.length,2);
+    assert.match(errors.join("\n"),/runtime.*locked/);
+    assert.match(errors.join("\n"),/cmd.*EACCES/);
+  } finally {await dispose();}
 });
