@@ -55,7 +55,8 @@ test("default tuning registers the inject at the head and the boost at the tail"
       byName["dsh-purge-boost"].order > byName["dsh-purge"].order,
       "boost must sort after the inject",
     );
-    assert.equal(byName["dsh-purge-boost"].text({}), BOOST_TEXT);
+    assert.equal(byName["dsh-purge-boost"].text({}), "");
+    assert.equal(byName["dsh-purge-boost"].text({agent:{session:{agentPreset:'unrestricted'}}}), BOOST_TEXT);
   });
 });
 

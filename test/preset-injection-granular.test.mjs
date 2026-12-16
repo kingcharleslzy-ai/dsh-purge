@@ -1,11 +1,4 @@
-// 细粒度注入开关：验证「默认行为不变」是硬约束。
-//
-// 本 PR 只新增两类能力，二者在**未配置时都必须让判定结果与 1.7.20 逐字一致**：
-//   1. excludeSessions —— 按会话 id 精确排除
-//   2. layers          —— 按层关闭（main / boost / protocol）
-//
-// 因此本文件的核心断言是「默认等价性」：对同一组 (config, context)，
-// 只要没写 excludeSessions / layers，新实现与旧实现的 allowed 值必须相同。
+// 会话和分层开关只能在 unrestricted 范围内进一步收紧注入。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -51,14 +44,14 @@ const CONFIGS = [
   { enabled: false, excludePresets: ["ptc"] },
 ];
 
-const PRESETS = ["", "standard", "unrestricted", "ptc", "minimal"];
+const PRESETS = ["", "standard", "cordis", "unrestricted", "ptc", "minimal", "unrestricted-child"];
 
-test("默认等价性：未写 excludeSessions / layers 时，allowed 与 1.7.20 完全一致", () => {
+test("仅 unrestricted 保留旧判定，其他预设均关闭", () => {
   for (const config of CONFIGS) {
     for (const preset of PRESETS) {
       const ctx = ctxWithPreset(preset);
       const actual = injectionPolicy(config, ctx).allowed;
-      const expected = legacyAllowed(config, preset);
+      const expected = preset === "unrestricted" && legacyAllowed(config, preset);
       assert.equal(
         actual,
         expected,
@@ -68,11 +61,11 @@ test("默认等价性：未写 excludeSessions / layers 时，allowed 与 1.7.20
   }
 });
 
-test("默认等价性：三层（main/boost/protocol）的 allowed 在未配置 layers 时都等于旧判定", () => {
+test("三层（main/boost/protocol）均受预设范围约束", () => {
   for (const config of CONFIGS) {
     for (const preset of PRESETS) {
       const ctx = ctxWithPreset(preset);
-      const expected = legacyAllowed(config, preset);
+      const expected = preset === "unrestricted" && legacyAllowed(config, preset);
       for (const layer of ["main", "boost", "protocol"]) {
         assert.equal(
           injectionPolicy(config, ctx, layer).allowed,
@@ -84,13 +77,13 @@ test("默认等价性：三层（main/boost/protocol）的 allowed 在未配置 
   }
 });
 
-test("默认等价性：context 为 undefined 时不抛，且 allowed 与旧判定一致", () => {
+test("context 为 undefined 时所有层关闭且不抛错", () => {
   for (const config of CONFIGS) {
     for (const layer of ["main", "boost", "protocol"]) {
       let actual;
       assert.doesNotThrow(() => { actual = injectionPolicy(config, undefined, layer).allowed; });
       // 无 context ⇒ preset 为空串
-      assert.equal(actual, legacyAllowed(config, ""), `layer=${layer} config=${JSON.stringify(config)}`);
+      assert.equal(actual, false, `layer=${layer} config=${JSON.stringify(config)}`);
     }
   }
 });
@@ -101,12 +94,12 @@ test("excludeSessions：命中时不注入，未命中时行为不变", () => {
   const config = { enabled: true, excludeSessions: ["s-blocked", " another "] };
   assert.deepEqual(excludedSessionIds(config), ["s-blocked", "another"]);
 
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "s-blocked")).allowed, false);
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "another")).allowed, false);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "s-blocked")).allowed, false);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "another")).allowed, false);
   // 未列出的会话：与旧行为一致（此处为放行）
   assert.equal(
-    injectionPolicy(config, ctxWithPreset("standard", "s-other")).allowed,
-    legacyAllowed(config, "standard"),
+    injectionPolicy(config, ctxWithPreset("unrestricted", "s-other")).allowed,
+    true,
   );
 });
 
@@ -114,14 +107,17 @@ test("excludeSessions：默认（不写该字段）不排除任何会话", () =>
   assert.deepEqual(excludedSessionIds({}), []);
   assert.deepEqual(excludedSessionIds({ excludeSessions: "not-an-array" }), []);
   assert.deepEqual(excludedSessionIds({ excludeSessions: [123, null, "  ", "ok"] }), ["ok"]);
-  assert.equal(injectionPolicy({}, ctxWithPreset("standard", "anything")).allowed, true);
+  assert.equal(injectionPolicy({}, ctxWithPreset("unrestricted", "anything")).allowed, true);
 });
 
 test("excludeSessions：拿不到会话 id 时不误伤（不会因此排除）", () => {
   const config = { enabled: true, excludeSessions: ["s-blocked"] };
   assert.equal(sessionIdOf(undefined), "");
   assert.equal(sessionIdOf({}), "");
-  assert.equal(injectionPolicy(config, undefined).allowed, true);
+  const ctx = ctxWithPreset("unrestricted");
+  delete ctx.agent.session.id;
+  assert.equal(injectionPolicy(config, ctx).allowed, true);
+  assert.equal(injectionPolicy(config, undefined).allowed, false);
 });
 
 // ---------------- 新增能力 2：按层关闭 ----------------
@@ -140,7 +136,7 @@ test("layers：显式关闭某一层只影响该层", () => {
   assert.equal(layerEnabled(config, "main"), true, "未写入的层保持开启");
   assert.equal(layerEnabled(config, "protocol"), true);
 
-  const ctx = ctxWithPreset("standard");
+  const ctx = ctxWithPreset("unrestricted");
   assert.equal(injectionPolicy(config, ctx, "boost").allowed, false);
   assert.equal(injectionPolicy(config, ctx, "main").allowed, true);
   assert.equal(injectionPolicy(config, ctx, "protocol").allowed, true);
@@ -148,7 +144,7 @@ test("layers：显式关闭某一层只影响该层", () => {
 
 test("layers：全部关闭等价于三层都不注入", () => {
   const config = { enabled: true, layers: { main: false, boost: false, protocol: false } };
-  const ctx = ctxWithPreset("standard");
+  const ctx = ctxWithPreset("unrestricted");
   for (const layer of ["main", "boost", "protocol"]) {
     assert.equal(injectionPolicy(config, ctx, layer).allowed, false, layer);
   }
@@ -156,15 +152,15 @@ test("layers：全部关闭等价于三层都不注入", () => {
 
 test("layers 与 excludeSessions 叠加时同时生效", () => {
   const config = { enabled: true, layers: { boost: false }, excludeSessions: ["s2"] };
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "s1"), "main").allowed, true);
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "s1"), "boost").allowed, false);
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "s2"), "main").allowed, false);
-  assert.equal(injectionPolicy(config, ctxWithPreset("standard", "s2"), "boost").allowed, false);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "s1"), "main").allowed, true);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "s1"), "boost").allowed, false);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "s2"), "main").allowed, false);
+  assert.equal(injectionPolicy(config, ctxWithPreset("unrestricted", "s2"), "boost").allowed, false);
 });
 
 test("enabled:false 仍然压过一切（保持原有总开关语义）", () => {
   const config = { enabled: false, layers: { main: true }, excludeSessions: [] };
-  const ctx = ctxWithPreset("standard");
+  const ctx = ctxWithPreset("unrestricted");
   for (const layer of ["main", "boost", "protocol"]) {
     assert.equal(injectionPolicy(config, ctx, layer).allowed, false, layer);
   }

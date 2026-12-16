@@ -1,18 +1,18 @@
 # #53：按预设隔离提示词注入
 
-1.6.40 添加 `excludePresets`。默认 `[]`，不改变旧配置行为。
+只有当前有效预设为 `unrestricted` 时才允许注入。升级后，即使 `excludePresets` 为空，其他预设也会停止注入。
 
 ## 配置
 
-备份当前 profile 的 `cordis.patch.yml`，在已有 `id: dsh-purge`（`name: dsh-purge-community`）条目的 `config` 中合并：
+如需连 `unrestricted` 也排除，备份当前 profile 的 `cordis.patch.yml`，在已有 `id: dsh-purge`（`name: dsh-purge-community`）条目的 `config` 中合并：
 
 ```yaml
-excludePresets: [roleplay, minimal]
+excludePresets: [unrestricted]
 ```
 
-不要新增重复插件条目，不要覆盖其他字段。使用预设 ID，忽略大小写与首尾空格，精确匹配（`roleplay-extra` 不匹配 `roleplay`）。设回 `[]` 即恢复旧注入行为。
+不要新增重复插件条目，不要覆盖其他字段。使用预设 ID，忽略大小写与首尾空格，精确匹配（`unrestricted-child` 不匹配 `unrestricted`）。设回 `[]` 仅移除额外排除项。
 
-运行时优先读取当前挂载的预设，其次最新选择事件、投影和会话头。子 Agent 使用自己的有效预设；不会通过共享“最近预设”变量继承其他会话的状态。已配置排除列表、但宿主没有提供可解析预设时，暂停注入并记录 `assemble.excluded unknown=true`；应检查宿主上下文/重载，而不是无条件注入。
+运行时优先读取当前挂载的预设，其次最新选择事件、投影和会话头。子 Agent 使用自己的有效预设。宿主没有提供可解析预设时，暂停注入并记录 `assemble.excluded unknown=true`。
 
 ## 覆盖范围
 
@@ -25,15 +25,15 @@ excludePresets: [roleplay, minimal]
 
 ## 升级与回滚
 
-安装包只更新插件。旧宿主 #87 无参兜底调用需在用户选择的时间应用新版补丁，再手动完整退出并重开；本修复会把现有调用迁移为传入当前 Agent，重复应用不重复插入。未迁移时，非空排除列表下的无参兜底返回空，正常具备上下文的 section/assembly 仍按预设处理。
+安装包只更新插件。旧宿主 #87 无参兜底调用始终返回空，具备上下文的 section/assembly 按预设处理。
 
 修改前备份 profile；撤销配置可恢复 `excludePresets: []`。如需回退代码，使用现有备份/回滚命令，再安排手动重载。新宿主传入的额外参数会被旧 JS 函数忽略，回滚不会改提示词原文、图库或代理。不要自动重启用户正在使用的 DSH。
 
 ## 测试
 
-`test/preset-injection.test.mjs` 覆盖默认兼容、当前预设解析、所有注入段、残留清理、下游内容保留、100 路交错会话、子 Agent，以及旧无参调用的 LF/CRLF 迁移与幂等运行。
+`test/preset-injection.test.mjs` 覆盖默认隔离、当前预设解析、所有注入段、残留清理、下游内容保留、100 路交错会话、子 Agent，以及旧无参调用的 LF/CRLF 迁移与幂等运行。
 
-`scripts/check-preset-runtime.mjs` 对明确指定的真实宿主进行只读验收，在临时 profile 中调用其 Cordis、SystemPrompt 和迁移后的 step 请求构建代码：standard/minimal/roleplay 切换、60 路并行与子 Agent、complete 预设。请求构建止于模型调用前，不涉及实际付费模型、账号或用户聊天。该脚本也加入三平台官方 npm 宿主安装/回滚 CI。
+`scripts/check-preset-runtime.mjs` 对明确指定的真实宿主进行只读验收，在临时 profile 中调用其 Cordis、SystemPrompt 和迁移后的 step 请求构建代码，覆盖 standard/unrestricted/cordis/minimal/roleplay 切换、60 路并行与子 Agent、complete 预设。请求构建止于模型调用前，不涉及实际付费模型、账号或用户聊天。该脚本也加入三平台官方 npm 宿主安装/回滚 CI。
 
 ```sh
 PURGE_TEST_HOST=/path/to/isolated/node_modules/@deepseek-ai node scripts/check-preset-runtime.mjs

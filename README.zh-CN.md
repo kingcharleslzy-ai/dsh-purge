@@ -55,7 +55,7 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 
 ### 让不同预设保留自己的提示词
 
-1.6.40 新增 `excludePresets`：默认空列表，保持原有行为；可将 `roleplay`、`minimal` 等预设排除在 Purge 提示词注入之外，保留命令、面板与工具。切换预设、并行会话和子 Agent 各自判断，宿主兜底也遵守排除。配置示例、升级步骤与边界见 [按预设排除说明](docs/maintenance-issue-53.md)。这不会撤销全局宿主补丁。
+只有当前预设为 `unrestricted` 时才允许注入。创造、标准、其他预设及预设未知的会话保留原有提示词。`excludePresets` 仍可进一步排除 `unrestricted`，清空列表不会开启全局注入。切换预设、并行会话和子 Agent 各自判断，宿主兜底也遵守同一规则。详见 [按预设排除说明](docs/maintenance-issue-53.md)。这不会撤销全局宿主补丁。
 
 ## 设计原则
 

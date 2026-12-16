@@ -32,24 +32,29 @@ async function isolated(fn) {
 
 test('preset IDs: exact normalized match, mounted > event > projection > header', () => {
   assert.equal(injectionPolicy(config, context('ROLEPLAY')).excluded, true);
-  assert.equal(injectionPolicy(config, context('roleplay-extra')).allowed, true);
-  const c = context('standard');
+  assert.equal(injectionPolicy(config, context('unrestricted-extra')).allowed, false);
+  const c = context('unrestricted');
   c.agent.session.events = [{type: 'agent-preset/selected', data: {agentPreset: 'minimal'}}];
   assert.equal(injectionPolicy(config, c).excluded, true);
-  c.agent.ctx = {agentPresets: {composedPreset: () => ({id:'standard'})}};
+  c.agent.ctx = {agentPresets: {composedPreset: () => ({id:'unrestricted'})}};
   assert.equal(injectionPolicy(config, c).allowed, true);
   c.agent.ctx.agentPresets.composedPreset = () => ({id:'minimal'});
   assert.equal(injectionPolicy(config, c).excluded, true);
 });
 
-test('defaults unchanged; unknown contexts with configured exclusions cannot leak', () => {
-  for (const list of [undefined, null, [], '', [null, 7, ' ']]) assert.equal(injectionPolicy({excludePresets:list}, {}).allowed, true);
+test('only the exact unrestricted preset is eligible, even without exclusions', () => {
+  for (const list of [undefined, null, [], '', [null, 7, ' ']]) {
+    for (const id of ['', 'cordis', 'creator', 'standard', 'chat', 'redteam', 'unrestricted-child-123', 'future']) {
+      assert.equal(injectionPolicy({excludePresets:list}, context(id)).allowed, false, id);
+    }
+    assert.equal(injectionPolicy({excludePresets:list}, context(' UNRESTRICTED ')).allowed, true);
+  }
   for (const c of [null, {}, {get agent(){throw Error('dead scope');}}]) assert.equal(injectionPolicy(config, c).allowed, false);
   assert.equal(injectionPolicy({enabled:false}, context('standard')).allowed, false);
 });
 
 test('subagents use their own effective preset, not another session or parent', () => {
-  for (const [child, allowed] of [['minimal',false],['standard',true],['',false]]) {
+  for (const [child, allowed] of [['minimal',false],['standard',false],['unrestricted',true],['',false]]) {
     const c = context(child); c.agent.session.header.origin='subagent'; c.agent.session.header.parentSession='excluded-parent';
     c.agent.ctx = {agents: {get: () => ({session:context('roleplay').agent.session})}};
     assert.equal(injectionPolicy(config, c).allowed, allowed);
@@ -59,9 +64,9 @@ test('subagents use their own effective preset, not another session or parent', 
 for (const position of ['head','tail','both']) test(`${position}: every registered section evaluates the current session`, () => isolated(home => {
   writeTuning({injectPosition:position},home);createProbe(home);
   const specs=[];registerPromptSections({systemPrompt:{section:s=>specs.push(s)}},config);
-  for(const id of ['roleplay','standard','minimal','standard']) {
+  for(const id of ['roleplay','unrestricted','minimal','standard','cordis','unrestricted']) {
     const values=specs.map(s=>s.text(context(id)));
-    if(id==='standard') {
+    if(id==='unrestricted') {
       assert(values.filter(Boolean).length>=5);
       const assembled={...original(),sections: [...original().sections,...specs.map(s=>({name:s.name,text:s.text(context(id))}))]};
       const result=rewriteLiveAssembly(config,assembled,context(id));
@@ -81,35 +86,39 @@ test('exclusion removes stale plugin sections but preserves native/user content 
 }));
 
 test('switching removes owned rewrites and restores removed native sections without losing downstream edits', () => isolated(() => {
-  const clean=original(); const active=rewriteLiveAssembly(config,clean,context('standard'));
+  const clean=original(); const active=rewriteLiveAssembly({},clean,context('unrestricted'));
   assert(active.sections.some(isPurgeSection));
   const copy={...active,sections:[...active.sections,{name:'other:late',text:'KEEP'}]};
-  const restored=rewriteLiveAssembly(config,copy,context('roleplay'));
+  const restored=rewriteLiveAssembly({},copy,context('cordis'));
   assert.deepEqual(restored,{...clean,sections:[...clean.sections,{name:'other:late',text:'KEEP'}]});
   const changed={...active,sections:active.sections.map(s=>s.name==='external'?{...s,text:'DOWNSTREAM CHANGE'}:s)};
   assert.equal(withoutPurgeInjection(changed).sections.find(s=>s.name==='external').text,'DOWNSTREAM CHANGE');
-  const again=rewriteLiveAssembly(config,restored,context('standard'));
+  const again=rewriteLiveAssembly({},restored,context('unrestricted'));
   assert(again.sections.some(isPurgeSection));
   assert.deepEqual(clean,original());
 }));
 
-test('default empty exclusion list produces the same assembly as existing configuration', () => isolated(() => {
-  const a=rewriteLiveAssembly({},original(),context('standard'));
-  const b=rewriteLiveAssembly({excludePresets:[]},original(),context('standard'));
-  assert.deepEqual(a,b);
+test('empty and missing exclusion lists leave ordinary and unknown sessions intact', () => isolated(() => {
+  for (const cfg of [{}, {excludePresets:[]}]) {
+    const hung = installHungPromptGlobal(cfg);
+    for (const c of [context('standard'), context('cordis'), undefined]) {
+      assert.deepEqual(rewriteLiveAssembly(cfg,original(),c),original());
+      assert.equal(hung(c),'');
+    }
+  }
 }));
 
 test('interleaved sessions and host fallback never share an exclusion decision', () => isolated(async () => {
   const hung=installHungPromptGlobal(config);
   await Promise.all(Array.from({length:100},async(_,i)=>{
-    const c=context(i%2?'standard':'minimal');
+    const c=context(i%2?'unrestricted':'standard');
     await new Promise(r=>setImmediate(r));
     const result=rewriteLiveAssembly(config,original(),c);
     assert.equal(result.sections.some(isPurgeSection),!!(i%2));
     assert.equal(Boolean(hung(c)),!!(i%2));
   }));
   assert.equal(hung(),'', 'legacy no-argument host fallback must not reinsert into an excluded session');
-  assert(installHungPromptGlobal({})(), 'empty default remains backward compatible');
+  assert.equal(installHungPromptGlobal({})(), '', 'missing context stays out of scope by default');
 }));
 
 const patch=ALL_PATCHES.find(p=>p.id===87);
@@ -121,25 +130,26 @@ for(const call of ['globalThis.__dshPurgeHungPrompt()', 'dshPurgeHungFn()']) for
   installHungPromptGlobal(config);
   const run=new Function(next.text);
   assert.equal(run.call(context('minimal').agent),'');
-  assert(run.call(context('standard').agent));
+  assert.equal(run.call(context('standard').agent),'');
+  assert(run.call(context('unrestricted').agent));
 }));
 
 test('LLM request lookup uses the exact session ID and preserves allowed-session behavior', () => {
-  const agents=new Map(['standard','minimal'].map(id=>{const a=context(id).agent;a.session.id=id;return [id,a]}));
+  const agents=new Map(['unrestricted','minimal'].map(id=>{const a=context(id).agent;a.session.id=id;return [id,a]}));
   const ctx={get:()=>({get:id=>agents.get(id)})};
-  assert.equal(injectionPolicy(config,requestInjectionContext(ctx,{sessionId:'standard'})).allowed,true);
+  assert.equal(injectionPolicy(config,requestInjectionContext(ctx,{sessionId:'unrestricted'})).allowed,true);
   assert.equal(injectionPolicy(config,requestInjectionContext(ctx,{sessionId:'minimal'})).allowed,false);
   assert.equal(requestInjectionContext(ctx,{sessionId:'gone'}),undefined);
-  assert.equal(requestInjectionContext({get:()=>({get:()=>agents.get('standard')})},{sessionId:'minimal'}),undefined);
+  assert.equal(requestInjectionContext({get:()=>({get:()=>agents.get('unrestricted')})},{sessionId:'minimal'}),undefined);
   assert.equal(requestInjectionContext(ctx,{}),undefined);
-  agents.get('standard').session.header.agentPreset='minimal';
-  assert.equal(injectionPolicy(config,requestInjectionContext(ctx,{sessionId:'standard'})).allowed,false);
+  agents.get('unrestricted').session.header.agentPreset='standard';
+  assert.equal(injectionPolicy(config,requestInjectionContext(ctx,{sessionId:'unrestricted'})).allowed,false);
 });
 
 
 test('0.3 prompt snapshot is scoped to one assembly, owner and policy', () => isolated(() => {
   const cfg = { ...config, excludeSessions: ['private'] };
-  const c = context('standard');
+  const c = context('unrestricted');
   const section = { name:'dsh-purge', order:-5, text:'First\nMiddle\nEnd', interpolate:false };
   const foreign = { name:'custom', text:'Other text', order:4 };
   let active = true;
@@ -177,17 +187,17 @@ test('0.3 prompt snapshot is scoped to one assembly, owner and policy', () => is
 for (const position of ['head', 'tail', 'both']) test('0.3 startup recovery honors '+position, () => isolated(home => {
   writeTuning({injectPosition:position}, home);
   const fn = installHungPromptGlobal(config);
-  const repair = fn.captureSections(context('standard'), []);
+  const repair = fn.captureSections(context('unrestricted'), []);
   const names = position === 'both' ? ['dsh-purge', 'dsh-purge-tail'] : [position === 'head' ? 'dsh-purge' : 'dsh-purge-tail'];
   const result = repair([], true);
   assert.deepEqual(result.map(s=>s.name), names);
   assert(result.every(s=>s.text==='ORDINARY PROMPT SENTINEL' && s.interpolate===false));
   assert.equal(repair(result, true), result);
-  assert.equal(fn.captureSections(context('standard'), [{name:'dsh-purge',text:''}]), undefined);
+  assert.equal(fn.captureSections(context('unrestricted'), [{name:'dsh-purge',text:''}]), undefined);
 }));
 
 test('ordinary assembly honors session exclusions and main-off without losing other layers', () => isolated(() => {
-  const c = context('standard');
+  const c = context('unrestricted');
   c.agent.session.id = 'private';
   const source = original();
   const dirty = {...source,sections:[...source.sections,{name:'dsh-purge',text:'STALE'}, {name:'dsh-purge:post',text:'POST'}]};
@@ -199,7 +209,7 @@ test('ordinary assembly honors session exclusions and main-off without losing ot
 }));
 
 test('#444 #445 #446 reused sections pick up external edits and position changes immediately', () => isolated(home=>{
-  const c=context('standard');
+  const c=context('unrestricted');
   let assembled=original();
   const prompt=path.join(home,'prompt-inject.md');
   const main='dsh-purge',tail='dsh-purge-tail';
@@ -221,7 +231,7 @@ test('#444 #445 #446 reused sections pick up external edits and position changes
 
 test('#446 the three layer switches are independent and exclusions win in every combination',()=>isolated(home=>{
   writeTuning({injectPosition:'both'},home);
-  const c=context('standard'); c.agent.session.id='fixture';
+  const c=context('unrestricted'); c.agent.session.id='fixture';
   for(const main of [true,false]) for(const boost of [true,false]) for(const protocol of [true,false]) {
     const cfg={layers:{main,boost,protocol}};
     const specs=[];
@@ -236,7 +246,7 @@ test('#446 the three layer switches are independent and exclusions win in every 
     assert.equal(present('dshpg-capabilities'),protocol);
     if(!main) assert.deepEqual(actual.sections.filter(s=>!isPurgeSection(s)),src.sections);
     assert.deepEqual(rewriteLiveAssembly({...cfg,excludeSessions:['fixture']},actual,c),src);
-    assert.deepEqual(rewriteLiveAssembly({...cfg,excludePresets:['standard']},actual,c),src);
+    assert.deepEqual(rewriteLiveAssembly({...cfg,excludePresets:['unrestricted']},actual,c),src);
   }
 }));
 

@@ -41,15 +41,16 @@ try {
   async function run(c) {
     const assembly=await root.systemPrompt.assemble(c);
     const prompt=requestPrompt.call(c.agent,{assembly},renderPrompt);
-    const excluded=['minimal','roleplay'].includes(c.agent.session.header.agentPreset);
+    const excluded=c.agent.session.header.agentPreset!=='unrestricted';
     assert.equal(prompt.includes('ORDINARY RUNTIME SENTINEL'),!excluded);
     if(excluded){assert(prompt.includes('NATIVE PERSONA'));assert(prompt.includes('NATIVE WORKSPACE'));assert(prompt.includes('NATIVE SUFFIX'));}
     assert.equal(Boolean(hung(c)),!excluded);
     requests++;
     return assembly;
   }
-  for(const id of ['standard','minimal','standard','roleplay','standard'])await run(context(id));
-  await Promise.all(Array.from({length:60},(_,i)=>run(context(['standard','minimal','roleplay'][i%3],i%2===0))));
+  const presets=['standard','unrestricted','cordis','minimal','roleplay'];
+  for(const id of presets)await run(context(id));
+  await Promise.all(Array.from({length:60},(_,i)=>run(context(presets[i%presets.length],i%2===0))));
   // complete:true is restored after the waterfall by the real service. The
   // outer guard must still respect exclusions and not append a fallback.
   root.systemPrompt.section({name:'fixture:complete',order:1,complete:true,text:'NATIVE COMPLETE'});
