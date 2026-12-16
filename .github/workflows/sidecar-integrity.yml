@@ -10,6 +10,7 @@ on:
       - scripts/check-signed-sidecars.mjs
       - scripts/check-desktop-030.mjs
       - test/fixtures/desktop-bundle-toggle.mjs
+      - test/fixtures/desktop-toggle-probe.mjs
       - .github/workflows/sidecar-integrity.yml
   workflow_dispatch:
 permissions:

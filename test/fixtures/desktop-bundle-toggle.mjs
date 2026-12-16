@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 const [runtime, ...packages] = process.argv.slice(2).map(p => path.resolve(p));
-assert.ok(packages.length);
+assert.equal(packages.length, 2, "expected 1.8.3 and the candidate");
 const ai = path.join(runtime, "node_modules/@deepseek-ai");
 const entry = path.join(ai, "dsh-desktop-host/lib/index.js");
 const version = JSON.parse(fs.readFileSync(path.join(ai, "dsh-desktop-host/package.json"))).version;
@@ -21,6 +21,8 @@ function write(file, value) {
 for (const source of packages) {
   const manifest = JSON.parse(fs.readFileSync(path.join(source,"package.json")));
   assert.equal(manifest.name, name);
+  const baseline = source === packages[0];
+  if (baseline) assert.equal(manifest.version, "1.8.3");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "purge-toggle-"));
   const home = path.join(root, "home"), profile = path.join(home, "profiles/desktop");
   const modules = path.join(profile, "node_modules");
@@ -37,24 +39,10 @@ for (const source of packages) {
     write(path.join(modules,probe,"package.json"), {
       name:probe, version:"1.0.0", type:"module", main:"index.js", dsh:{bundle:{patch:"./cordis.patch.yml"}},
     });
-    write(path.join(modules,probe,"cordis.patch.yml"), [{insert:[{id:probe, name:probe, inject:["pluginManager"]}]}]);
-    write(path.join(modules,probe,"index.js"), `
-      export function apply(ctx) {
-        const receive = async msg => {
-          if (msg.type !== "qa-toggle") return;
-          const start = Date.now();
-          try {
-            if (!ctx.get("hmr")) throw new Error("missing HMR");
-            const manager = ctx.get("pluginManager");
-            const result = await manager.setBundleEnabled("dsh-purge-community", msg.enabled);
-            const bundle = (await manager.listBundles()).find(row => row.name === "dsh-purge-community");
-            process.send({type:"qa-result", changed:result.changed, state:result.application,
-              enabled:bundle?.enabled, elapsed:Date.now()-start, error:result.error?.code});
-          } catch (e) { process.send({type:"qa-result", error:String(e).slice(0,250)}); }
-        };
-        process.on("message", receive);
-        ctx.effect(() => () => process.off("message", receive));
-      }`);
+    write(path.join(modules,probe,"cordis.patch.yml"), [{
+      insert:[{id:probe, name:probe, inject:["pluginManager","agentLoop","llm","tools"]}],
+    }]);
+    fs.copyFileSync(new URL("./desktop-toggle-probe.mjs", import.meta.url),path.join(modules, probe, "index.js"));
     const env = {PATH:process.env.PATH, HOME:root, USERPROFILE:root, APPDATA:root, LOCALAPPDATA:root,
       DSH_CLIENT_VERSION:version, DSH_PRODUCT_ANALYTICS_OTLP_URL:"http://127.0.0.1:1",
       DSH_HOME:home, DSH_BASE:ai, DSH_PROFILE:"desktop", DSH_SURFACE:"desktop",
@@ -63,9 +51,12 @@ for (const source of packages) {
     const child = fork(entry,[runtime,profile,path.join(root,"runtime")],{cwd:root, env, silent:true});
     const exited = once(child,"exit");
     let complete = false, ready = false, failure = "", index = 0;
-    const steps = [true,false,true,false];
-    const timeout = setTimeout(() => { failure = "timeout at toggle " + index; child.kill("SIGKILL"); }, 60000);
-    const sendNext = () => child.send({type:"qa-toggle",enabled:steps[index]});
+    // First exercise the idle control. Then perform two on/off cycles
+    // inside consecutive turns of one agent, with no real model traffic.
+    const steps = [true,false,true,false,true,false];
+    let legacyTimer, legacyBlocked = false, calls = 0;
+    const timeout = setTimeout(() => { failure = "timeout at toggle " + index; child.kill("SIGKILL"); }, 90000);
+    const sendNext = () => child.send({type:"qa-toggle",enabled:steps[index], active:index >= 2});
     child.stdout.resume();
     child.stderr.on("data", chunk => {
       if (/did not activate|error/i.test(String(chunk))) {
@@ -77,8 +68,22 @@ for (const source of packages) {
         if (msg.type === "starting") child.send({type:"desktop-auth",secret:randomBytes(32).toString("base64url")});
         if (msg.type === "fatal") throw Error(msg.message.slice(0,240));
         if (msg.type === "ready") { ready = true; sendNext(); }
+        if (msg.type === "qa-start") {
+          assert.equal(msg.enabled, steps[index]);
+          assert.equal(++calls, 1);
+          // Stop only the historical control after the manager call itself
+          // stalls. The candidate must complete every turn and shut down.
+          if (baseline) legacyTimer = setTimeout(() => {
+            console.log(version, manifest.version, "active setBundleEnabled still waiting after 20s");
+            legacyBlocked = true;
+            child.kill("SIGKILL");
+          }, 20000);
+        }
+        if (msg.type === "qa-return") clearTimeout(legacyTimer);
         if (msg.type === "qa-result") {
-          console.log(version, manifest.version, steps[index], msg);
+          assert.equal(calls, index >= 2 ? 1 : 0);
+          calls = 0;
+          console.log(version, manifest.version, index >= 2 ? "in-turn" : "idle", steps[index], msg);
           assert.equal(msg.error, undefined);
           assert.equal(msg.changed, true);
           assert.equal(msg.state, "applied");
@@ -92,7 +97,12 @@ for (const source of packages) {
     });
     const [code] = await exited;
     clearTimeout(timeout);
+    clearTimeout(legacyTimer);
     assert.equal(failure, "");
+    if (baseline && legacyBlocked) {
+      assert.ok(ready && index >= 2);
+      continue;
+    }
     assert.equal(code, 0);
     assert.ok(ready && complete);
     assert.equal(index, steps.length);
