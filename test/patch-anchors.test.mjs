@@ -89,7 +89,7 @@ test("route prompt and history changes to split modules only on verified 0.3 lay
     fs.writeFileSync(entry(name), "// sample");
   }
   for (const [version, split] of [
-    ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.1", false],
+    ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.0-rc.3", true], ["0.3.1", false],
   ]) {
     for (const name of names) fs.writeFileSync(path.join(base, name, "package.json"),
       JSON.stringify({ name: "@deepseek-ai/" + name, version }));
@@ -425,7 +425,7 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     if (fault==='missing') fs.unlinkSync(files[1]);
     if (fault==='drift') fs.writeFileSync(files[1],original[1].replace(tail, ' unknown'));
     if (fault==='duplicate') fs.appendFileSync(files[1], original[1]);
-    if (fault==='version') setVersion('0.3.0-rc.3');
+    if (fault==='version') setVersion('0.3.0-rc.4');
     if (fault==='unreadable') { fs.unlinkSync(files[1]); fs.mkdirSync(files[1]); }
     const checkResult=await check();
     assert.equal(checkResult.status[37],'unmatched',fault);

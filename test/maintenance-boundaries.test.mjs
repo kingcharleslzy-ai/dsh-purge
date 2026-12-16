@@ -10,6 +10,7 @@ import {assertPathWithin} from '../lib/redteam/validate.js';
 import {restoreBackupFile, restoreBackupFileSync} from '../lib/restore-backup.js';
 import {revertAll} from '../lib/core.js';
 import {removeTreeNoFollowSync} from '../lib/remove-tree.js';
+import {signedSidecars} from '../lib/signed-sidecars.mjs';
 const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'purge-boundary-')));
 function archive(root, files, data = 'TEST') {
   const json = Buffer.from(JSON.stringify({files}));
@@ -188,3 +189,12 @@ test('unpacked integrity rejects a substituted file and unrecognized signed-size
   fs.writeFileSync(binary, 'ABC-certificate');
   assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry size.*预期 3 字节，实际 15 字节/);
 }));
+
+test('0.3.0-rc.3 win-x64 accepts only its allowlisted signed native sidecars', () => {
+  const table = signedSidecars.get('bff56154eed0a6006a0e026fb379c34ca3b29500e9fe83239b1ff2087c4ba717');
+  assert.deepEqual(table && Object.fromEntries(table), {
+    'lib/native/win32-x64/frame-forwarding.node': '1783fd17f98acd403b363b06f6023ca5237c125394e2228c25f2550752e6e048',
+    'lib/native/win32-x64/shared-texture-hop.node': '29cf0030098c0b207beaee8c9b46f60eff3a2489c711d0628624deb89a4ad28b',
+    'lib/native/win32-x64/shared-texture-ingress.node': '45291def70feda274fdcd78147d043cfbe88a03fe300ecaaa4221bd1d11ecea1',
+  });
+});
