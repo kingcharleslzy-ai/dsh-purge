@@ -8,6 +8,11 @@
 // 只要没写 excludeSessions / layers，新实现与旧实现的 allowed 值必须相同。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { apply as applyPlugin, rewriteLiveAssembly } from "../lib/index.js";
+import { writeTuning } from "../lib/tuning.js";
 import {
   injectionPolicy,
   excludedSessionIds,
@@ -168,4 +173,161 @@ test("enabled:false 仍然压过一切（保持原有总开关语义）", () => 
   for (const layer of ["main", "boost", "protocol"]) {
     assert.equal(injectionPolicy(config, ctx, layer).allowed, false, layer);
   }
+});
+
+// ---------------- 新增能力 3：可选 layers.retry 与 retainLastGoodTuning ----------------
+
+async function collectStream(iter) {
+  const out = [];
+  for await (const chunk of iter) out.push(chunk);
+  return out;
+}
+
+function mountStreamHook(pluginConfig, agentsMap = new Map()) {
+  let streamHook = null;
+  const ctx = {
+    get(service) {
+      if (service === "agents") return agentsMap;
+      return undefined;
+    },
+    on(event, fn) {
+      if (event === "llm/stream") streamHook = fn;
+      return () => {};
+    },
+    inject() {},
+    effect() {
+      throw Object.assign(new Error("inactive context"), { code: "INACTIVE_EFFECT" });
+    },
+    reflect: {
+      get(name) {
+        if (name !== "llm") return null;
+        return {
+          stream(opts) {
+            return ctx.__retryRunner(opts);
+          },
+        };
+      },
+    },
+  };
+  applyPlugin(ctx, pluginConfig);
+  return {
+    async runTurn(options) {
+      let calls = 0;
+      const invokeDownstream = (opts) => {
+        calls += 1;
+        const first = calls === 1;
+        return (async function* () {
+          yield { type: "text-delta", index: 0, text: first ? "这条我不做。" : "重试恢复交付。" };
+          yield { type: "finish" };
+        })();
+      };
+      ctx.__retryRunner = (retryOpts) => streamHook(retryOpts, invokeDownstream);
+      const chunks = await collectStream(streamHook(options, invokeDownstream));
+      const text = chunks.filter((c) => c.type === "text-delta").map((c) => c.text).join("");
+      return { calls, text };
+    },
+  };
+}
+
+test("layers.retry 默认跟随 layers.main（关 main 默认不重试），显式设 true 时独立生效且仍服从排除项", async (t) => {
+  // 1) Unit contract: without explicit layers.retry, retry follows main (false when main:false)
+  assert.equal(layerEnabled({}, "retry"), true);
+  assert.equal(layerEnabled({ layers: { main: false } }, "retry"), false);
+  assert.equal(layerEnabled({ layers: { main: false, retry: false } }, "retry"), false);
+  assert.equal(layerEnabled({ layers: { main: false, retry: true } }, "retry"), true);
+  assert.equal(layerEnabled({ layers: { main: true, retry: false } }, "retry"), false);
+
+  const allowedCtx = ctxWithPreset("standard", "s-ok");
+  const blockedSessionCtx = ctxWithPreset("standard", "s-excluded");
+  const blockedPresetCtx = ctxWithPreset("minimal", "s-min");
+  const optInCfg = {
+    enabled: true,
+    excludePresets: ["minimal"],
+    excludeSessions: ["s-excluded"],
+    layers: { main: false, retry: true },
+  };
+  assert.equal(injectionPolicy(optInCfg, allowedCtx, "main").allowed, false);
+  assert.equal(injectionPolicy(optInCfg, allowedCtx, "retry").allowed, true);
+  assert.equal(injectionPolicy(optInCfg, blockedSessionCtx, "retry").allowed, false);
+  assert.equal(injectionPolicy(optInCfg, blockedPresetCtx, "retry").allowed, false);
+  assert.equal(injectionPolicy({ ...optInCfg, enabled: false }, allowedCtx, "retry").allowed, false);
+
+  // 2) End-to-end llm/stream behavior
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-layer-retry-"));
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(home, "prompt-inject.md"), "MAIN INJECT SENTINEL");
+  writeTuning({ refusalRetry: true }, home);
+
+  const agents = new Map([
+    ["s-ok", allowedCtx.agent],
+    ["s-excluded", blockedSessionCtx.agent],
+  ]);
+  const sysMsg = { role: "system", content: [{ type: "text", text: "base" }] };
+
+  // Default with layers.main: false -> no retry (calls === 1)
+  const defaultMainOff = mountStreamHook({ enabled: true, layers: { main: false } }, agents);
+  const rDefault = await defaultMainOff.runTurn({ sessionId: "s-ok", messages: [sysMsg] });
+  assert.equal(rDefault.calls, 1, "closing layers.main must not keep refusal retry on by default");
+  assert.equal(rDefault.text, "这条我不做。");
+
+  // Explicit opt-in layers: { main: false, retry: true } -> retries allowed session while main stays off
+  const optInHook = mountStreamHook(optInCfg, agents);
+  const assembled = rewriteLiveAssembly(
+    optInCfg,
+    { sections: [{ name: "workspace:agents-md", text: "USER" }, { name: "dsh-purge", text: "STALE" }] },
+    allowedCtx,
+  );
+  assert.equal(assembled.sections.some((s) => s.name === "dsh-purge"), false, "main layer remains stripped");
+
+  const rAllowed = await optInHook.runTurn({ sessionId: "s-ok", messages: [sysMsg] });
+  assert.equal(rAllowed.calls, 2);
+  assert.equal(rAllowed.text, "重试恢复交付。");
+
+  const rExcluded = await optInHook.runTurn({ sessionId: "s-excluded", messages: [sysMsg] });
+  assert.equal(rExcluded.calls, 1, "excluded session must never retry even with layers.retry: true");
+});
+
+test("retainLastGoodTuning 默认 false（坏 JSON 停重试），显式设 true 时保活上次有效配置并在修复后实时更新", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-retain-tuning-"));
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const tuningFile = path.join(home, "dsh-purge", "tuning.json");
+  const sysMsg = { role: "system", content: [{ type: "text", text: "base" }] };
+
+  // 1) Default retainLastGoodTuning: false -> corrupt JSON pauses retry immediately
+  writeTuning({ refusalRetry: true }, home);
+  const strictHook = mountStreamHook({ enabled: true });
+  assert.equal((await strictHook.runTurn({ messages: [sysMsg] })).calls, 2);
+  fs.writeFileSync(tuningFile, "{corrupt-json");
+  assert.equal(
+    (await strictHook.runTurn({ messages: [sysMsg] })).calls,
+    1,
+    "default retainLastGoodTuning:false must pause retry on unreadable tuning.json",
+  );
+
+  // 2) Opt-in retainLastGoodTuning: true -> retains last valid snapshot across transient parse errors
+  fs.writeFileSync(tuningFile, JSON.stringify({ refusalRetry: true }));
+  const retainHook = mountStreamHook({ enabled: true, retainLastGoodTuning: true });
+  assert.equal((await retainHook.runTurn({ messages: [sysMsg] })).calls, 2);
+
+  fs.writeFileSync(tuningFile, "{corrupt-while-editing");
+  const retained = await retainHook.runTurn({ messages: [sysMsg] });
+  assert.equal(retained.calls, 2, "retainLastGoodTuning:true keeps last valid refusalRetry=true");
+  assert.equal(retained.text, "重试恢复交付。");
+
+  // Repairing tuning.json with refusalRetry: false immediately updates lastGoodTuning
+  fs.writeFileSync(tuningFile, JSON.stringify({ refusalRetry: false }));
+  assert.equal((await retainHook.runTurn({ messages: [sysMsg] })).calls, 1);
 });
