@@ -404,3 +404,16 @@ test("headless selfcheck states the support boundary and distinguishes a missing
   const empty = await selfCheck(path.join(f.home,"no-host"),f.home,{env:{DSH_SURFACE:"tui"}});
   assert.equal(empty.layers.find(layer=>layer.kind==="runtime").broken[0].status,"empty");
 });
+
+test("#476 selfcheck cannot claim success for unverified, partial or pending #54", async t => {
+  const f = fakeHome();
+  t.after(f.close);
+  for (const [value, expected] of [["skipped","unknown"],["unknown","unknown"],["partial","broken"],["drifted","broken"],["pending","pending"],["na",undefined]]) {
+    const report = await selfCheck(f.home, f.home, {coreModule:{
+      ALL_PATCHES, patchStatus:async () => ({54:value}),
+    }});
+    const layer = report.layers.find(l => l.ids.includes(54));
+    assert.equal(layer?.state, expected, value);
+    if (expected === "unknown") assert.match(layer.note, /dshpurge\.bak/);
+  }
+});
