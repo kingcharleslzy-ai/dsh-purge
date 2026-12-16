@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { handoffOfficialInstaller } from "../lib/official-installer.mjs";
 import { NEW_TOOL_PATCHES } from "../lib/patches/new-tools.mjs";
 import { applyReplacementsToText } from "../lib/core/verify.mjs";
@@ -50,6 +51,20 @@ test("reject stale or incomplete upstream installer metadata", async () => {
   d.versionInfo.version="v2";
   d.fileInfo.info.sha512="";
   await assert.rejects(handoffOfficialInstaller(owner, "", ""), /SHA512/);
+});
+
+test("official installer launcher sets the PowerShell execution policy before -File", () => {
+  const launcher = fs.readFileSync(new URL("../lib/official-installer-launch.jsw", import.meta.url), "utf8");
+  let command;
+  const shell = {
+    ExpandEnvironmentStrings: () => "C:\\Windows",
+    Run(cmd) { command = cmd; return 0; },
+  };
+  runInNewContext(launcher, {
+    ActiveXObject: function () { return shell; },
+    WScript: { Quit() {} },
+  });
+  assert.match(command, /-ExecutionPolicy\s+Bypass\s+-File\s+"%DSH_UPDATE_WORKER%"/i);
 });
 
 test('missing or empty update helper stops before launch and names the affected file', async t => {
