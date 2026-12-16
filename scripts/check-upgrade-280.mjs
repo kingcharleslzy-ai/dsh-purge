@@ -51,16 +51,23 @@ if (step === 'before') {
   const issue = inspectRuntime(resources,version,home);
   console.log('After',mode,'ASAR bytes',fs.statSync(archive).size,'files',count(),'issue',issue?.code ?? 'none');
   if (mode === 'rc5-live' || mode === 'rc5-backup') {
-    assert.deepEqual(fs.readdirSync(runtime),[]);
-    assert.equal(issue?.code,'missing_primary');
+    // Installer cleanup may leave individual files behind. Require the
+    // reported failure (no pnpm) and verify all residual data is backed up.
+    const primary = path.join(runtime,'primary-runtime');
+    const loader = path.join(primary,'dependencies/pnpm/bin/pnpm.mjs');
+    assert.equal(fs.lstatSync(loader,{throwIfNoEntry:false}),undefined);
+    assert.equal(issue?.code,fs.existsSync(primary) ? 'missing_component' : 'missing_primary');
     assert.equal(issue.repairable,true);
+    const original = runtimeTreeDigest(runtime);
+    const entries = fs.readdirSync(runtime,{recursive:true}).sort();
     const dir = path.join(root,'user/Downloads');
     fs.mkdirSync(dir,{recursive:true});
     fs.copyFileSync(path.join(root,version+'.exe'),path.join(dir,'deepseek-harness-'+version+'-win-x64.exe'));
     const repaired = await repairWindowsRuntime(resources,home,version,console.log);
     assert.deepEqual(repaired.warnings,[]);
-    assert.deepEqual(fs.readdirSync(repaired.backup),[]);
-    console.log('Verified repair of empty directory, retained backup');
+    assert.deepEqual(fs.readdirSync(repaired.backup,{recursive:true}).sort(),entries);
+    assert.equal(runtimeTreeDigest(repaired.backup),original);
+    console.log('Verified repair and retained backup with',entries.length,'original entries');
   } else assert.equal(issue,null);
   assert.equal(runtimeTreeDigest(runtime),windowsRuntimes.get(version).tree);
   assert.equal(fs.readFileSync(prompt,'utf8'),'unchanged');

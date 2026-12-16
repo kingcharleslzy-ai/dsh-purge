@@ -10,6 +10,7 @@ import {assertPathWithin} from '../lib/redteam/validate.js';
 import {restoreBackupFile, restoreBackupFileSync} from '../lib/restore-backup.js';
 import {revertAll} from '../lib/core.js';
 import {removeTreeNoFollowSync} from '../lib/remove-tree.js';
+import {signedSidecars} from '../lib/signed-sidecars.mjs';
 const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'purge-boundary-')));
 function archive(root, files, data = 'TEST') {
   const json = Buffer.from(JSON.stringify({files}));
@@ -187,4 +188,42 @@ test('unpacked integrity rejects a substituted file and unrecognized signed-size
   assert.throws(() => verifyStagedAsar(asar, stage), /fixture\.asar\.unpacked\/signed\.exe.*SHA256 mismatch/);
   fs.writeFileSync(binary, 'ABC-certificate');
   assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry size.*预期 3 字节，实际 15 字节/);
+}));
+
+test('0.3.0-rc.3 win-x64 pins signed native sidecars for both official channels', () => {
+  const expected = {
+    'b459394424e104f97ce8501544cda7e1f1374b40c642e5d9d01334b090ae2226': {
+      'lib/native/win32-x64/frame-forwarding.node': '6e5e67f7585b7c411f1105211f2958db29f0769be41063dffbada7343409e266',
+      'lib/native/win32-x64/shared-texture-hop.node': 'eff8173d869d44d765fd1d5ebb0f4cadb594da78abf004e83ee6e137b760c407',
+      'lib/native/win32-x64/shared-texture-ingress.node': '4c73fcfb02b0dc17094f295d4d34b8e718bda38db85a83e06e90e6320ed6d57a',
+    },
+    'bff56154eed0a6006a0e026fb379c34ca3b29500e9fe83239b1ff2087c4ba717': {
+      'lib/native/win32-x64/frame-forwarding.node': '1783fd17f98acd403b363b06f6023ca5237c125394e2228c25f2550752e6e048',
+      'lib/native/win32-x64/shared-texture-hop.node': '29cf0030098c0b207beaee8c9b46f60eff3a2489c711d0628624deb89a4ad28b',
+      'lib/native/win32-x64/shared-texture-ingress.node': '45291def70feda274fdcd78147d043cfbe88a03fe300ecaaa4221bd1d11ecea1',
+    },
+  };
+  for (const [header, files] of Object.entries(expected)) {
+    assert.deepEqual(Object.fromEntries(signedSidecars.get(header)), files, header);
+  }
+});
+
+test('signed sidecar allowlist verifies exact signed bytes and rejects substitutions', owned(root => {
+  const integrity = { algorithm: 'SHA256', hash: createHash('sha256').update('ABC').digest('hex') };
+  const asar = archive(root, { 'signed.exe': { size: 3, unpacked: true, integrity } });
+  const stage = path.join(root, 'stage');
+  fs.mkdirSync(stage);
+  const binary = path.join(stage, 'signed.exe');
+  const signed = 'ABC-certificate';
+  const bytes = fs.readFileSync(asar);
+  const header = createHash('sha256').update(bytes.subarray(16, 16 + bytes.readUInt32LE(12))).digest('hex');
+  signedSidecars.set(header, new Map([['signed.exe', createHash('sha256').update(signed).digest('hex')]]));
+  try {
+    fs.writeFileSync(binary, signed);
+    verifyStagedAsar(asar, stage);
+    fs.writeFileSync(binary, 'ABD-certificate');
+    assert.throws(() => verifyStagedAsar(asar, stage), /fixture\.asar\.unpacked\/signed\.exe.*SHA256 mismatch/);
+  } finally {
+    signedSidecars.delete(header);
+  }
 }));

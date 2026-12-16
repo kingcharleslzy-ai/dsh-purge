@@ -10,6 +10,10 @@ import {extractAsar, overlayAsarUnpacked, verifyStagedAsar} from '../lib/extract
 
 const [, , root, version] = process.argv;
 const [offset, length, asarDigest, count] = {
+  '0.3.0-rc.3-win-x64': [889416, 311553694, 'ce00d0e1460985f56dabd61379c3997f2399947754c09be13dfbbf2548153917', 3],
+  '0.3.0-rc.3-win-x64-develop': [889418, 311554070, 'a13fd4fc60187a5d1ee4346370e111f9a950b030c67a7559e29937862d1e6c55', 3],
+  '0.3.0-rc.3-mac-arm64': [0, 0, '845de931bcd2376a3c0bd1116bedecddaefdb1803a9bce6f0cc632647b549640', 3],
+  '0.3.0-rc.3-mac-arm64-develop': [0, 0, 'caff416a44872491d48cc7262b440cf116c1dba18608e34d370f2e1472876988', 3],
   '0.3.0-rc.2-win-x64': [889416, 311389140, '538cc0e286ab6b41e3e7f0c9e24452a536f066e81d82a06ba5378800060ce32c', 3],
   '0.3.0-rc.1-win-x64': [889407, 310260044, 'a9d03513bcd6028132cb9e8061715a0ffb42267d027aff42a4a87f4d1b38ced1', 3],
   '0.3.0-rc.2-mac-arm64': [0, 0, '680295f6d60ac5a85f253ade83ba17d1b6620a803eca2a96dd7f69c495c81c54', 3],
@@ -19,12 +23,14 @@ const [offset, length, asarDigest, count] = {
 }[version];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const official030 = version.startsWith('0.3.0-rc.');
-const windows030 = official030 && version.endsWith('-win-x64');
+const build = version.replace(/-develop$/, '');
+const windows030 = official030 && build.endsWith('-win-x64');
+const verifyRuntime = build === '0.3.0-rc.3-win-x64';
 if (length) {
   const payload = path.join(root, 'payload.7z');
   const installer = fs.readFileSync(path.join(root, 'installer.exe'));
   fs.writeFileSync(payload, installer.subarray(offset, offset + length), {flag:'wx'});
-  const pnpm = windows030
+  const pnpm = windows030 && !verifyRuntime
     ? ['resources/runtime/primary-runtime/runtime.json', 'resources/runtime/primary-runtime/dependencies/pnpm/*'] : [];
   execFileSync('7z', ['x', payload, 'resources/app.asar', 'resources/app.asar.unpacked/*', ...pnpm], {cwd:root});
 }
@@ -56,10 +62,34 @@ console.log(version, count, 'full file digests verified, substitution rejected')
 if (windows030) {
   const {readVerifiedPnpm, checkDesktopCli} = await import('../lib/desktop-pnpm.js');
   const selected = checkDesktopCli(path.join(stage,'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'));
+  assert.equal(`${selected}-win-x64`, build);
   const home = path.join(root, 'pnpm-test');
   fs.mkdirSync(path.join(home,'dsh-runtimes'), {recursive:true});
-  fs.renameSync(path.join(root,'resources/runtime/primary-runtime'),path.join(home,'dsh-runtimes/dsh-primary-runtime'));
-  assert.equal(`${selected}-win-x64`, version);
+  let resources = path.join(root, 'resources');
+  if (verifyRuntime) {
+    // Exercise the actual repair reader on both signed installers. A local
+    // installer with the right size but the wrong bytes must still fail.
+    const {extractVerifiedRuntime, runtimeTreeDigest} = await import('../lib/windows-runtime-repair.mjs');
+    const {inspectRuntime} = await import('../lib/windows-runtime-check.mjs');
+    const {windowsRuntimes} = await import('../lib/windows-runtime-releases.mjs');
+    const downloads = path.join(home, 'Downloads');
+    fs.mkdirSync(downloads);
+    const file = path.join(downloads, `deepseek-harness-${build}.exe`);
+    fs.copyFileSync(path.join(root, 'installer.exe'),file);
+    process.env.USERPROFILE = home;
+    assert.equal((await import('node:os')).homedir(),home);
+    const work = path.join(root,'repair');
+    fs.mkdirSync(work);
+    await extractVerifiedRuntime(work, selected, () => {});
+    resources = path.join(work, 'resources');
+    assert.equal(runtimeTreeDigest(path.join(resources, 'runtime')), windowsRuntimes.get(selected).tree);
+    assert.equal(inspectRuntime(resources, selected, home), null);
+    const fd = fs.openSync(file,'r+');
+    try { fs.writeSync(fd,Buffer.from([0]),0,1,0); } finally { fs.closeSync(fd); }
+    await assert.rejects(extractVerifiedRuntime(work, selected, () => {}), /SHA256/);
+    console.log(version, 'verified runtime tree, substituted installer rejected');
+  }
+  fs.renameSync(path.join(resources,'runtime/primary-runtime'),path.join(home,'dsh-runtimes/dsh-primary-runtime'));
   assert.equal(readVerifiedPnpm(home,selected).size,447);
   assert.throws(() => readVerifiedPnpm(home,'0.2.2-rc.5'), /不匹配/);
 }

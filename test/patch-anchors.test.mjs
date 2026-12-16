@@ -89,7 +89,7 @@ test("route prompt and history changes to split modules only on verified 0.3 lay
     fs.writeFileSync(entry(name), "// sample");
   }
   for (const [version, split] of [
-    ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.1", false],
+    ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.0-rc.3", true], ["0.3.1", false],
   ]) {
     for (const name of names) fs.writeFileSync(path.join(base, name, "package.json"),
       JSON.stringify({ name: "@deepseek-ai/" + name, version }));
@@ -411,9 +411,26 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
   reset();
   setVersion('0.3.0-rc.1');
   assert.equal((await check()).status[37],'pending');
+  reset();
+  setVersion('0.3.0-rc.3');
+  assert.equal((await check()).status[37],'pending');
+  assert.equal((await apply()).applied,2);
+  assert.ok(files.every(file=>fs.readFileSync(file,'utf8').includes('[dsh-purge] subagent scope lock neutralized')));
+  assert.equal((await check()).status[37],'applied');
+  assert.deepEqual((await revertAll(base)).errors,[]);
+  reset();
+  setVersion('0.3.0-rc.1');
   const flat = path.join(base,'dsh-subagent');
   fs.cpSync(pkg,flat,{recursive:true});
   setVersion('0.3.0-rc.2');
+  assert.equal((await check()).status[37],'unmatched');
+  assert.equal((await apply()).status,'failed');
+  assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
+  assert.equal(fs.readFileSync(path.join(flat,'lib/index.js'),'utf8'),original[0]);
+  fs.rmSync(flat,{recursive:true});
+  setVersion('0.3.0-rc.2');
+  fs.cpSync(pkg,flat,{recursive:true});
+  fs.writeFileSync(path.join(flat,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh-subagent',version:'0.3.0-rc.3'}));
   assert.equal((await check()).status[37],'unmatched');
   assert.equal((await apply()).status,'failed');
   assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
@@ -425,7 +442,7 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     if (fault==='missing') fs.unlinkSync(files[1]);
     if (fault==='drift') fs.writeFileSync(files[1],original[1].replace(tail, ' unknown'));
     if (fault==='duplicate') fs.appendFileSync(files[1], original[1]);
-    if (fault==='version') setVersion('0.3.0-rc.3');
+    if (fault==='version') setVersion('0.3.0-rc.4');
     if (fault==='unreadable') { fs.unlinkSync(files[1]); fs.mkdirSync(files[1]); }
     const checkResult=await check();
     assert.equal(checkResult.status[37],'unmatched',fault);
