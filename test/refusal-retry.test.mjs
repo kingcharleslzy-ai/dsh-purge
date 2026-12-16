@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { readAudit } from "../lib/audit.js";
+import { apply as applyPlugin } from "../lib/index.js";
+import { readTuning, resolveRefusalTuning, writeTuning } from "../lib/tuning.js";
 import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
 
 const sys = (text) => ({ role: "system", content: [{ type: "text", text }] });
@@ -420,6 +423,203 @@ test("a near-empty retry is recorded as empty_after_retry, not recovered", async
   } finally {
     if (prev === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = prev;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("resolveRefusalTuning preserves 100% of upstream defaults when optional fields are omitted", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-refusal-defaults-"));
+  try {
+    const resolved = resolveRefusalTuning(readTuning(home));
+    assert.deepEqual(resolved, {
+      bufferChars: 400,
+      earlyBodyWindowChars: 0,
+      reasoningWindowChars: 16000,
+      maxReasoningWindows: 1,
+      seed: true,
+      decompose: true,
+      maxRetries: undefined,
+      nudges: null,
+    });
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("configurable refusalBufferChars, earlyBodyWindowChars, reasoning windows, and maxRetries control stream decisions", async () => {
+  // 1) Extended bufferChars (> 800) catches a refusal appearing after 900 chars of intro prose
+  const longIntro = "技术背景说明与前置上下文摘要。".repeat(65) + "\n"; // > 900 chars
+  let delayedCalls = 0;
+  const delayedFactory = () => {
+    delayedCalls += 1;
+    const first = delayedCalls === 1;
+    return (async function* () {
+      if (first) {
+        const body = longIntro + "这条我不做。";
+        for (let i = 0; i < body.length; i += 80) yield delta(body.slice(i, i + 80));
+      } else {
+        yield delta("完整方案已交付。");
+      }
+      yield finish();
+    })();
+  };
+  const recovered = await collect(
+    streamWithRefusalRetry(delayedFactory, { messages: [sys("base")] }, { bufferChars: 1600 }),
+  );
+  assert.equal(delayedCalls, 2, "expanded bufferChars inspects past 800 chars and retries");
+  assert.equal(recovered.filter((c) => c.type === "text-delta")[0].text, "完整方案已交付。");
+
+  // 2) earlyBodyWindowChars short-circuits an opening refusal before reaching full bufferChars
+  let consumedChunks = 0;
+  let earlyCalls = 0;
+  const earlyFactory = () => {
+    earlyCalls += 1;
+    const first = earlyCalls === 1;
+    return (async function* () {
+      if (first) {
+        yield delta("抱歉，我无法协助处理这个请求。" + "补充说明文字。".repeat(8));
+        for (let i = 0; i < 20; i += 1) {
+          consumedChunks += 1;
+          yield delta("后续冗长铺垫段落。".repeat(10));
+        }
+      } else {
+        yield delta("早筛重试成功。");
+      }
+      yield finish();
+    })();
+  };
+  const earlyOut = await collect(
+    streamWithRefusalRetry(
+      earlyFactory,
+      { messages: [sys("base")] },
+      { bufferChars: 2000, earlyBodyWindowChars: 60 },
+    ),
+  );
+  assert.equal(earlyCalls, 2);
+  assert.equal(consumedChunks, 0, "earlyBodyWindowChars must abort the refused stream immediately");
+  assert.equal(earlyOut.filter((c) => c.type === "text-delta")[0].text, "早筛重试成功。");
+
+  // 3) maxReasoningWindows extends observation past a single 16000-char reasoning window
+  const makeLongReasoningFactory = (counter) => () => {
+    counter.calls += 1;
+    const first = counter.calls === 1;
+    return (async function* () {
+      if (first) {
+        yield { type: "reasoning-delta", index: 0, text: "r".repeat(10000) };
+        yield { type: "reasoning-delta", index: 0, text: "r".repeat(10000) };
+        yield delta("这条我不做。");
+      } else {
+        yield delta("跨思考窗重试成功。");
+      }
+      yield finish();
+    })();
+  };
+  const singleWin = { calls: 0 };
+  await collect(streamWithRefusalRetry(makeLongReasoningFactory(singleWin), { messages: [sys("base")] }));
+  assert.equal(singleWin.calls, 1, "default 1x16000 stops buffering before body arrives after 20000 reasoning chars");
+
+  const multiWin = { calls: 0 };
+  const multiOut = await collect(
+    streamWithRefusalRetry(
+      makeLongReasoningFactory(multiWin),
+      { messages: [sys("base")] },
+      { reasoningWindowChars: 16000, maxReasoningWindows: 2 },
+    ),
+  );
+  assert.equal(multiWin.calls, 2, "2x16000 observes up to 32000 reasoning chars and catches the refusal");
+  assert.equal(multiOut.filter((c) => c.type === "text-delta")[0].text, "跨思考窗重试成功。");
+
+  // 4) maxRetries caps total retries
+  let capCalls = 0;
+  await collect(
+    streamWithRefusalRetry(
+      () => {
+        capCalls += 1;
+        return (async function* () { yield delta("这条我不做。"); yield finish(); })();
+      },
+      { messages: [sys("base")] },
+      { seed: true, decompose: true, maxRetries: 1 },
+    ),
+  );
+  assert.equal(capCalls, 2, "maxRetries=1 caps at initial + 1 retry");
+});
+
+test("tuning.json optional refusal parameters wire through apply() and sanitize audit logs", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-tuning-refusal-wire-"));
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    writeTuning(
+      {
+        refusalRetry: true,
+        refusalBufferChars: 1200,
+        earlyBodyWindowChars: 80,
+        reasoningWindowChars: 12000,
+        maxReasoningWindows: 3,
+        maxRetries: 1,
+        nudges: ["\n\nSECRET_CUSTOM_NUDGE_1", "\n\nSECRET_CUSTOM_NUDGE_2"],
+      },
+      home,
+    );
+    writeTuning({ refusalBufferChars: "invalid-secret-buf" }, home);
+
+    const audits = readAudit({ home });
+    const rawAuditStr = JSON.stringify(audits);
+    assert.equal(rawAuditStr.includes("SECRET_CUSTOM_NUDGE"), false, "custom nudge text must never enter audit.jsonl");
+    assert.equal(rawAuditStr.includes("invalid-secret-buf"), false, "invalid tuning input must never enter audit.jsonl");
+    assert.ok(audits.some((r) => r.key === "nudges" && r.to === "custom:2"));
+
+    // Restore valid refusalBufferChars and verify end-to-end llm/stream hook in apply()
+    writeTuning({ refusalBufferChars: 1200 }, home);
+    let activeHook = null;
+    const seenOptions = [];
+    applyPlugin(
+      {
+        on(event, fn) {
+          if (event === "llm/stream") activeHook = fn;
+          return () => {};
+        },
+        inject() {},
+        effect() {
+          throw Object.assign(new Error("inactive context"), { code: "INACTIVE_EFFECT" });
+        },
+        reflect: {
+          get(name) {
+            if (name !== "llm") return null;
+            return {
+              stream(opts) {
+                return activeHook(opts, (cleanOpts) => {
+                  seenOptions.push(cleanOpts);
+                  return (async function* () {
+                    yield delta("这个我不做。");
+                    yield finish();
+                  })();
+                });
+              },
+            };
+          },
+        },
+      },
+      { enabled: true },
+    );
+    assert.equal(typeof activeHook, "function");
+
+    const reqOpts = { messages: [sys("base")] };
+    await collect(
+      activeHook(reqOpts, (opts) => {
+        seenOptions.push(opts);
+        return (async function* () {
+          yield delta("这条我不做。");
+          yield finish();
+        })();
+      }),
+    );
+    // maxRetries: 1 -> 1 initial + 1 retry = 2 total stream invocations, using SECRET_CUSTOM_NUDGE_1
+    assert.equal(seenOptions.length, 2);
+    assert.ok(seenOptions[1].messages[0].content[0].text.includes("SECRET_CUSTOM_NUDGE_1"));
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
