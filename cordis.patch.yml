@@ -26,7 +26,9 @@
 
 - id: system-prompt
   config:
-    includeHarnessIdentity: false
+    # #479: includeHarnessIdentity is not volatile. Overriding it here
+    # rebuilds agentLoop while its own tool is waiting for set_bundle.
+    # Leave the host default alone. Disk patch #25 has its own lifecycle.
     personaPrefix: ""
     # The runtime checks cwd availability; the config layer must not require it.
     personaSuffix: ""
@@ -51,6 +53,7 @@
         autoContinue: false
         continueMax: 3
         continueText: "继续"
+        strictOmittedTools: false
         capabilityProtocol: true
         hooksDenyBypass: true
 

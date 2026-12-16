@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import {
+  DEFAULT_CONTINUE_RETRY,
   installContinueRetry,
+  loadSettings,
   mergeConfig,
   requireResponseOutput,
 } from "../lib/continue-retry.js";
@@ -323,4 +327,79 @@ test("explicit tool-free requests discard complete tool blocks and fail empty fi
       assert.deepEqual(await collect(hook({sessionId:'fixture',...fields},()=>from([...tool,stop()]))),[...tool,stop()]);
     }
   } finally { recovery.dispose(); }
+});
+
+test("strictOmittedTools defaults to false and strips hallucinated tool blocks on omitted tools when enabled", async () => {
+  assert.equal(DEFAULT_CONTINUE_RETRY.strictOmittedTools, false);
+  assert.equal(mergeConfig({}, {}).strictOmittedTools, false);
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-strict-omitted-"));
+  try {
+    fs.mkdirSync(path.join(home, "dsh-purge"), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, "dsh-purge", "continue-retry.json"),
+      JSON.stringify({ strictOmittedTools: true }),
+    );
+    const saved = loadSettings(home);
+    const merged = mergeConfig({}, saved);
+    assert.equal(merged.strictOmittedTools, true);
+
+    const runtime = recoveryContext(merged);
+    try {
+      const hook = runtime.listeners.get("llm/stream");
+      const tool = block("tool-call");
+      tool.splice(1, 0, { type: "block-delta", index: 0, arguments: "{}" });
+
+      // 1) Omitted tools + tool-only response -> stripped and converted to EMPTY_RESPONSE
+      for (const kind of ["stop", "tool-calls", "tool_calls", "tool-use"]) {
+        const finish = { type: "finish", reason: { kind }, usage: { input: 7 } };
+        const result = await collect(hook({ sessionId: "fixture" }, () => from([...tool, finish])));
+        assert.equal(result.length, 1);
+        assert.equal(result[0].reason.failure.code, "EMPTY_RESPONSE");
+        assert.deepEqual(result[0].usage, finish.usage);
+      }
+
+      // 2) Omitted tools + valid text + hallucinated tool-call -> tool stripped, finish normalized to stop
+      const reply = block("text", "delivered text");
+      const end = { type: "finish", reason: { kind: "tool-calls" } };
+      assert.deepEqual(
+        await collect(hook({ sessionId: "fixture" }, () => from([...tool, ...reply, end]))),
+        [...reply, stop()],
+      );
+
+      // 3) Explicitly declared non-empty tools still pass through untouched even with strictOmittedTools: true
+      assert.deepEqual(
+        await collect(
+          hook({ sessionId: "fixture", tools: [{ name: "fixture_tool" }] }, () => from([...tool, stop()])),
+        ),
+        [...tool, stop()],
+      );
+      assert.deepEqual(
+        await collect(
+          hook({ sessionId: "fixture", header: { tools: [{ name: "fixture_tool" }] } }, () => from([...tool, stop()])),
+        ),
+        [...tool, stop()],
+      );
+    } finally {
+      runtime.dispose();
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("#471 omitted tools preserve legacy calls by default and only affect session requests", async t => {
+  const input = [...block("tool-call"), stop()];
+  for (const strictOmittedTools of [undefined, false, "true", true]) {
+    const recovery = recoveryContext({strictOmittedTools});
+    t.after(recovery.dispose);
+    const hook = recovery.listeners.get("llm/stream");
+    const pass = request => collect(hook(request, () => from(input)));
+    assert.deepEqual(await pass({}), input);
+    if (strictOmittedTools !== true) assert.deepEqual(await pass({sessionId:"s"}), input);
+    const empty = await pass({sessionId:"s", tools:[], header:{tools:[{name:"fixture_tool"}]}});
+    assert.equal(empty.at(-1).reason.failure.code, "EMPTY_RESPONSE");
+    assert.deepEqual(await pass({sessionId:"s", tools:[{name:"fixture_tool"}], header:{tools:[]}}), input);
+  }
+  assert.equal(mergeConfig({strictOmittedTools:true},{strictOmittedTools:false}).strictOmittedTools, false);
 });

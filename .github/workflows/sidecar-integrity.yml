@@ -9,6 +9,8 @@ on:
       - lib/windows-runtime-repair.mjs
       - scripts/check-signed-sidecars.mjs
       - scripts/check-desktop-030.mjs
+      - test/fixtures/desktop-bundle-toggle.mjs
+      - test/fixtures/desktop-toggle-probe.mjs
       - .github/workflows/sidecar-integrity.yml
   workflow_dispatch:
 permissions:
@@ -108,6 +110,30 @@ jobs:
             Copy-Item (Join-Path $root "resources/app.asar.unpacked/lib/native/win32-x64/$name.node") $dll
             Assert-DeepSeekSignature $dll
           }
+          "QA_RUNTIME=$root/isolated-030/resources/app/dsh" >> $env:GITHUB_ENV
+      - name: Set up Node for the isolated Desktop host
+        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.3-win-x64' && matrix.channel == 'stable')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Toggle the reported and candidate packages in isolated Desktop profiles
+        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.3-win-x64' && matrix.channel == 'stable')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseline = Join-Path $env:RUNNER_TEMP 'purge-183'
+          $candidate = Join-Path $env:RUNNER_TEMP 'purge-candidate'
+          New-Item -ItemType Directory -Path $baseline, $candidate | Out-Null
+          $archive = Join-Path $baseline 'baseline.tgz'
+          curl.exe --fail --location --retry 2 --max-time 90 --output $archive https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.3/dsh-purge-community-1.8.3.tgz
+          if ($LASTEXITCODE -or (Get-FileHash $archive).Hash -ne '98cf11e562f25a119785ff61ec36fc42858494dce7c34f5be1f26640866a5e42') { throw 'Unexpected baseline' }
+          tar -xf $archive -C $baseline
+          if ($LASTEXITCODE) { throw 'Baseline extraction failed' }
+          $file = npm pack --ignore-scripts --silent --pack-destination $candidate
+          if ($LASTEXITCODE) { throw 'Candidate pack failed' }
+          tar -xf (Join-Path $candidate $file) -C $candidate
+          if ($LASTEXITCODE) { throw 'Candidate extraction failed' }
+          node test/fixtures/desktop-bundle-toggle.mjs "$env:QA_RUNTIME" "$baseline/package" "$candidate/package"
 
   deepseek-macos:
     runs-on: macos-latest
