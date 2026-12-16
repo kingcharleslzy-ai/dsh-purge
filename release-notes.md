@@ -1,3 +1,14 @@
+# 1.8.11
+
+- **按 profile「完全停用」与从停用页恢复（PR #484，合并提交 `939ea53`）**：侧栏与插件详情的状态页新增「完全停用」。停用标记保存在当前 profile（`.dsh-purge-pause.json`），先回滚当前宿主补丁，完整退出并重开 DSH 后暂停当前 profile 的运行功能与自动更新，只保留维护入口；提示词开关、个人设置、规则、预设、技能与演练台数据保留。停用页点「应用」按已保存配置重新写入补丁并加载，旧编辑框内容被忽略，只有成功才清除停用标记；停用与恢复都不自动重启。停用状态按 profile 隔离，同一安装的宿主文件仍由各 profile 共享。
+- **还原/停用失败如实报告**：还原、停用、命令与工具遇到无效备份、目标缺件、启动器错误、并发冲突或旧后端 HTTP 200 但带失败项时返回失败与具体路径/原因，不再把部分完成当成功；中断的停用保留停用标记，避免下次启动自动重写宿主。新增 `lib/pause-state.mjs`、`lib/restore-host.mjs` 与面板状态页/Apply 流程，相关 UI 同步到 `client.js`。
+- **修复会话内切换插件卡死（#479）**：Purge 不再通过 `cordis.patch.yml` 覆盖非动态的 `includeHarnessIdentity`，避免宿主重建 systemPrompt/agentLoop 时与会话内 `set_bundle` 相互等待；保留动态配置、磁盘补丁 #25、用户设置与原有退出流程。未应用 #25 的环境沿用宿主身份设置。CI 在官方隔离 rc.2/rc.3 Desktop Host 上做真实 HMR/关闭回归。
+- **源码布局目标识别（#455）**：按源码树实际布局定位模块，兼容旧路径，按真实路径去重符号链接；普通安装旁的同名目录与越界链接不会被新增回退路径选中。
+- **附件/工具/辅助轮次保护（#469）**：`refusal-retry` 对以结构化输入、工具消息或辅助消息结尾的请求原样透传一次，不改写旧消息、不重复发送，避免丢失附件。
+- **可选严格模式（#471）**：新增 `strictOmittedTools`（默认 `false`，保持旧宿主行为）。仅在确认适配器“省略工具列表=没有工具”时，可在 `$DSH_HOME/dsh-purge/continue-retry.json` 设为 `true`；此时仅在请求与请求头都未提供工具列表时滤除无效工具调用，保留正文与用量，显式空列表/非空列表语义不变。
+- **#54 自检证据与 Windows 安装器诊断（#476、#473）**：#54 单独核验原文件与备份，确认无工作不计入分母、证据不足时 selfcheck 说明原因；Windows 官方安装器区分助手缺失、启动后无日志、日志存在与读取异常，保持现有执行策略、签名与摘要检查。
+- **测试**：单测、面板 UI、文档、Electron 诊断与维护检查；新增 `test/monorepo-target-paths.test.mjs` 并接入 `npm test`，补强 `continue-retry`、`refusal-retry`、`opt-in-patches`、`selfcheck`、`official-installer`、HTTP/host fence 与 UI 测试。本地 `npm test` **987 tests / 948 pass / 0 fail / 39 skipped**，`smoke` 432 files 通过。
+
 # 1.8.10
 
 - **适配 DSH 0.3.0-rc.3（PR #481）**：`dsh.compatibility.dshReleases` 新增 `0.3.0-rc.3: compatible`；兼容判定、会话/子代理分包定位与桌面 CLI/pnpm 清单识别 rc.3，不推定后续版本兼容。
