@@ -51,6 +51,7 @@
         autoContinue: false
         continueMax: 3
         continueText: "继续"
+        strictOmittedTools: false
         capabilityProtocol: true
         hooksDenyBypass: true
 
