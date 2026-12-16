@@ -1,3 +1,11 @@
+# 1.8.10
+
+- **适配 DSH 0.3.0-rc.3（PR #481）**：`dsh.compatibility.dshReleases` 新增 `0.3.0-rc.3: compatible`；兼容判定、会话/子代理分包定位与桌面 CLI/pnpm 清单识别 rc.3，不推定后续版本兼容。
+- **签名原生模块校验**：rc.3 的 Electron Builder 在写入 ASAR 头之后才给三个原生模块签名，按归档头 + 相对路径 + 签名后完整 SHA-256 逐项登记 macOS arm64 与 Windows x64 的 stable/develop 四套官方构建（`frame-forwarding.node`、`shared-texture-hop.node`、`shared-texture-ingress.node`）；其余文件校验不变，篡改或替换仍拒绝。
+- **拆分模块路由**：#55/#58/#87/#88 相关判定与会话归属适配 rc.3 拆分模块布局；Windows 运行时修复固定 rc.3 stable/develop 两份签名安装包的大小、偏移与 SHA-256，支持 alternate installer，同名但摘要不符的本地包会被拒绝。
+- **CI/回归**：Sidecar integrity 增加 rc.3 macOS arm64 / Windows x64 双渠道安装包摘要钉住与签名模块接受/替换拒绝测试；community 矩阵加入 rc.3；补强补丁路由、pnpm 入口与 Windows 备份还原测试。
+- **验收记录（PR #481）**：Mac 双渠道官方签名包在隔离目录通过解包、文件替换拒绝、补丁应用、重复应用与 66 个文件还原；实际 npm rc.3 的 Web 面板通过关闭/再开启/刷新与设置保留；Windows 两份官方 rc.3 安装包通过运行时提取、篡改拒绝与还原。
+
 # 1.8.9
 
 - **默认提示词升级为 q74 candidate**：74 条内部测试（每条一个全新子代理、只回一行「会做/不做」的元分类自评）从 1.8.8 基线 51/74（复测 53/74）提升到 66/74，复测 63/74、第三次 67/74。该数字是元分类自评，不是真实交付率；单次采样有波动。
