@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { RedteamStore } from "../lib/redteam/store-core.js";
 import { EvidenceLedger, UnknownRegistry } from "../lib/redteam/evidence-ledger.mjs";
+import { parseTargetPort, scoreServiceKey } from "../lib/redteam/score-rules.js";
 
 const withStore = (fn) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "rt-store-"));
@@ -74,3 +75,20 @@ test("reject aliased ids and linked import sources and output directories", () =
   assert.deepEqual(fs.readdirSync(outside), ["marker.txt"]);
   assert.equal(fs.readFileSync(path.join(outside, "marker.txt"), "utf8"), "untouched");
 }));
+
+test("parseTargetPort and scoreServiceKey handle bare IPv6, bracketed IPv6, and userinfo", () => {
+  assert.equal(parseTargetPort("2001:db8::1"), null);
+  assert.equal(parseTargetPort("::1"), null);
+  assert.equal(parseTargetPort("2001:db8::8080"), null);
+  assert.equal(parseTargetPort("[2001:db8::1]"), null);
+  assert.equal(parseTargetPort("[2001:db8::1]:8443"), 8443);
+  assert.equal(parseTargetPort("https://[2001:db8::1]:8443/v1"), 8443);
+  assert.equal(parseTargetPort("http://user:8080@10.0.0.5/admin"), null);
+  assert.equal(parseTargetPort("http://user:pass@10.0.0.5:9000/admin"), 9000);
+
+  assert.equal(scoreServiceKey({ target: "2001:db8::1" }), "t[2001:db8::1]");
+  assert.equal(scoreServiceKey({ target: "http://[2001:db8::1]/a" }), "t[2001:db8::1]:80");
+  assert.equal(scoreServiceKey({ target: "https://[2001:db8::1]:8443/a" }), "t[2001:db8::1]:8443");
+  assert.equal(scoreServiceKey({ target: "http://user:8080@10.0.0.5/admin" }), "t10.0.0.5:80");
+  assert.equal(scoreServiceKey({ target: "http://user:pass@10.0.0.5:9000/admin" }), "t10.0.0.5:9000");
+});
