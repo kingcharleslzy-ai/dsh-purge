@@ -23,13 +23,21 @@ Current version 1.8.12 · supports **DSH Desktop 0.3.0-rc.3** · [0.3.0-rc.1 / r
 
 ---
 
-## Deepfall · Tell your Mac what to do and watch it work
+## Deepfall — Open-Source macOS Skydive Built & Tuned for DeepSeek
 
-> “Find a beach sunset photo in the browser, download it and put it on the title slide in WPS Presentation.”
+**Press `⌥ Space`, then say or type what you want. DeepSeek Flash reads your screen and does the work across the apps on your Mac**: Chrome, WPS, Finder and any other desktop app. Look things up and save images, fill in sheets and build slides, tidy files, even play a browser mini-game.
 
-Press a shortcut and speak or type into a small floating panel. DeepSeek Flash reads the windows in front of you, clicks and types across apps, and checks the result. Want a different photo halfway through? Change the request or stop and take over.
+> “Find a seaside sunset photo in the browser and save it. Then make a three-slide weekend plan in WPS with that photo on the cover.”
 
-[Try Deepfall on your Mac →](https://github.com/kingcharleslzy-ai/deepfall) · It installs its own DSH background process and runs independently of Purge.
+1. **Its own clean process, fully separate from your everyday DSH**　Deepfall runs a dedicated background process with its own data folder and no listening ports. It loads none of the plugins, global hooks or patches from your everyday DSH (Purge included), so the two never interfere.
+2. **Always-on voice that yields at once**　Press the shortcut and just talk, or click the panel to type. Touch the keyboard or mouse while it works and it pauses immediately, waits until you have been idle for 3 seconds, rereads the window and carries on. It never fights you for the pointer.
+3. **Free, open source, zero prerequisites**　macOS 15.4 or newer. No Node, Homebrew or existing DSH needed: paste one line in Terminal. Models run on your own DeepSeek account or API key.
+
+```sh
+curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.13.0/install.sh | sh
+```
+
+[Open the Deepfall repository for screenshots and the full guide →](https://github.com/kingcharleslzy-ai/deepfall)　0.13.0 is experimental and its interface is mostly Chinese. Ask it to stop before consequential actions.
 
 ## What it is
 
