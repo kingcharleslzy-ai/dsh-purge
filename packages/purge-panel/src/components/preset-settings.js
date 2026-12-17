@@ -254,7 +254,7 @@ export function PresetSettings({ active, onStatus }) {
             h(
               "p",
               null,
-              "保存会保留现有桌面外壳修复，并还原其他已核实的共享改动。仅勾选的会话使用 Purge。无法按会话区分的功能沿用 DSH 原生行为。",
+              "保存会保留已有桌面外壳修复，还原其他已核实的共享改动。审批、沙箱和共享工具沿用 DSH 设置。使用独占提示词的预设（complete）仍使用自己的提示词。",
             ),
             h(
               "p",
@@ -326,6 +326,13 @@ export function PresetSettings({ active, onStatus }) {
                 null,
                 h("strong", null, row.name),
                 row.name !== row.id && h("code", null, row.id),
+                allow &&
+                  row.completeObserved &&
+                  h(
+                    "div",
+                    { className: "dshpp-scope-muted" },
+                    "本次运行中检测到独占提示词，DSH 仅提交了预设原文。",
+                  ),
               ),
               row.isDefault && h("span", { className: "dshpp-chip" }, "默认"),
               row.broken &&

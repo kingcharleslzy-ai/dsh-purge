@@ -109,6 +109,12 @@ window.testEntries = async () => {
     "sidebar → bundle",
   );
   if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  if (
+    !document
+      .querySelector("#bundle .dshpp-presets")
+      .textContent.includes("检测到独占提示词")
+  )
+    throw Error("missing complete preset explanation");
   preset("bundle", "play").click();
   await until(() => !button("bundle", "保存并生效").disabled, "save on bundle");
   button("bundle", "保存并生效").click();

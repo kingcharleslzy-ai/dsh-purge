@@ -62,6 +62,7 @@ const server = createServer(async (req, res) => {
         assert.equal(base, JSON.stringify(scope));
         assert.equal(presetMode, "allowlist");
         scope = { ...scope, presetMode, includePresets };
+        presets.find((row) => row.id === "work").completeObserved = true;
         if (presets.length === 2) presets.push({ id: "new", name: "新建" });
       }
       return send(

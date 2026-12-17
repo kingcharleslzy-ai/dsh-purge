@@ -11149,7 +11149,7 @@ function PresetSettings({ active, onStatus }) {
         h(
           "p",
           null,
-          "\u4FDD\u5B58\u4F1A\u4FDD\u7559\u73B0\u6709\u684C\u9762\u5916\u58F3\u4FEE\u590D\uFF0C\u5E76\u8FD8\u539F\u5176\u4ED6\u5DF2\u6838\u5B9E\u7684\u5171\u4EAB\u6539\u52A8\u3002\u4EC5\u52FE\u9009\u7684\u4F1A\u8BDD\u4F7F\u7528 Purge\u3002\u65E0\u6CD5\u6309\u4F1A\u8BDD\u533A\u5206\u7684\u529F\u80FD\u6CBF\u7528 DSH \u539F\u751F\u884C\u4E3A\u3002"
+          "\u4FDD\u5B58\u4F1A\u4FDD\u7559\u5DF2\u6709\u684C\u9762\u5916\u58F3\u4FEE\u590D\uFF0C\u8FD8\u539F\u5176\u4ED6\u5DF2\u6838\u5B9E\u7684\u5171\u4EAB\u6539\u52A8\u3002\u5BA1\u6279\u3001\u6C99\u7BB1\u548C\u5171\u4EAB\u5DE5\u5177\u6CBF\u7528 DSH \u8BBE\u7F6E\u3002\u4F7F\u7528\u72EC\u5360\u63D0\u793A\u8BCD\u7684\u9884\u8BBE\uFF08complete\uFF09\u4ECD\u4F7F\u7528\u81EA\u5DF1\u7684\u63D0\u793A\u8BCD\u3002"
         ),
         h(
           "p",
@@ -11208,7 +11208,12 @@ function PresetSettings({ active, onStatus }) {
               "div",
               null,
               h("strong", null, row.name),
-              row.name !== row.id && h("code", null, row.id)
+              row.name !== row.id && h("code", null, row.id),
+              allow && row.completeObserved && h(
+                "div",
+                { className: "dshpp-scope-muted" },
+                "\u672C\u6B21\u8FD0\u884C\u4E2D\u68C0\u6D4B\u5230\u72EC\u5360\u63D0\u793A\u8BCD\uFF0CDSH \u4EC5\u63D0\u4EA4\u4E86\u9884\u8BBE\u539F\u6587\u3002"
+              )
             ),
             row.isDefault && h("span", { className: "dshpp-chip" }, "\u9ED8\u8BA4"),
             row.broken && h("span", { className: "dshpp-scope-muted" }, row.broken)

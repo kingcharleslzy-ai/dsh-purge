@@ -17,6 +17,7 @@ const native=new Context();
 const scoped=new Context();
 const cfg={enabled:true, presetMode:'allowlist',includePresets:['work'],capabilityProtocol:false};
 const sentinel='Fixture personal instruction.';
+const diagnostics={};
 try {
   await writeFile(path.join(home,'prompt-inject.md'),sentinel);
   for(const root of [native,scoped]){
@@ -49,7 +50,7 @@ try {
   await scoped.plugin({name:'selection-test',inject:['systemPrompt'],apply(ctx){
     registerPromptSections(ctx,cfg);
     installPresetSessionHooks(ctx,cfg);
-    installIdentityOverride(ctx,cfg);
+    installIdentityOverride(ctx,cfg,diagnostics);
   }});
   await new Promise(resolve=>setImmediate(resolve));
   // Stop even native requests before snapshotting or uploading any events.
@@ -72,9 +73,12 @@ try {
     await scoped.waterfall('agent/request',{agent},async()=>({}));
     assert.deepEqual(session.deriveMessages(),id==='work'?[user]:[marker,user]);
   }
-  async function compare(id,child=false) {
+  function contextWithPreset(id,child=false) {
     const session={header:{agentPreset:id,...(child?{origin:'subagent',parentSession:'parent'}:{})},surface:{nodes:[],systemNodes:[]}};
-    const c={session,agent:{session}};
+    return {session,agent:{session}};
+  }
+  async function compare(id,child=false) {
+    const c=contextWithPreset(id,child);
     const actual=await scoped.systemPrompt.assemble(c);
     const baseline=await native.systemPrompt.assemble(c);
     if(id==='work' && cfg.includePresets.length){
@@ -97,7 +101,14 @@ try {
   cfg.includePresets=[];
   await compare('work');
   for (const root of [native,scoped]) root.systemPrompt.section({name:'fixture:complete',order:1,complete:true,text:'Original complete preset'});
+  cfg.includePresets=['work'];
   await compare('new');
+  const complete=await scoped.systemPrompt.assemble(contextWithPreset('work'));
+  assert.equal(renderPrompt(complete),renderPrompt(await native.systemPrompt.assemble(contextWithPreset('work'))));
+  const admitted=JSON.stringify(complete.systemUpdates(false));
+  assert.ok(admitted.includes('Original complete preset'));
+  assert.ok(!admitted.includes(sentinel));
+  assert.deepEqual([...diagnostics.completePresets],['work']);
   console.log('PASS: empty list, new and unselected presets, native rendered prompt, sections and session updates, interleaved agents, log exclusions, timed questions and rewind marker');
 } finally {
   await scoped.fiber.dispose();
