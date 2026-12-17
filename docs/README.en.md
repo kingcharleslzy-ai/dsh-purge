@@ -23,9 +23,13 @@ Current version 1.8.12 · supports **DSH Desktop 0.3.0-rc.3** · [0.3.0-rc.1 / r
 
 ---
 
-## Companion plugin · [DSH-Spicy](https://github.com/kingcharleslzy-ai/DSH-Spicy)
+## Deepfall · Tell your Mac what to do and watch it work
 
-Create NSFW portraits and illustrations of fictional adults with Qwen Image 2.1. Use a portrait as a MiniMax H3 reference for a shot with sound, or have your agent storyboard, review and edit a multi-shot film on your own hardware. [Open the DSH-Spicy GitHub repository](https://github.com/kingcharleslzy-ai/DSH-Spicy).
+> “Find a beach sunset photo in the browser, download it and put it on the title slide in WPS Presentation.”
+
+Press a shortcut and speak or type into a small floating panel. DeepSeek Flash reads the windows in front of you, clicks and types across apps, and checks the result. Want a different photo halfway through? Change the request or stop and take over.
+
+[Try Deepfall on your Mac →](https://github.com/kingcharleslzy-ai/deepfall) · It installs its own DSH background process and runs independently of Purge.
 
 ## What it is
 

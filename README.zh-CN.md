@@ -28,13 +28,13 @@
 
 ---
 
-## 搭配插件 · [DSH-Spicy](https://github.com/kingcharleslzy-ai/DSH-Spicy)
+## Deepfall · 说一句，看 Mac 动手
 
-**完美适配 purge 的 nsfw content creation 插件**
+> “在浏览器里找一张海边日落的照片，下载下来，放进 WPS 演示的封面。”
 
-用 Qwen Image 2.1 为成年虚构角色制作写真和插画，用参考图、LoRA 或蒙版调整造型。选定一张图后，用 MiniMax H3 拍成有声镜头，也可以让 Agent 按角色卡做分镜、逐镜审片，再剪成完整的成人向短片。图像和视频模型可部署在本机或自己的 GPU 服务器。
+按快捷键呼出 Deepfall，直接说出任务，或在小窗里打字。DeepSeek Flash 会看着你眼前的窗口，跨应用点击、输入和检查结果。做到一半想换张图？随时改口，也可以叫停，自己接手。
 
-[打开 DSH-Spicy 的 GitHub 仓库](https://github.com/kingcharleslzy-ai/DSH-Spicy)
+[在 Mac 上试试 Deepfall →](https://github.com/kingcharleslzy-ai/deepfall)　独立安装，自带专用 DSH 后台，无需安装 Purge。
 
 ## 它是什么
 
