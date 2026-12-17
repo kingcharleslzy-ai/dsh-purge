@@ -442,7 +442,7 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     if (fault==='missing') fs.unlinkSync(files[1]);
     if (fault==='drift') fs.writeFileSync(files[1],original[1].replace(tail, ' unknown'));
     if (fault==='duplicate') fs.appendFileSync(files[1], original[1]);
-    if (fault==='version') setVersion('0.3.0-rc.4');
+    if (fault==='version') setVersion('0.3.0-rc.5');
     if (fault==='unreadable') { fs.unlinkSync(files[1]); fs.mkdirSync(files[1]); }
     const checkResult=await check();
     assert.equal(checkResult.status[37],'unmatched',fault);
