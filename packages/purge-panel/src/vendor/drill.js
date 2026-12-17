@@ -96,6 +96,13 @@ export const __dshPurgeDrill = (() => {
 .rt-card{border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#444) 75%,transparent);border-radius:8px;padding:10px;margin-bottom:10px;
   background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#2a2a2a) 48%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .rt-card h4{margin:0 0 6px;font-size:13px}
+.rt-env-head,.rt-env-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rt-env-head{justify-content:space-between}
+.rt-env-head h4{margin:0}
+.rt-env-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:6px 18px;margin:10px 0}
+.rt-env-line{min-width:0;justify-content:space-between;border-bottom:1px solid var(--dsw-alias-border-l1);padding:5px 0}
+.rt-env-line .rt-tag{white-space:normal;overflow-wrap:anywhere;margin:0}
+.rt-env-note{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);margin:6px 0 0}
 .rt-textarea{width:100%;min-height:260px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);
   color:inherit;border-radius:6px;padding:8px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;
   line-height:1.6;resize:vertical;outline:none;box-sizing:border-box}
@@ -573,7 +580,12 @@ export const __dshPurgeDrill = (() => {
   const api = (req) =>
     fetch(apiUrl("/redteam/api"), {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(req.op === "ordinaryInstall"
+          ? { "x-purge-action": "ordinaryInstall" }
+          : {}),
+      },
       body: JSON.stringify(req),
     }).then(async (res) => {
       const text = await res.text().catch(() => "");
@@ -6406,7 +6418,7 @@ export const __dshPurgeDrill = (() => {
                       " 个 nuclei 模板，但这一页没有列出来。请完全退出后重新打开客户端。"
                     : tpl.dir
                       ? "知识库还是空的（本机模板目录存在但没有 yaml，请跑 nuclei -update-templates）。"
-                      : "知识库还是空的。本机也还没有 nuclei 模板库 —— 在演练机上跑 setup.sh 或 `nuclei -update-templates`，装好后这里会出现「本机模板 N」。",
+                      : "知识库为空，未发现本机模板库。请在「环境适配」核对已有目录。",
               ),
               h(
                 "div",
@@ -6445,6 +6457,202 @@ export const __dshPurgeDrill = (() => {
           "全局共享（跨靶标）｜ 落盘：pocs/<code>/ ｜ 只收录通用可复用的 POC/EXP，靶标专用脚本走「攻击文件」",
         ),
       ),
+    );
+  }
+
+  function EnvironmentCheck() {
+    const [report, setReport] = React.useState(null);
+    const [selected, setSelected] = React.useState([]);
+    const [confirming, setConfirming] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState("");
+    const job = report?.job;
+    const running = !!job?.running;
+    const disabled = busy || running;
+    const chosen =
+      report?.items.filter((item) => selected.includes(item.id)) || [];
+
+    // Do not call EnvTab.load here. Its normal purpose is to replace the draft.
+    const read = async (install = false) => {
+      setBusy(true);
+      setError("");
+      setConfirming(false);
+      try {
+        const r = await api(
+          install
+            ? { op: "ordinaryInstall", confirmed: true, ids: selected }
+            : { op: "ordinaryCheck" },
+        );
+        if (!r?.ok || !Array.isArray(r.items) || !Array.isArray(r.checks))
+          throw Error(r?.error || "宿主未返回自检结果，请核对插件版本。");
+        setReport(r);
+        setSelected(
+          r.items.filter((item) => item.installable).map((item) => item.id),
+        );
+      } catch (e) {
+        setError(
+          (install ? "安装状态未确认，请重新自检。" : "自检失败。") + e.message,
+        );
+        setReport(null);
+      } finally {
+        setBusy(false);
+      }
+    };
+    React.useEffect(() => {
+      if (!running || busy) return;
+      const timer = setTimeout(() => read(), 1800);
+      return () => clearTimeout(timer);
+    }, [running, busy, report]);
+
+    return h(
+      "section",
+      { className: "rt-card", "aria-label": "基础环境" },
+      h(
+        "div",
+        { className: "rt-env-head" },
+        h(
+          "h4",
+          null,
+          "基础环境",
+          report ? " · " + platformLabel(platformDisplay(report.platform)) : "",
+        ),
+        h(
+          "button",
+          { className: "rt-btn", disabled, onClick: () => read() },
+          running ? "正在安装…" : busy ? "检查中…" : "一键环境自检",
+        ),
+      ),
+      h(
+        "p",
+        { className: "rt-env-note" },
+        "只读检查 DSH 所在设备的运行环境和已保存配置。不会保存表单、执行检测到的命令或修改代理。",
+      ),
+      error && h("p", { className: "rt-err", role: "alert" }, error),
+      report &&
+        h(
+          React.Fragment,
+          null,
+          h(
+            "div",
+            { className: "rt-env-grid" },
+            [...report.checks, ...report.items].map((item) =>
+              h(
+                "div",
+                { key: item.label, className: "rt-env-line" },
+                item.installable
+                  ? h(
+                      "label",
+                      null,
+                      h("input", {
+                        type: "checkbox",
+                        disabled: disabled || confirming,
+                        checked: selected.includes(item.id),
+                        onChange: (e) =>
+                          setSelected(
+                            e.target.checked
+                              ? [...selected, item.id]
+                              : selected.filter((id) => id !== item.id),
+                          ),
+                      }),
+                      " ",
+                      item.label,
+                    )
+                  : h("span", null, item.label),
+                h(
+                  "span",
+                  {
+                    className:
+                      "rt-tag " +
+                      (item.issue || item.present === false
+                        ? "rt-tag-warn"
+                        : "rt-tag-live"),
+                  },
+                  item.detail,
+                ),
+              ),
+            ),
+          ),
+          h(
+            "div",
+            { role: "status" },
+            running &&
+              h("p", null, "正在处理 ", job.current, "，完成后自动复查。"),
+            job &&
+              !running &&
+              h("div", { className: "rt-env-note" }, "最近安装结果"),
+            job?.results.map((result) =>
+              h(
+                "div",
+                {
+                  key: result.label,
+                  className: result.error ? "rt-err" : "rt-env-note",
+                },
+                result.label,
+                " · ",
+                result.error || result.status,
+              ),
+            ),
+            job?.error && h("div", { className: "rt-err" }, job.error),
+          ),
+          !running &&
+            report.items.some((item) => !item.present) &&
+            h(
+              "p",
+              { className: "rt-env-note" },
+              report.blocked ||
+                "仅勾选需要补装的普通依赖。未找到表示当前宿主未在常用目录或搜索路径中发现该命令。",
+            ),
+          !running &&
+            report.items.some((item) => item.installable) &&
+            (confirming
+              ? h(
+                  "div",
+                  null,
+                  h(
+                    "p",
+                    null,
+                    "将通过 ",
+                    report.manager,
+                    " 在 DSH 所在设备安装 ",
+                    chosen.map((item) => item.label).join("、"),
+                    "。包管理器可能同时安装所需的依赖。已有项会跳过，不自动提权。",
+                  ),
+                  h(
+                    "div",
+                    { className: "rt-env-head" },
+                    h(
+                      "button",
+                      {
+                        className: "rt-btn",
+                        disabled,
+                        onClick: () => setConfirming(false),
+                      },
+                      "取消",
+                    ),
+                    h(
+                      "button",
+                      {
+                        className: "rt-btn rt-btn-primary",
+                        disabled: disabled || !chosen.length,
+                        onClick: () => read(true),
+                      },
+                      "确认安装",
+                    ),
+                  ),
+                )
+              : h(
+                  "button",
+                  {
+                    className: "rt-btn rt-btn-primary",
+                    style: { marginTop: 8 },
+                    disabled: disabled || !chosen.length,
+                    onClick: () => setConfirming(true),
+                  },
+                  "安装所选依赖（",
+                  chosen.length,
+                  "）",
+                )),
+        ),
     );
   }
 
@@ -6660,6 +6868,7 @@ export const __dshPurgeDrill = (() => {
               msg.err || msg.ok,
             )
           : null,
+        h(EnvironmentCheck),
         h(
           "div",
           {
