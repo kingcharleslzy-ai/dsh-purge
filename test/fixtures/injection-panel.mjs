@@ -145,9 +145,9 @@ try {
   await boxes.first().check();
 
   const saved=page.waitForResponse(r=>r.url().endsWith('/dsh-purge/presets') && r.request().method()==='POST');
-  await mode('保存范围').click();
+  await mode('保存并生效').click();
   const result=await saved;
-  assert.equal(result.status(),200);
+  assert.equal(result.status(),200,result.ok()?'':(await result.text()).slice(0,300));
   assert.deepEqual((await result.json()).config.includePresets,[id]);
   await page.reload();
   await openPanel();

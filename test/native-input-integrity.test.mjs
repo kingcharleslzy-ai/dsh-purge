@@ -130,3 +130,17 @@ test('#445 concurrent native assemblies suppress only their own nested event, ne
     assert.deepEqual(seen,[a,b,a]);
   } finally {dispose();}
 });
+
+test('only selected presets report missing message content before committing a turn',async()=>{
+  const ctx=scope();
+  installMnemonMessageStrip(ctx,{presetMode:'allowlist',includePresets:['work']});
+  try {
+    const step=ctx.hooks.get('agent/pre-step');
+    const input={kind:'enter',messages:[{source:{kind:'user'},id:'sensitive'}]};
+    for(const id of ['new',undefined]) assert.equal(await step({session:{header:{agentPreset:id}}},async()=>input),input);
+    const selected={agent:{session:{header:{agentPreset:'work'}}}};
+    await assert.rejects(step(selected,async()=>input),e=>e.code==='PURGE_MISSING_MESSAGE_CONTENT'&&!e.message.includes('sensitive'));
+    const reject={kind:'reject',reason:'fixture'};
+    assert.equal(await step(selected,async()=>reject),reject);
+  } finally {ctx.dispose();}
+});

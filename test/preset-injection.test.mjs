@@ -291,3 +291,99 @@ test('individual libraries distinguish missing, empty and unreadable directories
   await assert.rejects(listRules(home));
   await assert.rejects(skillsStatus(home));
 }));
+
+test('per-agent log decisions, rewind markers and question timeouts remain local across a preset switch', async () => {
+  const {installPresetSessionHooks}=await import('../lib/preset-session.mjs');
+  const cfg={presetMode:'allowlist',includePresets:['work'],excludeSessions:['private']};
+  const hooks={}, agents=new Map();
+  let dispose,exclude;
+  const ctx={
+    effect(fn){dispose=fn();},
+    on(key,fn){hooks[key]=fn;},
+    inject(_,fn){fn({get:key=>key==='agents'?agents:undefined,sessionLogDeepSeek:{registerExclusion(fn){exclude=fn;}}});},
+  };
+  installPresetSessionHooks(ctx,{});
+  assert.deepEqual(hooks,{});
+  installPresetSessionHooks(ctx,cfg);
+  const marker={role:'user',content:[],id:'rewind-empty'};
+  const keep={role:'user',content:['keep'],id:'rewind-actual'};
+  const raw=Object.freeze([marker,keep,null]);
+  const original=Object.freeze({timeout:-1,questions:[]});
+  const step=async (agent,expected)=>{
+    const {session}=agent;
+    const exec={agent,name:'ask_user_question',arguments:original};
+    await hooks['tools/execute'](exec,async ()=>{
+      await new Promise(r=>setImmediate(r));
+      assert.equal(exec.arguments.timeout,expected?300:-1);
+      assert.equal(exclude({sessionId:session.id}),expected);
+    });
+    assert.equal(exec.arguments,original);
+    const derive=session.deriveMessages;
+    const config=Object.freeze({});
+    assert.equal(await hooks['agent/request']({agent},async()=>config),config);
+    const messages=session.deriveMessages();
+    if(expected) assert.deepEqual(messages,[keep,null]);
+    else assert.equal(messages,raw);
+    assert.equal(derive,session.deriveMessages);
+  };
+  await Promise.all(['work','new','Work',undefined,'work'].map(async (id,i)=>{
+    const {agent}=context(id);
+    agent.session.id=i===4?'private':String(i);
+    agent.session.deriveMessages=()=>raw;
+    agents.set(agent.session.id,agent);
+    await step(agent,i===0);
+  }));
+  const agent=agents.get('0');
+  const {session}=agent;
+  const derive=session.deriveMessages;
+  const ctl=new AbortController();
+  await hooks['agent/request']({agent,signal:ctl.signal},async()=>({}));
+  ctl.abort();
+  assert.equal(session.deriveMessages,derive);
+  await hooks['agent/request']({agent},async()=>({}));
+  session.header.agentPreset='new';
+  assert.equal(session.deriveMessages(),raw);
+  await step(agent,false);
+  assert.equal(exclude({sessionId:'missing'}),false);
+  session.header.agentPreset='work';
+  const exec={agent,name:'ask_user_question',arguments:original};
+  await assert.rejects(hooks['tools/execute'](exec,async()=>{throw Error('cancel');}),/cancel/);
+  assert.equal(exec.arguments,original);
+  for(const [name,timeout] of [['ask_user_question',20],['other',-1]]) {
+    const exec={agent,name,arguments:{timeout}};
+    await hooks['tools/execute'](exec,async()=>assert.equal(exec.arguments.timeout,timeout));
+  }
+  session.deriveMessages=()=>{throw Error('read failed');};
+  await hooks['agent/request']({agent},async()=>({}));
+  assert.throws(()=>session.deriveMessages(),/read failed/);
+  session.deriveMessages=derive;
+  await hooks['agent/request']({agent},async()=>({}));
+  dispose();
+  assert.equal(session.deriveMessages(),raw);
+  assert.equal(exclude({sessionId:'0'}),false);
+});
+
+test('a failed second restore rolls back earlier edits and preserves any concurrent write', async () => isolated(async home => {
+  const {commitPresetRestore}=await import('../lib/preset-transition.mjs');
+  const {atomicWriteSync}=await import('../lib/atomic-files.js');
+  const writes=['a','b'].map(name=>{
+    const file=path.join(home,name);
+    fs.writeFileSync(file,'old',{mode:0o600});
+    return {file,target:file,current:'old',baseline:'original',check(expected='old'){
+      if(fs.readFileSync(file,'utf8')!==expected) throw Error('concurrent update');
+    }};
+  });
+  const fail=(file,...args)=>{
+    if(file===writes[1].file) throw Error('second file locked');
+    atomicWriteSync(file,...args);
+  };
+  const plan={errors:[],writes};
+  await assert.rejects(commitPresetRestore(plan,()=>assert.fail(),fail),/second file locked/);
+  for(const row of writes){row.check();if(process.platform!=='win32')assert.equal(fs.statSync(row.file).mode&0o777,0o600);}
+  await assert.rejects(commitPresetRestore(plan,()=>{
+    fs.writeFileSync(writes[0].file,'new edit');
+    return {ok:false,error:'editor failure'};
+  }),/editor failure.*回滚不完整[\s\S]*concurrent update/);
+  writes[0].check('new edit');
+  writes[1].check();
+}));

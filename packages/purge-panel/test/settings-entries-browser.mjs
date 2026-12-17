@@ -56,7 +56,9 @@ const server = createServer(async (req, res) => {
     }
     if (req.url === "/dsh-purge/presets") {
       if (req.method === "POST") {
-        const { base, presetMode, includePresets } = JSON.parse(body);
+        const { base, presetMode, includePresets, applyScope } =
+          JSON.parse(body);
+        assert.equal(applyScope, true);
         assert.equal(base, JSON.stringify(scope));
         assert.equal(presetMode, "allowlist");
         scope = { ...scope, presetMode, includePresets };
@@ -67,6 +69,14 @@ const server = createServer(async (req, res) => {
         JSON.stringify({
           ok: true,
           config: scope,
+          transition: {
+            restored:
+              req.method === "POST" && scope.includePresets.length === 1
+                ? 2
+                : 0,
+            surface: "desktop",
+          },
+          restart_required: scope.presetMode === "allowlist",
           presets,
           base: JSON.stringify(scope),
         }),
