@@ -817,7 +817,7 @@
 
 .dshpp-switches {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: 12px;
 }
@@ -1111,7 +1111,7 @@
 }
 
 /* 补丁明细改成常显区块（不再是折叠壳） */
-.dshpp-fold.is-open {
+.dshpp-patch-details {
   display: block;
 }
 .dshpp-fold-t {
@@ -1307,4 +1307,139 @@
   font-size: 11px;
   color: var(--dshpp-mute);
   letter-spacing: 0.01em;
+}
+
+.dshpp-scope-head,
+.dshpp-scope-toolbar,
+.dshpp-scope-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dshpp-scope-head {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.dshpp-scope-body {
+  min-width: 0;
+}
+.dshpp-scope-muted {
+  color: var(--dshpp-mute);
+  font-size: 13px;
+}
+.dshpp-scope-ok {
+  color: var(--dshpp-ok);
+  margin: 0 0 10px;
+}
+.dshpp-scope-info {
+  border-radius: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--dshpp-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--dshpp-accent) 5%, transparent);
+  margin: 12px 0;
+}
+.dshpp-scope-info p {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.dshpp-scope-info button {
+  margin-top: 6px;
+}
+.dshpp-scope-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  background: var(--dshpp-bg-2);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--dshpp-line);
+}
+.dshpp-scope-modes button {
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dshpp-mute);
+  font: inherit;
+  padding: 8px 2px;
+  cursor: pointer;
+}
+.dshpp-scope-modes button:hover,
+.dshpp-scope-row:hover {
+  background: var(--dshpp-bg-2);
+}
+.dshpp-scope-modes button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--dshpp-accent);
+  background: color-mix(in srgb, var(--dshpp-accent) 10%, transparent);
+}
+.dshpp-scope-toolbar {
+  margin: 22px 0 10px;
+}
+.dshpp-scope-toolbar input {
+  margin-left: auto;
+  color: inherit;
+  font: inherit;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--dshpp-line);
+  background: transparent;
+  min-width: 0;
+}
+.dshpp-scope-list {
+  border: 1px solid var(--dshpp-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.dshpp-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+label.dshpp-scope-row {
+  cursor: pointer;
+}
+.dshpp-scope-row + .dshpp-scope-row {
+  border-top: 1px solid var(--dshpp-line);
+}
+.dshpp-scope-row input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--dshpp-accent);
+}
+.dshpp-scope-row code {
+  display: block;
+  font-size: 12px;
+  color: var(--dshpp-mute);
+  margin-top: 2px;
+}
+.dshpp-scope-row .dshpp-chip {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.dshpp-scope-row.is-checked {
+  background: color-mix(in srgb, var(--dshpp-accent) 5%, transparent);
+}
+.dshpp-presets :focus-visible {
+  outline: 2px solid var(--dshpp-accent);
+  outline-offset: 1px;
+}
+@container purge-page (max-width: 520px) {
+  .dshpp-scope-toolbar input {
+    width: 100%;
+  }
+  .dshpp-scope-row {
+    padding: 12px;
+  }
+  .dshpp-scope-head {
+    gap: 14px;
+  }
+  .dshpp-scope-modes button {
+    font-size: 13px;
+  }
 }

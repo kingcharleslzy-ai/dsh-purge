@@ -58,6 +58,49 @@ window.testEntries = async () => {
   }
   await change("sidebar", "bundle", "12");
   await change("bundle", "sidebar", "24");
+  function tab(entry, label) {
+    return [...document.querySelectorAll("#" + entry + " [role=tab]")].find(
+      (el) => el.textContent === label,
+    );
+  }
+  function button(entry, label) {
+    return [
+      ...document.querySelectorAll("#" + entry + " .dshpp-presets button"),
+    ].find((el) => el.textContent === label);
+  }
+  const preset = (entry, id) =>
+    document.querySelector(
+      "#" + entry + ' .dshpp-presets input[value="' + id + '"]',
+    );
+  for (const entry of ["sidebar", "bundle"]) {
+    const names = [
+      ...document.querySelectorAll("#" + entry + " [role=tab]"),
+    ].map((el) => el.textContent);
+    if (names.slice(0, 3).join("/") !== "状态/预设/提示词")
+      throw Error("preset tab order");
+    tab(entry, "预设").click();
+  }
+  await until(
+    () => button("sidebar", "白名单") && button("bundle", "白名单"),
+    "preset roster",
+  );
+  button("sidebar", "白名单").click();
+  await until(() => preset("sidebar", "work"), "allowlist");
+  if (preset("sidebar", "work").checked)
+    throw Error("unexpected auto-selection");
+  preset("sidebar", "work").click();
+  await until(() => !button("sidebar", "保存范围").disabled, "save on sidebar");
+  button("sidebar", "保存范围").click();
+  await until(
+    () =>
+      preset("bundle", "work")?.checked && !preset("bundle", "work").disabled,
+    "sidebar → bundle",
+  );
+  if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  preset("bundle", "play").click();
+  await until(() => !button("bundle", "保存范围").disabled, "save on bundle");
+  button("bundle", "保存范围").click();
+  await until(() => preset("sidebar", "play")?.checked, "bundle → sidebar");
   root.render(row);
   await until(() => select("row")?.value === "24", "row detail after remount");
   // Exercise the shipped page, not just the count helpers. Tab return and
@@ -92,9 +135,9 @@ window.testEntries = async () => {
       document.querySelector("#row .dshpp-fold-n")?.textContent === n + " / 2";
     scan();
     await until(() => both(1), "initial 1/2");
-    tabs[2].click();
+    tab("row", "规则").click();
     await until(
-      () => tabs[2].getAttribute("aria-selected") === "true",
+      () => tab("row", "规则").getAttribute("aria-selected") === "true",
       "left status",
     );
     second = "applied";

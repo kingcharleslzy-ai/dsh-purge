@@ -109,7 +109,7 @@ function makeInstall(root, { layout = "next", complete = true, identity = null }
   return { resources, physicalHost, sealedHost, home };
 }
 
-async function boot(fx, { maintenanceOnly = false, startup = false } = {}) {
+async function boot(fx, { maintenanceOnly = false, startup = false, config = {} } = {}) {
   const saved = {
     DSH_HOME: process.env.DSH_HOME,
     DSH_BASE: process.env.DSH_BASE,
@@ -138,9 +138,9 @@ async function boot(fx, { maintenanceOnly = false, startup = false } = {}) {
   }
   await ctx.plugin(Connection);
   await ctx.plugin(Web);
-  if (startup) apply(ctx, {enabled:true, autoApplyOnStart:true});
+  if (startup) apply(ctx, {enabled:true, autoApplyOnStart:true, ...config});
   else if (maintenanceOnly) apply(ctx, { enabled: false });
-  else installWebServer(ctx, {});
+  else installWebServer(ctx, config);
   await new Promise((resolve) => setTimeout(resolve, 250));
 
   const read = async (name, { method = "GET", expected = 200 } = {}) => {
@@ -580,4 +580,40 @@ test("restore refuses an incomplete host and reports nested launcher failures", 
     assert.match(errors.join("\n"),/runtime.*locked/);
     assert.match(errors.join("\n"),/cmd.*EACCES/);
   } finally {await dispose();}
+});
+
+test("allowlist blocks shared writes, distinguishes native matches and preserves pause/resume", async () => {
+  const fx=makeInstall(path.join(TMP,"whitelist"));
+  const config={presetMode:"allowlist", includePresets:["Work"]};
+  const patch=path.join(fx.home,"profiles/desktop/cordis.patch.yml");
+  const data="- id: dsh-purge\n  config: {presetMode: allowlist, includePresets: [Work]}\n";
+  write(patch,data);
+  const file=path.join(fx.physicalHost,"dsh-agent-instructions/lib/index.js");
+  write(file,"// original");
+  write(file+".dshpurge.bak","// original");
+  const first=await boot(fx,{config});
+  try {
+    const status=await first.read("status");
+    assert.equal(status.runtime_only,true);
+    assert.equal(status.shared_patch_detected,false);
+    assert.equal(status.preset_count,1);
+    write(file,"// [dsh-purge] fixture");
+    assert.equal((await first.read("status")).shared_patch_detected,true);
+    assert.match((await first.read("apply",{method:"POST",expected:409})).error,/白名单/);
+    const {reapplyInstalled}=await import("../lib/reapply.js");
+    assert.equal((await reapplyInstalled()).skipped,"preset-allowlist");
+    assert.equal(fs.readFileSync(file,"utf8"),"// [dsh-purge] fixture");
+    const restore=await first.read("revert",{method:"POST"});
+    assert.equal(restore.complete,true);
+    assert.equal((await first.read("status")).shared_patch_detected,false);
+    assert.equal((await first.read("pause",{method:"POST"})).complete,true);
+  } finally {await first.dispose();}
+  const second=await boot(fx,{config,startup:true});
+  try {
+    const result=await second.read("apply",{method:"POST"});
+    assert.equal(result.resumed,true);
+    assert.equal(result.applied,0);
+    assert.equal(fs.readFileSync(file,"utf8"),"// original");
+    assert.equal(fs.readFileSync(patch,"utf8"),data);
+  } finally {await second.dispose();}
 });

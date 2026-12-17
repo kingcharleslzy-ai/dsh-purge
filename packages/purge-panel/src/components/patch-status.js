@@ -60,19 +60,13 @@ export const LAYER_GROUP = {
 
 export const GROUP_ORDER = ["prompt", "code", "tools", "compat", "dsh20"];
 
-// 补丁按"谁在管它"分成三组，状态页的开关和计数都按这个口径走。
-// 权限/沙箱/审批补丁已整体移除：其效果由 DSH 原生 danger-full-access + approval policy
-// 完全达成，无需改写宿主源码。保留空数组，使状态页与分组逻辑无需特殊分支。
-export const PERMISSION_PATCH_IDS = [];
 export const CONTEXT_PATCH_IDS = [18, 19];
 export const NA_PATCH_IDS = [54, 76, 80];
 
-const PERMISSION_SET = new Set(PERMISSION_PATCH_IDS);
 const CONTEXT_SET = new Set(CONTEXT_PATCH_IDS);
 
 export function patchGroupOf(id) {
   const n = Number(id);
-  if (PERMISSION_SET.has(n)) return "permission";
   if (CONTEXT_SET.has(n)) return "context";
   return "normal";
 }
@@ -301,10 +295,6 @@ function Switch({ on, busy, label, desc, hintTitle, hint, chip, onToggle }) {
   );
 }
 
-/**
- * 两个补丁组开关。只改 tuning，不写宿主：
- * 关掉权限补丁不会立刻回滚已写入的文件，下次「应用」才生效——这是刻意的。
- */
 export function PatchGroupSwitches({ state, onSaved }) {
   const t = useT();
   const [flags, setFlags] = useState(null);
@@ -314,24 +304,20 @@ export function PatchGroupSwitches({ state, onSaved }) {
     let alive = true;
     apiJson("/dsh-purge/boost")
       .then((d) => {
-        if (!alive || !d || !d.ok) return;
+        if (!alive) return;
+        if (!d?.ok) throw Error(d?.error || "无法读取上下文设置");
         setFlags({
-          permissionPatches: d.permissionPatches !== false,
           contextManagement: d.contextManagement === true,
         });
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (alive) setNote({ kind: "error", text: error.message });
+      });
     return () => {
       alive = false;
     };
   }, []);
   const { kind, rows } = patchEvidence(state);
-  const permApplied = rows.filter(
-    (r) => patchGroupOf(r.id) === "permission" && r.st === "applied",
-  ).length;
-  const permPending = rows.filter(
-    (r) => patchGroupOf(r.id) === "permission" && r.st === "pending",
-  ).length;
   const ctxApplied = rows.filter(
     (r) => patchGroupOf(r.id) === "context" && r.st === "applied",
   ).length;
@@ -348,7 +334,6 @@ export function PatchGroupSwitches({ state, onSaved }) {
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
         setFlags({
-          permissionPatches: d.permissionPatches !== false,
           contextManagement: d.contextManagement === true,
         });
         setNote({ kind: "ok", text: t("sw.saved") });
@@ -359,7 +344,6 @@ export function PatchGroupSwitches({ state, onSaved }) {
       )
       .then(() => setBusy(""));
   };
-  const permOn = flags ? flags.permissionPatches : true;
   const ctxOn = flags ? flags.contextManagement : false;
   return h(
     "div",
@@ -367,44 +351,26 @@ export function PatchGroupSwitches({ state, onSaved }) {
     h(
       "div",
       { className: "dshpp-switches" },
-      h(Switch, {
-        on: permOn,
-        busy: busy === "permissionPatches",
-        label: t("sw.permission"),
-        desc: t("sw.permission.desc"),
-        hintTitle: t("sw.permission"),
-        hint: t("sw.permission.hint"),
-        chip:
-          kind !== "detail"
-            ? t("evidence." + kind)
-            : permOn
-              ? t("sw.chip.on", {
-                  n: PERMISSION_PATCH_IDS.length,
-                  written: permApplied,
-                  pending: permPending,
-                })
-              : t("sw.chip.off", { n: PERMISSION_PATCH_IDS.length }),
-        onToggle: () => toggle("permissionPatches"),
-      }),
-      h(Switch, {
-        on: ctxOn,
-        busy: busy === "contextManagement",
-        label: t("sw.context"),
-        desc: t("sw.context.desc"),
-        hintTitle: t("sw.context"),
-        hint: t("sw.context.hint"),
-        chip:
-          kind !== "detail"
-            ? t("evidence." + kind)
-            : ctxOn
-              ? t("sw.chip.on", {
-                  n: CONTEXT_PATCH_IDS.length,
-                  written: ctxApplied,
-                  pending: CONTEXT_PATCH_IDS.length - ctxApplied,
-                })
-              : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
-        onToggle: () => toggle("contextManagement"),
-      }),
+      flags &&
+        h(Switch, {
+          on: ctxOn,
+          busy: busy === "contextManagement",
+          label: t("sw.context"),
+          desc: t("sw.context.desc"),
+          hintTitle: t("sw.context"),
+          hint: t("sw.context.hint"),
+          chip:
+            kind !== "detail"
+              ? t("evidence." + kind)
+              : ctxOn
+                ? t("sw.chip.on", {
+                    n: CONTEXT_PATCH_IDS.length,
+                    written: ctxApplied,
+                    pending: CONTEXT_PATCH_IDS.length - ctxApplied,
+                  })
+                : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
+          onToggle: () => toggle("contextManagement"),
+        }),
     ),
     note
       ? h(
