@@ -16,7 +16,7 @@
 
 1.8.12 新增按 Agent 预设白名单启用 Purge（新/未选预设默认不启用），可一键保存并仅还原已核实的共享宿主改动、按会话处理日志排除/回退标记/提问等待；修复规则与技能接口重载后可能 503，整理个人规则、默认提示词与个人技能页。已有配置沿用原有行为，详情见[预设隔离说明](docs/preset-isolation.md)。[发行说明](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.12)。
 
-**原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
+**原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
 [让 AI 安装或自己安装](#安装)
 
