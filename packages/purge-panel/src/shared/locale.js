@@ -321,7 +321,10 @@ export const zh = {
   "rules.title": "规则集",
   "rules.none": "无",
   "rules.reset": "还原",
-  "rules.reset.confirm": "还原全局指令文件？规则库会保留。",
+  "rules.activate.confirm":
+    "将这条规则写入全局指令 $DSH_HOME/{target}？只更新 Purge 管理的规则段，保留其他内容。切换规则时会移除旧规则段。",
+  "rules.reset.confirm":
+    "移除当前全局指令中的 Purge 规则段？其他内容和个人规则库会保留。",
   "rules.empty": "暂未创建个人规则。可新建规则，再为工作区选择使用策略。",
   "rules.pick": "选择规则",
   "policy.title": "工作区策略",
@@ -873,8 +876,10 @@ export const en = {
   "rules.title": "Rule sets",
   "rules.none": "None",
   "rules.reset": "Restore",
+  "rules.activate.confirm":
+    "Write this rule to $DSH_HOME/{target} for all sessions? Only the Purge block changes. Switching rules removes the previous block.",
   "rules.reset.confirm":
-    "Restore global instruction files? The rule library is kept.",
+    "Remove the active Purge block from global instructions? Other content and your rule library are kept.",
   "rules.empty": "No rules",
   "rules.pick": "Select a rule",
   "policy.title": "Workspace policy",

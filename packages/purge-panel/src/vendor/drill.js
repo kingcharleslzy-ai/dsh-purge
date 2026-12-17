@@ -6413,9 +6413,9 @@ export const __dshPurgeDrill = (() => {
                 q || kind || verifiedOnly
                   ? "没有命中：换个关键字再试，或去互联网找 / 自己手搓后回填。"
                   : tpl.total
-                    ? "POC/EXP 库还是空的；本机已有 " +
+                    ? "本机索引统计了 " +
                       tpl.total +
-                      " 个 nuclei 模板，但这一页没有列出来。请完全退出后重新打开客户端。"
+                      " 个 YAML 文件。当前页没有返回条目，文件总数和本页记录数分别统计。"
                     : tpl.dir
                       ? "知识库还是空的（本机模板目录存在但没有 yaml，请跑 nuclei -update-templates）。"
                       : "知识库为空，未发现本机模板库。请在「环境适配」核对已有目录。",

@@ -196,7 +196,14 @@ export function RulesSection() {
               disabled: busy || isActive,
               onClick: (e) => {
                 e.stopPropagation();
-                if (!isActive) doPost("activate", { id: r.id });
+                if (
+                  !isActive &&
+                  window.confirm(
+                    t("rules.activate.confirm", { target: r.target }),
+                  )
+                ) {
+                  doPost("activate", { id: r.id });
+                }
               },
             },
             isActive ? t("btn.inUse") : t("btn.use"),
@@ -476,13 +483,21 @@ export function RulesSection() {
                     {
                       kind: "primary",
                       disabled: busy,
-                      onClick: () =>
+                      onClick: () => {
+                        if (
+                          st.active === editId &&
+                          !window.confirm(
+                            t("rules.activate.confirm", { target: editTarget }),
+                          )
+                        )
+                          return;
                         doPost("save", {
                           id: editId,
                           content,
                           name: editName,
                           target: editTarget,
-                        }),
+                        });
+                      },
                     },
                     t("btn.saveRule"),
                   ),
