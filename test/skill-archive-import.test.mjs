@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { importArchive, readSkill } from "../lib/skills.js";
+import { importArchive, importFromPath, readSkill } from "../lib/skills.js";
 
 // Produce ordinary archives with an independent standard-library writer on all three CI platforms.
 const fixtures = `
@@ -54,4 +54,60 @@ test("skill imports preserve long paths, reject links and enforce the entry limi
     await assert.rejects(importArchive(home, fs.readFileSync(path.join(root, name)), name), /仅支持普通文件|链接条目|文件太多/);
     assert.equal(fs.existsSync(home), false);
   }
+});
+
+test("importFromPath rejects symlinked paths that overlap $DSH_HOME/skills without deleting existing skills", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-symlink-overlap-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const linkType = process.platform === "win32" ? "junction" : "dir";
+  const makeDoc = (name, body) => `---\nname: ${name}\ndescription: Test ${name}\n---\n\n${body}\n`;
+
+  const home = path.join(root, "home");
+  const skillsRoot = path.join(home, "skills");
+  const bundleDir = path.join(skillsRoot, "kept-bundle");
+  fs.mkdirSync(bundleDir, { recursive: true });
+  const bundleMd = path.join(bundleDir, "SKILL.md");
+  fs.writeFileSync(bundleMd, makeDoc("kept-bundle", "original bundle"));
+  const flatMd = path.join(skillsRoot, "kept-flat.md");
+  fs.writeFileSync(flatMd, makeDoc("kept-flat", "original flat"));
+
+  const linkToSkills = path.join(root, "link-skills");
+  const linkToBundle = path.join(root, "link-bundle");
+  fs.symlinkSync(skillsRoot, linkToSkills, linkType);
+  fs.symlinkSync(bundleDir, linkToBundle, linkType);
+
+  await assert.rejects(importFromPath(home, linkToSkills), /不能从 \$DSH_HOME\/skills 自身/);
+  await assert.rejects(importFromPath(home, linkToBundle), /不能从 \$DSH_HOME\/skills 自身/);
+  await assert.rejects(importFromPath(home, path.join(linkToSkills, "kept-flat.md")), /不能从 \$DSH_HOME\/skills 自身/);
+
+  assert.equal(fs.readFileSync(bundleMd, "utf8"), makeDoc("kept-bundle", "original bundle"));
+  assert.equal(fs.readFileSync(flatMd, "utf8"), makeDoc("kept-flat", "original flat"));
+  assert.equal(fs.existsSync(path.join(home, "dsh-purge-backups")), false);
+
+  // Destination skill inside $DSH_HOME/skills symlinked to the external import source.
+  const externalLinked = path.join(root, "external-linked");
+  fs.mkdirSync(externalLinked, { recursive: true });
+  fs.writeFileSync(path.join(externalLinked, "SKILL.md"), makeDoc("linked-dest", "external source"));
+  fs.symlinkSync(externalLinked, path.join(skillsRoot, "linked-dest"), linkType);
+  await assert.rejects(importFromPath(home, externalLinked), /不能从目标技能目录自身导入/);
+  assert.equal(fs.lstatSync(path.join(skillsRoot, "linked-dest")).isSymbolicLink(), true);
+
+  // Fresh home reached via symlink where skills/ does not exist yet.
+  const freshHome = path.join(root, "fresh-home");
+  fs.mkdirSync(path.join(freshHome, "nested"), { recursive: true });
+  fs.writeFileSync(path.join(freshHome, "nested", "SKILL.md"), makeDoc("nested-skill", "inside home"));
+  const linkedFreshHome = path.join(root, "linked-fresh-home");
+  fs.symlinkSync(freshHome, linkedFreshHome, linkType);
+  await assert.rejects(importFromPath(linkedFreshHome, freshHome), /不能从 \$DSH_HOME\/skills 自身/);
+
+  // Control: valid external symlink outside $DSH_HOME/skills still imports cleanly.
+  const externalValid = path.join(home, "skills-external", "outside-skill");
+  fs.mkdirSync(externalValid, { recursive: true });
+  fs.writeFileSync(path.join(externalValid, "SKILL.md"), makeDoc("outside-skill", "valid external"));
+  const linkToExternal = path.join(root, "link-external");
+  fs.symlinkSync(externalValid, linkToExternal, linkType);
+  const imported = await importFromPath(home, linkToExternal);
+  assert.equal(imported.imported.length, 1);
+  assert.equal(imported.imported[0].id, "outside-skill");
+  assert.equal((await readSkill(home, "outside-skill")).id, "outside-skill");
 });
