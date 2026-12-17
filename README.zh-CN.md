@@ -28,13 +28,21 @@
 
 ---
 
-## Deepfall · 说一句，看 Mac 动手
+## Deepfall — 专为 DeepSeek 专门优化的开源版 macOS Skydive
 
-> “在浏览器里找一张海边日落的照片，下载下来，放进 WPS 演示的封面。”
+**按一下 `⌥ 空格`，说句话或打几个字，DeepSeek Flash 就看着屏幕替你动手**：自动跨软件操作你 Mac 上的 Chrome、WPS、Finder 和其他桌面应用。搜资料存图、填表做 PPT、整理文件，连网页小游戏都能让它自己上手玩。
 
-按快捷键呼出 Deepfall，直接说出任务，或在小窗里打字。DeepSeek Flash 会看着你眼前的窗口，跨应用点击、输入和检查结果。做到一半想换张图？随时改口，也可以叫停，自己接手。
+> “用浏览器找一张海边日落的照片存下来，再到 WPS 做三页周末旅行计划，把照片放在封面。”
 
-[在 Mac 上试试 Deepfall →](https://github.com/kingcharleslzy-ai/deepfall)　独立安装，自带专用 DSH 后台，无需安装 Purge。
+1. **独立干净进程，和日常 DSH 彻底隔离**　自带独立后台和独立数据目录，零监听端口。你日常 DSH 里装了什么插件、全局钩子、魔改补丁（包括 Purge），它一概不加载，互不干扰、绝不打架。
+2. **持续语音＋秒停礼让**　按快捷键直接开口说，点一下小窗切打字。它干活时你一碰键盘鼠标，它立刻暂停把手让给你，等你停手 3 秒再重新看一遍窗口接着做，不跟你抢鼠标。
+3. **零前置，免费开源**　macOS 15.4 及以上，不用先装 Node、Homebrew 或日常 DSH，终端粘贴一行就装好；模型用你自己的 DeepSeek 账号或 API Key。
+
+```sh
+curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.13.0/install.sh | sh
+```
+
+[打开 Deepfall 仓库，看实拍和完整说明 →](https://github.com/kingcharleslzy-ai/deepfall)　当前 0.13.0 为实验版，重要操作请让它停在确认前。
 
 ## 它是什么
 
