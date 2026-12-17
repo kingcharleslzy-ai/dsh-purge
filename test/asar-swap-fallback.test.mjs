@@ -8,6 +8,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { WINDOWS_ASAR_HANDOFF_PS1 as script, scheduleWindowsAsarHandoff, readWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
+import { asarShadowsPath, hostFs } from '../lib/extract-asar.js';
 const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'purge handoff 中文 ')));
 const powershell=process.env.PURGE_TEST_POWERSHELL || 'powershell.exe';
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -304,4 +305,25 @@ test('#450 log setup failure cannot leave the panel waiting for a process that n
   assert.equal(state.phase,'failed');
   assert.equal(state.error.stage,'launch');
   assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+});
+
+test('hostFs write wrappers invalidate ASAR probe cache after mutation', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asar-probe-post-write-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const asar = path.join(root, 'app.asar');
+  const appFile = path.join(root, 'app', 'index.js');
+
+  assert.equal(asarShadowsPath(appFile), false);
+
+  hostFs.writeFileSync(asar, 'archive');
+  assert.equal(asarShadowsPath(appFile), true, 'writeFileSync must not leave stale false probe');
+
+  hostFs.renameSync(asar, asar + '.bak');
+  assert.equal(asarShadowsPath(appFile), false, 'renameSync must not leave stale true probe');
+
+  await hostFs.promises.writeFile(asar, 'archive-2');
+  assert.equal(asarShadowsPath(appFile), true, 'promises.writeFile must not leave stale false probe');
+
+  await hostFs.promises.unlink(asar);
+  assert.equal(asarShadowsPath(appFile), false, 'promises.unlink must not leave stale true probe');
 });
