@@ -106,7 +106,7 @@
       "git": "https://github.com/kingcharleslzy-ai/dsh-purge.git"
     },
     "compatibility": {
-      "dsh": ">=0.2.1-rc.1 <0.3.0",
+      "dsh": ">=0.2.1-rc.1 <0.4.0-0",
       "profiles": [
         "desktop",
         "web"
