@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { RedteamStore } from "../lib/redteam/store-core.js";
 import { EvidenceLedger, UnknownRegistry } from "../lib/redteam/evidence-ledger.mjs";
+import { buildHttpRequest } from "../lib/redteam/report-replay.js";
 
 const withStore = (fn) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "rt-store-"));
@@ -74,3 +75,21 @@ test("reject aliased ids and linked import sources and output directories", () =
   assert.deepEqual(fs.readdirSync(outside), ["marker.txt"]);
   assert.equal(fs.readFileSync(path.join(outside, "marker.txt"), "utf8"), "untouched");
 }));
+
+test("buildHttpRequest emits Host header for IPv4, non-default ports, and IPv6 without duplicating caller Host", () => {
+  const reqDefault = buildHttpRequest({ url: "http://example.com/api" });
+  assert.ok(reqDefault.startsWith("GET /api HTTP/1.1\r\nHost: example.com\r\n"), reqDefault);
+
+  const reqPort = buildHttpRequest({ url: "https://api.example.com:8443/v1" });
+  assert.ok(reqPort.startsWith("GET /v1 HTTP/1.1\r\nHost: api.example.com:8443\r\n"), reqPort);
+
+  const reqIpv6 = buildHttpRequest({ url: "http://[2001:db8::1]:8080/health" });
+  assert.ok(reqIpv6.startsWith("GET /health HTTP/1.1\r\nHost: [2001:db8::1]:8080\r\n"), reqIpv6);
+
+  const reqCustomHost = buildHttpRequest({
+    url: "http://10.0.0.5/admin",
+    headers: ["Host: internal.local"],
+  });
+  assert.equal(reqCustomHost.match(/^Host:/gim)?.length, 1, reqCustomHost);
+  assert.ok(reqCustomHost.includes("\r\nHost: internal.local\r\n"), reqCustomHost);
+});
