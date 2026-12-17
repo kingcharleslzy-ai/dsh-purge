@@ -139,7 +139,6 @@ export const zh = {
   "filter.na": "本端不适用",
   "filter.hint": "点组标题展开明细；悬停状态看原因",
   "filter.empty": "这个过滤条件下没有补丁。",
-  "sw.permission": "权限补丁（已移除）",
   "inject.title": "注入与分层",
   "inject.desc":
     "控制 Purge 提示词注入进入哪些会话。以下设置都不改变默认行为：不填就按原来的方式工作。",
@@ -151,8 +150,6 @@ export const zh = {
   "inject.layer.main": "主注入（prompt-inject.md）",
   "inject.layer.boost": "尾部强化段",
   "inject.layer.protocol": "能力协议说明",
-  "inject.presets": "按预设排除",
-  "inject.presetsHint": "填预设 ID（不是显示名），逗号分隔。留空表示不排除。",
   "inject.sessions": "按会话排除",
   "inject.sessionsHint": "填会话 ID，逗号分隔。留空表示不排除。",
   "inject.sessionsPlaceholder": "会话 ID",
@@ -164,10 +161,6 @@ export const zh = {
     "提示词注入已关闭。你仍可使用面板，重新开启时会沿用已保存的分层和排除设置。",
   "inject.retry": "重新读取注入设置",
   "inject.noHost": "宿主未提供 configEditor，无法从界面写入。",
-  "sw.permission.desc":
-    "本构建已移除全部权限/沙箱/审批补丁。权限请直接用 DSH 原生设置（danger-full-access、approval policy）。",
-  "sw.permission.hint":
-    "这些补丁会以精确片段改写宿主源码，把沙箱 confine()、文件写围栏 checkedTarget()、提权阶梯与审批门全部拆掉。它们的效果可由 DSH 原生 danger-full-access + approval policy: never 完全达成，而宿主改写会随官方更新失效、无法按会话隔离、且无法轻量回滚。因此本分支不再提供。",
   "sw.context": "上下文管理",
   "sw.context.desc":
     "关掉重复调用提醒与工具结果修剪。默认关，开了 token 会涨。",
@@ -329,7 +322,7 @@ export const zh = {
   "rules.none": "无",
   "rules.reset": "还原",
   "rules.reset.confirm": "还原全局指令文件？规则库会保留。",
-  "rules.empty": "暂无规则",
+  "rules.empty": "暂未创建个人规则。可新建规则，再为工作区选择使用策略。",
   "rules.pick": "选择规则",
   "policy.title": "工作区策略",
   "policy.strict": "严格",
@@ -362,7 +355,7 @@ export const zh = {
     "导入到官方目录后，由 DSH 调用：聊天输入 /名称 立即加载；任务对上 description 或 whenToUse 时模型会调 skill 工具。正文写「激活」不会触发。",
   "skills.hint.desktop":
     "当前桌面宿主的官方 Skill 目录。聊天输入 /名称 立即加载；任务对上 description 时模型会调 skill 工具。",
-  "skills.empty": "暂无用户 Skill",
+  "skills.empty": "暂无个人技能。可从文件夹或压缩包导入。",
   "btn.importZip": "导入压缩包",
   "btn.importFolder": "导入文件夹",
   "skills.importing": "正在导入…",
@@ -678,7 +671,6 @@ export const en = {
   "filter.na": "Not for this host",
   "filter.hint": "Open a group for rows; hover a status for the reason",
   "filter.empty": "No patches match this filter.",
-  "sw.permission": "Permission patches (removed)",
   "inject.title": "Injection & layers",
   "inject.desc":
     "Control which sessions receive the Purge prompt injection. Nothing here changes default behaviour: leave it empty and it works exactly as before.",
@@ -691,9 +683,6 @@ export const en = {
   "inject.layer.main": "Main inject (prompt-inject.md)",
   "inject.layer.boost": "Boost tail",
   "inject.layer.protocol": "Capability protocol",
-  "inject.presets": "Exclude by preset",
-  "inject.presetsHint":
-    "Preset IDs (not display names), comma separated. Empty means no exclusion.",
   "inject.sessions": "Exclude by session",
   "inject.sessionsHint":
     "Session IDs, comma separated. Empty means no exclusion.",
@@ -707,10 +696,6 @@ export const en = {
   "inject.retry": "Reload injection settings",
   "inject.noHost":
     "The host does not provide configEditor, so this cannot be written from the UI.",
-  "sw.permission.desc":
-    "This build ships no permission / sandbox / approval patches. Use the native DSH settings instead (danger-full-access, approval policy).",
-  "sw.permission.hint":
-    "Those patches rewrote host source fragments to strip sandbox confine(), the filesystem write fence checkedTarget(), the escalation ladder and the approval gate. Every effect is reachable through native DSH danger-full-access + approval policy: never, while host rewriting breaks on official updates, cannot be scoped per session, and has no lightweight rollback. Hence they are no longer provided.",
   "sw.context": "Context management",
   "sw.context.desc":
     "Turn off the repeat-call reminder and tool-result pruning. Off by default; tokens grow when on.",

@@ -4,6 +4,7 @@
 import { h, useState, useCallback } from "../shared/react.js";
 import { PURGE_CSS, NATIVE_CSS, PAGE_CSS } from "../styles/index.js";
 import { compatibilityLevelText, useT } from "../shared/locale.js";
+import { PresetSettings } from "./preset-settings.js";
 import { InjectSettings } from "./inject-settings.js";
 import { Btn, HelpTip } from "./primitives.js";
 import { patchEvidence, patchGroupCounts } from "./patch-status.js";
@@ -16,6 +17,7 @@ import { readDrillAuth, setDock, requestDrill } from "../state/dock.js";
 
 const TABS = [
   ["status", "状态", "宿主兼容、补丁、破甲自检"],
+  ["presets", "预设", "选择启用 Purge 的 Agent 预设"],
   ["prompt", "提示词", "注入正文与破甲强化段"],
   ["rules", "规则", "规则集与工作区策略"],
   ["skills", "技能", "DSH 技能目录"],
@@ -331,18 +333,28 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "status", className: "dshpp-sec" },
-        !limited && h(StatusStrip, { info }),
+        !limited && !info?.runtime_only && h(StatusStrip, { info }),
         h(PurgifySection, {
           page: "status",
           community: __COMMUNITY__,
           active: tab === "status",
           onStatus: mergeInfo,
         }),
-        info?.ok && !limited && h(StatusExtras),
+        info?.ok && !limited && !info?.runtime_only && h(StatusExtras),
         info?.ok &&
           !limited &&
           h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
       ),
+      !limited &&
+        visited.presets &&
+        h(
+          "div",
+          { hidden: tab !== "presets", className: "dshpp-sec" },
+          h(PresetSettings, {
+            active: tab === "presets",
+            onStatus: () => select("status"),
+          }),
+        ),
       h(
         "div",
         { hidden: tab !== "prompt", className: "dshpp-sec" },

@@ -247,3 +247,47 @@ test('#446 tail-only input survives without fallback and an empty head does not 
   assert.deepEqual(result.sections.filter(s=>s.name.startsWith('dsh-purge')).map(s=>[s.name,s.text,s.order]),
     [['dsh-purge-tail','tail only',12345]]);
 });
+
+test('allowlist uses exact current IDs, including in parallel children, and denies ambiguous switches', () => isolated(async () => {
+  const cfg={presetMode:'allowlist',includePresets:['Work'],excludePresets:['work'],excludeSessions:['private']};
+  const hung=installHungPromptGlobal(cfg);
+  const work=context('Work');
+  assert.equal(injectionPolicy(cfg, work).allowed,true);
+  const rewritten=rewriteLiveAssembly(cfg,original(),work);
+  const child=context('new');
+  Object.assign(child.agent.session.header,{origin:'subagent',parentSession:'Work'});
+  const switched=context('Work');
+  switched.agent.session.events=[{type:'agent-preset/selected',data:{agentPreset:'Work'}},{type:'agent-preset/selected',data:{name:'Work'}}];
+  const mounted=context('Work');
+  mounted.agent.ctx={agentPresets:{composedPreset(){return 'new';}}};
+  const unavailable=context('Work');
+  unavailable.agent.ctx={agentPresets:{composedPreset(){throw Error('unmounted');}}};
+  const blocked=context('Work');
+  blocked.agent.session.id='private';
+  for(const c of [context('work'),context('Work2'),context({name:'Work'}),undefined,child,switched,mounted,unavailable,blocked]){
+    for(const layer of ['main','boost','protocol']) assert.equal(injectionPolicy(cfg,c,layer).allowed,false);
+    assert.equal(hung(c),'');
+    assert.deepEqual(rewriteLiveAssembly(cfg,rewritten,c),original());
+  }
+  for(const cfg of [{presetMode:'allowlist'}, {includePresets:[]}, {includePresets:'Work'}, {presetMode:'bad'}])
+    assert.equal(injectionPolicy(cfg,work).allowed,false);
+  assert.equal(injectionPolicy({...cfg,presetMode:'all'},work).allowed,true);
+  assert.equal(injectionPolicy({...cfg,presetMode:'exclude'},work).allowed,false);
+  assert.equal(injectionPolicy({...cfg,enabled:false},work).allowed,false);
+}));
+
+test('individual libraries distinguish missing, empty and unreadable directories', () => isolated(async home=>{
+  const {listRules}=await import('../lib/rules.js');
+  const {skillsStatus}=await import('../lib/skills.js');
+  const dedicated=path.join(home,'redteam','skills');
+  fs.mkdirSync(dedicated,{recursive:true});
+  fs.writeFileSync(path.join(dedicated,'fixture.md'),'PRIVATE CONTENT');
+  const result=await skillsStatus(home);
+  assert.equal(result.dedicated_skill_count,1);
+  assert.deepEqual(result.skills,[]);
+  assert.doesNotMatch(JSON.stringify(result),/fixture|PRIVATE/);
+  assert.deepEqual(await listRules(home),[]);
+  for(const name of ['rules','skills']) fs.writeFileSync(path.join(home,name),'not a directory');
+  await assert.rejects(listRules(home));
+  await assert.rejects(skillsStatus(home));
+}));

@@ -212,7 +212,13 @@ The list combines GitHub commit authors with curated acknowledgements, refreshes
 
 The standalone installer now reports the failing stage, official host, transport, attempt and error code. Transient failures get one fetch retry followed by system curl, with bounded time and attempts. Both paths retain HTTPS source, TLS, size and SHA256 checks. Re-download the installer and run dry-run first; share only redacted diagnostic lines if it still fails. No proxy configuration or automatic restart is performed. See [maintenance details](maintenance-issue-52.md).
 
-## Per-preset prompt exclusions (1.6.40)
+## Agent preset scope
+
+Open Purge → 预设 → 白名单, select presets and save. Purge reads the active DSH registry and remembers exact IDs. New, unselected or unidentified presets receive no Purge session features. An empty allowlist enables none. Existing installations retain their previous scope and injection switch.
+
+If you previously applied shared patches, use Restore on the status page, verify success, then fully quit and reopen DSH. Shared files affect every preset until restored and reloaded. Allowlist mode leaves shared patches off even for selected agents. Existing conversation history, personal rules, DSH skills and other plugins remain intact. The Rules page lists personal rules, separate from the default prompt. Dedicated practice files are counted separately from personal skills.
+
+### Legacy per-preset prompt exclusions (1.6.40)
 
 Merge `excludePresets: [roleplay, minimal]` into the existing `dsh-purge` entry's config in the current profile. The default `[]` preserves existing behavior. Match effective preset IDs exactly, ignoring case and surrounding whitespace. All prompt sections, assembly rewrites and the host fallback use the same per-session decision; subagents use their own effective preset. Configured exclusions with an unknown context suppress injection rather than leaking it. Commands, UI and tools remain registered.
 

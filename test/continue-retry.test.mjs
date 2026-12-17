@@ -403,3 +403,19 @@ test("#471 omitted tools preserve legacy calls by default and only affect sessio
   }
   assert.equal(mergeConfig({strictOmittedTools:true},{strictOmittedTools:false}).strictOmittedTools, false);
 });
+
+test("unselected sessions keep native stream and retry decisions",async()=>{
+  const hooks=new Map();
+  const runtime=installContinueRetry({on:(name,hook)=>{hooks.set(name,hook)}},{
+    accepts:request=>request.agent?.id==="work",
+  });
+  try {
+    const original=from([stop()]);
+    assert.equal(hooks.get("llm/stream")({sessionId:"other"},()=>original),original);
+    const payload={agent:{id:"other"},turn:1,step:1,failure:{code:"EMPTY_RESPONSE"}};
+    const native={kind:"stop"};
+    assert.equal(await hooks.get("agent/request-error")(payload,async()=>native),native);
+    payload.agent.id="work";
+    assert.deepEqual(await hooks.get("agent/request-error")(payload,async()=>undefined),{kind:"retry"});
+  } finally { runtime.dispose(); }
+});

@@ -332,6 +332,7 @@ export function PurgifySection({
           if (
             d.boot_full_quit &&
             !d.paused &&
+            !d.runtime_only &&
             !d.resume_restart_required &&
             !suppressRestartAsk.current
           )
@@ -357,10 +358,19 @@ export function PurgifySection({
   }, []);
   useEffect(() => {
     if (active) refreshStatus();
+    if (active && page === "status")
+      globalThis.window?.addEventListener?.(
+        "purge-preset-saved",
+        refreshStatus,
+      );
     return () => {
+      globalThis.window?.removeEventListener?.(
+        "purge-preset-saved",
+        refreshStatus,
+      );
       generation.current++;
     };
-  }, [active, refreshStatus]);
+  }, [active, refreshStatus, page]);
   const repairBusy = !!repair?.running;
   useEffect(() => {
     if (!repairBusy || !active) return;
@@ -823,6 +833,7 @@ export function PurgifySection({
   }, [state, waitHostAfterUninstall]);
 
   const s = state;
+  const scoped = !!s?.runtime_only;
   const paused = s?.paused;
   const limited = paused || s?.resume_restart_required;
   const incomplete = paused && s.pause_phase !== "paused";
@@ -956,26 +967,27 @@ export function PurgifySection({
         h(
           "div",
           { className: "dshpp-status-ops" },
-          h(
-            Btn,
-            {
-              kind: "primary",
-              className: "dshpp-btn-apply",
-              disabled:
-                repairBusy ||
-                !!s?.runtime_issue ||
-                patchBusy ||
-                uninstallBusy ||
-                !!s?.resume_restart_required ||
-                !!s?.pause_error ||
-                (!paused && !overrideLoaded),
-              onClick: () => doAction("apply", "action.apply"),
-            },
-            pendingAction === "apply"
-              ? t("btn.apply.busy")
-              : t("btn.apply") +
-                  (!limited && counts?.pending ? " " + counts.pending : ""),
-          ),
+          (!scoped || paused) &&
+            h(
+              Btn,
+              {
+                kind: "primary",
+                className: "dshpp-btn-apply",
+                disabled:
+                  repairBusy ||
+                  !!s?.runtime_issue ||
+                  patchBusy ||
+                  uninstallBusy ||
+                  !!s?.resume_restart_required ||
+                  !!s?.pause_error ||
+                  (!paused && !overrideLoaded),
+                onClick: () => doAction("apply", "action.apply"),
+              },
+              pendingAction === "apply"
+                ? t("btn.apply.busy")
+                : t("btn.apply") +
+                    (!limited && counts?.pending ? " " + counts.pending : ""),
+            ),
           !limited &&
             h(
               Btn,
@@ -1155,15 +1167,37 @@ export function PurgifySection({
                   ),
               ),
         ),
-      !limited && h(PatchHealth, { state: s }),
+      !limited &&
+        scoped &&
+        h(
+          "div",
+          { className: "dshpp-scope-info", role: "status" },
+          h(
+            "strong",
+            null,
+            s.preset_mode === "invalid"
+              ? "预设配置无效，已暂停会话功能"
+              : "白名单模式 · 已选 " + s.preset_count + " 个预设",
+          ),
+          h(
+            "p",
+            null,
+            s.shared_patch_error ||
+              (s.shared_patch_detected
+                ? "检测到共享补丁。请先点「还原」，再完整退出并重新打开 DSH。此前，未勾选的预设仍可能受影响。"
+                : "此模式仅运行会话功能。若刚还原了共享补丁，请完整退出并重新打开 DSH。"),
+          ),
+        ),
+      !limited && !scoped && h(PatchHealth, { state: s }),
       readSettings &&
+        !scoped &&
         h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
       !limited &&
         h(
-          "section",
-          { className: "dshpp-fold is-open" },
+          "details",
+          { className: "dshpp-fold dshpp-patch-details" },
           h(
-            "h4",
+            "summary",
             { className: "dshpp-fold-t" },
             t("detail.title"),
             h(
@@ -1182,8 +1216,9 @@ export function PurgifySection({
           ),
           h(PatchGroups, { state: s }),
         ),
-      !limited && h(PatchApplySteps, null),
+      !limited && !scoped && h(PatchApplySteps, null),
       readSettings &&
+        !scoped &&
         h(
           "details",
           null,
@@ -1232,7 +1267,8 @@ export function PurgifySection({
             ),
           )
         : null,
-      !limited &&
+      !scoped &&
+        !limited &&
         h(
           "p",
           {

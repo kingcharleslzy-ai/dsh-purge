@@ -1,4 +1,22 @@
-# 按会话排除注入 + 按层关闭
+# Agent 预设范围、会话排除与分层开关
+
+## 在面板中选择预设
+
+「状态」旁的「预设」页自动读取当前 DSH 的 Agent 预设，支持按名称或 ID 搜索。新增、删除预设后可以点「刷新预设」。勾选后需要点「保存范围」。保存使用当前 profile 的 configEditor，不改预设文件。
+
+| 模式 | 判断方式 | 新建预设 |
+| --- | --- | --- |
+| 全部预设 | `presetMode: all`，忽略两张名单 | 默认启用 |
+| 白名单 | `presetMode: allowlist`，只接受 `includePresets` 中的准确 ID | 默认不启用 |
+| 排除指定 | `presetMode: exclude`，按旧版 `excludePresets` 排除 | 默认启用 |
+
+- 旧配置没有模式时沿用原来的全部或排除行为。首次进入白名单不预选。显示名称不参与匹配。删除再使用同一 ID 会沿用之前的选择，列表保留已移除的条目供你取消勾选。
+- 白名单为空、模式无效或缺少可核实的身份时不注入。子 Agent 按自己的预设判断。会话排除、分层和总开关仍可进一步缩小范围。
+- 自动续写、请求重试和消息处理在白名单中也要核对请求所属预设。无法按预设单独安装的共享补丁、全局管理工具和会话回退处理不在此模式启用。面板和手动管理命令保留。
+- 已经写入的宿主文件会影响所有使用同一安装的 profile。先保存白名单，再点「状态 → 还原」，确认成功并完整退出重开。其他 profile 对共享宿主的改动仍可能影响当前 profile。切回全部或排除模式也不会自动写补丁。如需恢复补丁，请手动应用。
+- 预设范围只控制 Purge 当前的会话处理。DSH 自己读取的工作区文件、个人技能、独立预设和历史消息不会被删除或屏蔽。
+
+## 会话和分层设置的历史背景
 
 > 新增两个**纯可选**配置：`excludeSessions`（按会话 id 排除）与 `layers`（按层关闭）。
 > **不配置时行为与 1.7.20 逐字一致**，没有任何默认值变化。
@@ -69,7 +87,7 @@
 enabled === false            → 不注入（总开关）
 excludeSessions 命中         → 不注入
 layers[layer] === false      → 该层不注入
-excludePresets 命中          → 不注入
+当前预设不在启用范围内         → 不注入
 预设信息缺失且排除列表非空    → 不注入（原有防泄漏约定）
 ```
 
@@ -83,14 +101,13 @@ excludePresets 命中          → 不注入
 
 ## 6. 面板 UI
 
-注入层此前在面板里**完全没有界面**——连 `excludePresets` 都只能手改 profile。
-
-本改动在「提示词」页新增「注入与分层」区块，可编辑：
+预设选择放在「预设」页。其余设置位于「提示词 → 注入与分层」。
 
 | 控件 | 写入字段 |
 | --- | --- |
 | 启用注入 | `enabled` |
 | 主注入 / 尾部强化段 / 能力协议说明 | `layers.main` / `layers.boost` / `layers.protocol` |
+| 预设模式 / 白名单 | `presetMode` / `includePresets` |
 | 按预设排除 | `excludePresets` |
 | 按会话排除 | `excludeSessions` |
 
@@ -100,13 +117,13 @@ excludePresets 命中          → 不注入
 
 ### 写入路径
 
-面板请求 `POST /dsh-purge/inject-config`，host 侧调用**宿主官方服务**
+预设页通过 `GET /dsh-purge/presets` 读取名单，保存时使用同一路径的 POST 并核对上次读取的范围版本。其他注入设置使用 `POST /dsh-purge/inject-config`。两者都调用宿主服务
 `ctx.get("configEditor").edit(entry, change)`：
 
 - 校验、持久化、Loader 协调全部交给宿主，不手写 profile 文件；
 - 拿不到 `configEditor` 或定位不到 entry 时返回 `503` 并在界面提示，
   **不设置文件直写的后备方案**；
-- 只写白名单字段（`excludePresets` / `excludeSessions` / `layers` / `enabled`），
+- 只写相关字段（`presetMode` / `includePresets` / `excludePresets` / `excludeSessions` / `layers` / `enabled`），
   其余配置原样保留，避免 UI 覆盖用户手写的其它项。
 
 ### 重载安全性

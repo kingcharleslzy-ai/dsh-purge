@@ -1,4 +1,4 @@
-// Chrome exercises the shipped client. Only update preferences are written, to a temporary DSH home.
+// Chrome exercises the shipped client. Preferences use a temporary home and the DSH registry is simulated in memory.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -33,6 +33,11 @@ let done;
 const result = new Promise((resolve) => {
   done = resolve;
 });
+let scope = { presetMode: "all", includePresets: [], excludePresets: [] };
+const presets = [
+  { id: "work", name: "工作" },
+  { id: "play", name: "个人" },
+];
 const server = createServer(async (req, res) => {
   const send = (type, body) => {
     res.setHeader("content-type", type);
@@ -48,6 +53,24 @@ const server = createServer(async (req, res) => {
     if (req.url === "/result") {
       done(body);
       return res.end();
+    }
+    if (req.url === "/dsh-purge/presets") {
+      if (req.method === "POST") {
+        const { base, presetMode, includePresets } = JSON.parse(body);
+        assert.equal(base, JSON.stringify(scope));
+        assert.equal(presetMode, "allowlist");
+        scope = { ...scope, presetMode, includePresets };
+        if (presets.length === 2) presets.push({ id: "new", name: "新建" });
+      }
+      return send(
+        "application/json",
+        JSON.stringify({
+          ok: true,
+          config: scope,
+          presets,
+          base: JSON.stringify(scope),
+        }),
+      );
     }
     if (req.url === "/dsh-purge/community") {
       if (req.method === "POST") {

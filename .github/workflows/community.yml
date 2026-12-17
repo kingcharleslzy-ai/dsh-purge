@@ -54,6 +54,7 @@ jobs:
         run: |
           prefix="$RUNNER_TEMP/purge-injection"
           npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$DSH_VERSION" playwright-core@1.60.0
+          node test/fixtures/preset-native.mjs "$prefix"
           node test/fixtures/injection-panel.mjs "$prefix"
 
   installer:
