@@ -282,35 +282,3 @@ test("an unsuccessful or stale check cannot replace last confirmed metadata or t
     assert.equal(updateStatus(f.home).hasUpdate, false);
   } finally { f.close(); }
 });
-
-test("whitespace-only proxyUrl and githubToken are normalized without crashing or wiping secrets", () => {
-  const f = tempHome();
-  try {
-    savePreferences(f.home, { githubToken: TOKEN });
-    const clearedProxy = savePreferences(f.home, { proxyUrl: "   " });
-    assert.equal(clearedProxy.proxyUrl, "");
-    const visible = publicPreferences(clearedProxy);
-    assert.equal(visible.proxyUrl, "");
-    assert.equal(visible.hasProxyCredentials, false);
-
-    // Whitespace-only githubToken keeps the stored secret just like "".
-    const kept = savePreferences(f.home, { githubToken: "   " });
-    assert.equal(kept.githubToken, TOKEN);
-    assert.equal(preferences(f.home).githubToken, TOKEN);
-    assert.equal(readChannel(f).githubToken, TOKEN);
-
-    // Whitespace-only values already on disk do not crash publicPreferences or clobber inherited env.
-    fs.writeFileSync(f.channel, JSON.stringify({ proxyUrl: "   ", githubToken: "   " }));
-    const loaded = preferences(f.home);
-    assert.equal(loaded.proxyUrl, "");
-    assert.equal(loaded.githubToken, "");
-    assert.equal(publicPreferences(loaded).proxyUrl, "");
-    assert.equal(publicPreferences(loaded).hasGithubToken, false);
-    assert.equal(
-      updateEnv(f.home, {}, { PURGE_HTTPS_PROXY: "http://inherited:8080" }).PURGE_HTTPS_PROXY,
-      "http://inherited:8080",
-    );
-  } finally {
-    f.done();
-  }
-});

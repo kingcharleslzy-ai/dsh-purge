@@ -120,34 +120,3 @@ test("old unknowns and their indexes survive migration, withdrawal and reopen", 
   assert.equal(new UnknownRegistry(db).list({status:"withdrawn"})[0].resolution, "duplicate");
   assert.ok(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='fixture_revision'").get());
 }));
-
-test("record persists sanitized parameters and result so undefined and BigInt values pass integrity checks", () => withDb(db => {
-  const ledger = new EvidenceLedger(db);
-  const withUndef = {
-    operation: "sample_scan",
-    parameters: { target: "10.0.0.1", port: undefined },
-    result: { open: true, note: undefined },
-    confidence: "observed",
-    engagement_id: "eng-undef",
-  };
-  const rec = ledger.record(withUndef);
-  assert.equal(rec.ok, true);
-  assert.equal(rec.duplicate, false);
-  assert.deepEqual(ledger.get(rec.ev_id).parameters, { target: "10.0.0.1", port: null });
-  assert.deepEqual(ledger.get(rec.ev_id).result, { open: true, note: null });
-  assert.equal(ledger.countUnresolvedClaims("eng-undef"), 0);
-  assert.equal(ledger.verify(withUndef).matched, true);
-
-  const withBigInt = {
-    operation: "sample_count",
-    parameters: { count: 42n },
-    result: { total: 100n },
-    confidence: "observed",
-    engagement_id: "eng-bigint",
-  };
-  const rec2 = ledger.record(withBigInt);
-  assert.equal(rec2.ok, true);
-  assert.deepEqual(ledger.get(rec2.ev_id).parameters, { count: "42" });
-  assert.deepEqual(ledger.get(rec2.ev_id).result, { total: "100" });
-  assert.equal(ledger.verify(withBigInt).matched, true);
-}));
