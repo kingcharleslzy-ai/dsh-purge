@@ -5305,7 +5305,8 @@ var __dshPurgeDrill = (() => {
     const [openId, setOpenId] = import_react2.default.useState(null);
     const [detail, setDetail] = import_react2.default.useState(null);
     const [detailBusy, setDetailBusy] = import_react2.default.useState(false);
-    const [tplOffset, setTplOffset] = import_react2.default.useState(0);
+    const [pageError, setPageError] = import_react2.default.useState(null);
+    const seq = import_react2.default.useRef(0);
     const tplPageSize = 40;
     const query = (over) => {
       const extra = over || {};
@@ -5313,7 +5314,7 @@ var __dshPurgeDrill = (() => {
         extra,
         "templateOffset"
       ) ? extra.templateOffset : 0;
-      setTplOffset(offset);
+      const ticket = ++seq.current;
       const params = Object.assign(
         {
           q: q.trim() || void 0,
@@ -5329,20 +5330,33 @@ var __dshPurgeDrill = (() => {
       );
       setBusy(true);
       setMsg(null);
+      setErr(null);
+      setPageError(null);
+      const fail = (reason) => {
+        if (ticket !== seq.current) return;
+        setBusy(false);
+        setData(null);
+        setErr(String(reason || "\u8BFB\u53D6\u5931\u8D25"));
+      };
       api(Object.assign({ op: "pocSearch" }, params)).then(
         (r) => {
+          if (ticket !== seq.current) return;
+          if (!r || r.ok === false) return fail(r?.error);
           setBusy(false);
-          if (!r || r.ok === false) {
-            setErr(r && r.error || "\u8BFB\u53D6\u5931\u8D25");
-            return;
+          if (extra.templateOffset != null) {
+            const page = r.templates;
+            if (page?.offset !== offset || !Array.isArray(page.items) || !page.items.length) {
+              setPageError("\u672A\u6536\u5230\u6240\u8BF7\u6C42\u7684\u9875\u9762\uFF0C\u4ECD\u663E\u793A\u4E0A\u6B21\u7ED3\u679C\u3002");
+              return;
+            }
+            if (JSON.stringify(page.items) === JSON.stringify(tplItems)) {
+              setPageError("\u63A5\u53E3\u91CD\u590D\u8FD4\u56DE\u540C\u4E00\u9875\uFF0C\u4ECD\u663E\u793A\u4E0A\u6B21\u7ED3\u679C\u3002");
+              return;
+            }
           }
-          setErr(null);
           setData(r);
         },
-        (e) => {
-          setBusy(false);
-          setErr(String(e && e.message || e));
-        }
+        (e) => fail(e?.message || e)
       );
     };
     import_react2.default.useEffect(() => {
@@ -5391,32 +5405,31 @@ var __dshPurgeDrill = (() => {
         (e) => setMsg({ err: String(e && e.message || e) })
       );
     };
-    const stats = data && data.stats || {
-      total: 0,
-      verified: 0,
-      reused: 0,
-      byKind: [],
-      bySource: []
-    };
-    const items = data && data.items || [];
-    const tpl = data && data.templates || {
-      dir: null,
-      total: 0,
-      matched: 0,
-      offset: 0,
-      items: [],
-      byCategory: []
-    };
+    const stats = data?.stats || {};
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const tpl = data?.templates || {};
+    const count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
+    const fileCount = count(tpl.total);
+    const tplItems = Array.isArray(tpl.items) ? tpl.items : [];
     const tplByCat = new Map(
-      (tpl.byCategory || []).map((c) => [c.code, c.n || 0])
+      (Array.isArray(tpl.byCategory) ? tpl.byCategory : []).map((c) => [
+        c.code,
+        count(c.n)
+      ])
     );
-    const catShown = (c) => (c.n || 0) + (tplByCat.get(c.code) || 0);
-    const tplItems = tpl.items || [];
-    const tplMatched = tpl.matched != null ? tpl.matched : tpl.total;
-    const tplStart = Number(tpl.offset) || 0;
+    const localCount = (c) => fileCount === 0 ? 0 : tplByCat.get(c.code);
+    const categories = Array.isArray(stats.byCategory) ? stats.byCategory : [];
+    const catShown = (c) => {
+      const local = localCount(c);
+      const stored = count(c.n);
+      if (local == null || stored == null) return stored ? "\u5E93 " + stored : "\u2014";
+      return String(stored + local);
+    };
+    const tplMatched = count(tpl.matched);
+    const tplStart = count(tpl.offset);
+    const pageKnown = tplMatched != null && tplStart != null && tplStart + tplItems.length <= tplMatched;
     const turnTpl = (next) => {
       const offset = Math.max(0, next);
-      setTplOffset(offset);
       query({ templateOffset: offset });
     };
     const card = (x) => {
@@ -5558,13 +5571,21 @@ var __dshPurgeDrill = (() => {
         "div",
         { className: "rt-toolbar" },
         h2("span", { style: { fontWeight: 600 } }, "\u77E5\u8BC6\u5E93 \xB7 POC / EXP"),
-        h2("span", { className: "rt-tag" }, stats.total + " \u6761"),
+        h2(
+          "span",
+          { className: "rt-tag" },
+          "\u77E5\u8BC6\u5E93 " + (count(stats.total) ?? "\u2014")
+        ),
         h2(
           "span",
           { className: "rt-tag rt-tag-live" },
-          "\u5DF2\u9A8C\u8BC1 " + stats.verified
+          "\u5DF2\u9A8C\u8BC1 " + (count(stats.verified) ?? "\u2014")
         ),
-        h2("span", { className: "rt-tag" }, "\u7D2F\u8BA1\u590D\u7528 " + (stats.reused || 0)),
+        h2(
+          "span",
+          { className: "rt-tag" },
+          "\u7D2F\u8BA1\u590D\u7528 " + (count(stats.reused) ?? "\u2014")
+        ),
         (stats.uncategorized || 0) > 0 && (stats.uncategorized || 0) !== stats.total ? h2(
           "span",
           {
@@ -5573,10 +5594,10 @@ var __dshPurgeDrill = (() => {
           },
           "\u672A\u5F52\u7C7B " + stats.uncategorized
         ) : null,
-        tpl.total ? h2(
+        data ? h2(
           "span",
           { className: "rt-tag rt-tag-passive" },
-          "\u672C\u673A\u6A21\u677F " + tpl.total
+          "\u672C\u673A\u6587\u4EF6 " + (fileCount ?? "\u2014")
         ) : null,
         h2("div", { className: "rt-spacer" }),
         h2(
@@ -5598,20 +5619,22 @@ var __dshPurgeDrill = (() => {
       h2(
         "div",
         { className: "rt-kb-cats" },
-        (stats.byCategory || []).filter((c) => catShown(c) > 0 || POC_CAT_ORDER.includes(c.code)).map(
+        categories.filter(
+          (c) => c.n > 0 || localCount(c) > 0 || POC_CAT_ORDER.includes(c.code)
+        ).map(
           (c) => h2(
             "span",
             {
               key: c.code,
               className: "rt-concl-i" + (category === c.code ? " on" : ""),
-              title: (c.hint || POC_CAT_NAME[c.code] || c.code) + " \xB7 \u672C\u673A\u6A21\u677F " + (tplByCat.get(c.code) || 0) + " \xB7 \u77E5\u8BC6\u5E93 " + (c.n || 0) + (c.verified ? "\uFF08\u5DF2\u9A8C\u8BC1 " + c.verified + "\uFF09" : ""),
+              title: (c.hint || POC_CAT_NAME[c.code] || c.code) + " \xB7 \u672C\u673A\u6A21\u677F " + (localCount(c) ?? "\u672A\u63D0\u4F9B") + " \xB7 \u77E5\u8BC6\u5E93 " + (count(c.n) ?? "\u672A\u63D0\u4F9B") + (c.verified ? "\uFF08\u5DF2\u9A8C\u8BC1 " + c.verified + "\uFF09" : ""),
               onClick: () => {
                 const next = category === c.code ? "" : c.code;
                 setCategory(next);
                 query({ category: next || void 0 });
               }
             },
-            h2("b", null, String(catShown(c))),
+            h2("b", null, catShown(c)),
             h2(
               "span",
               null,
@@ -5661,7 +5684,7 @@ var __dshPurgeDrill = (() => {
             }
           },
           h2("option", { value: "" }, "\u5168\u90E8\u6765\u6E90\u9776\u6807"),
-          (stats.byEngagement || []).map(
+          (Array.isArray(stats.byEngagement) ? stats.byEngagement : []).map(
             (e) => h2(
               "option",
               { key: e.engagement, value: e.engagement },
@@ -5721,12 +5744,18 @@ var __dshPurgeDrill = (() => {
       ) : null,
       err ? h2(
         "div",
-        { className: "rt-err" },
-        /engagement required|unknown op/i.test(err) ? (
-          /* 老 host 还没有知识库接口：讲清怎么恢复，别让人对着 "engagement required" 发懵 */
-          "\u77E5\u8BC6\u5E93\u63A5\u53E3\u7531 host \u4FA7\u63D0\u4F9B\uFF0C\u5F53\u524D\u5BBF\u4E3B\u8FD8\u662F\u65E7\u8FDB\u7A0B \u2014\u2014 \u8BF7\u5B8C\u5168\u9000\u51FA\u540E\u91CD\u65B0\u6253\u5F00\uFF08\u5B98\u65B9 exe / \u793E\u533A\u7248 / dsh web \u4EFB\u4E00\uFF09\uFF0C\u518D\u5237\u65B0\u9875\u9762\u3002"
-        ) : err
+        { className: "rt-err", role: "alert" },
+        "\u77E5\u8BC6\u5E93\u8BFB\u53D6\u5931\u8D25 \xB7 " + err
       ) : null,
+      data && !busy ? h2(
+        "div",
+        { className: "rt-foot", role: "status" },
+        !Array.isArray(tpl.items) ? "\u672A\u6536\u5230\u672C\u673A\u6587\u4EF6\u660E\u7EC6\u3002" : !tplItems.length && fileCount > 0 ? "\u672C\u673A\u7EDF\u8BA1\u5230 " + fileCount + " \u4E2A\u6587\u4EF6\uFF0C\u672C\u6B21\u6CA1\u6709\u8FD4\u56DE\u672C\u673A\u8BB0\u5F55\u3002" : "\u672C\u9875\u8FD4\u56DE\u672C\u673A\u8BB0\u5F55 " + tplItems.length + " \u6761\u3002",
+        categories.length === 0 ? "\u672A\u6536\u5230\u5206\u7C7B\u7EDF\u8BA1\u3002" : categories.some(
+          (c) => localCount(c) == null || count(c.n) == null
+        ) ? "\u5206\u7C7B\u7EDF\u8BA1\u4E0D\u5B8C\u6574\u3002\u300C\u2014\u300D\u8868\u793A\u603B\u6570\u672A\u77E5\uFF0C\u300C\u5E93\u300D\u4EC5\u8BA1\u77E5\u8BC6\u5E93\u8BB0\u5F55\u3002" : null
+      ) : null,
+      pageError ? h2("div", { className: "rt-err", role: "alert" }, pageError) : null,
       !err && data && data.dbPath ? h2(
         "div",
         { className: "rt-foot", style: { marginBottom: 6, fontSize: 11 } },
@@ -5789,7 +5818,7 @@ var __dshPurgeDrill = (() => {
           h2(
             "div",
             { className: "rt-ap-sub" },
-            "\u672C\u673A nuclei \u6A21\u677F \xB7 " + (tplStart + 1) + "\u2013" + (tplStart + tplItems.length) + " / " + tplMatched + "\uFF08\u76F4\u63A5 `nuclei -t <\u6A21\u677F\u8DEF\u5F84>`\uFF09"
+            pageKnown ? "\u672C\u673A\u8BB0\u5F55 \xB7 " + (tplStart + 1) + "\u2013" + (tplStart + tplItems.length) + " / " + tplMatched : "\u672C\u673A\u8BB0\u5F55 \xB7 \u672C\u6B21\u8FD4\u56DE " + tplItems.length + " \u6761\u3002\u5206\u9875\u4FE1\u606F\u7F3A\u5931\u6216\u4E0D\u4E00\u81F4\uFF0C\u65E0\u6CD5\u786E\u8BA4\u9875\u7801\u3002"
           ),
           tplItems.map(
             (t, i) => h2(
@@ -5829,7 +5858,7 @@ var __dshPurgeDrill = (() => {
               "button",
               {
                 className: "rt-btn",
-                disabled: busy || tplStart <= 0,
+                disabled: busy || !pageKnown || !!pageError || tplStart <= 0,
                 onClick: () => turnTpl(tplStart - tplPageSize)
               },
               "\u4E0A\u4E00\u9875"
@@ -5838,7 +5867,7 @@ var __dshPurgeDrill = (() => {
               "button",
               {
                 className: "rt-btn",
-                disabled: busy || tplStart + tplItems.length >= tplMatched,
+                disabled: busy || !pageKnown || !!pageError || tplStart + tplItems.length >= tplMatched,
                 onClick: () => turnTpl(tplStart + tplPageSize)
               },
               "\u4E0B\u4E00\u9875"
@@ -5850,28 +5879,15 @@ var __dshPurgeDrill = (() => {
             h2("span", null, "\u6A21\u677F\u76EE\u5F55\uFF1A" + tpl.dir)
           ) : null
         ) : null,
-        data === null ? h2("div", { className: "rt-empty" }, "\u52A0\u8F7D\u4E2D\u2026") : null,
-        data !== null && !items.length && !tplItems.length ? h2(
+        busy ? h2(
+          "div",
+          { className: "rt-empty", role: "status" },
+          data ? "\u6B63\u5728\u5237\u65B0\uFF0C\u4ECD\u663E\u793A\u4E0A\u6B21\u7ED3\u679C\u2026" : "\u52A0\u8F7D\u4E2D\u2026"
+        ) : null,
+        data && !busy && !items.length && !tplItems.length ? h2(
           "div",
           { className: "rt-empty" },
-          h2(
-            "div",
-            null,
-            q || kind || verifiedOnly ? "\u6CA1\u6709\u547D\u4E2D\uFF1A\u6362\u4E2A\u5173\u952E\u5B57\u518D\u8BD5\uFF0C\u6216\u53BB\u4E92\u8054\u7F51\u627E / \u81EA\u5DF1\u624B\u6413\u540E\u56DE\u586B\u3002" : tpl.total ? "\u672C\u673A\u7D22\u5F15\u7EDF\u8BA1\u4E86 " + tpl.total + " \u4E2A YAML \u6587\u4EF6\u3002\u5F53\u524D\u9875\u6CA1\u6709\u8FD4\u56DE\u6761\u76EE\uFF0C\u6587\u4EF6\u603B\u6570\u548C\u672C\u9875\u8BB0\u5F55\u6570\u5206\u522B\u7EDF\u8BA1\u3002" : tpl.dir ? "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\uFF08\u672C\u673A\u6A21\u677F\u76EE\u5F55\u5B58\u5728\u4F46\u6CA1\u6709 yaml\uFF0C\u8BF7\u8DD1 nuclei -update-templates\uFF09\u3002" : "\u77E5\u8BC6\u5E93\u4E3A\u7A7A\uFF0C\u672A\u53D1\u73B0\u672C\u673A\u6A21\u677F\u5E93\u3002\u8BF7\u5728\u300C\u73AF\u5883\u9002\u914D\u300D\u6838\u5BF9\u5DF2\u6709\u76EE\u5F55\u3002"
-          ),
-          h2(
-            "div",
-            { style: { marginTop: 6, fontSize: 12 } },
-            "\u6253 Nday/1day \u7684\u6807\u51C6\u987A\u5E8F\uFF1A\u2460 redteam_poc_search \u5148\u67E5\u8FD9\u91CC\uFF08\u987A\u5E26\u641C\u672C\u673A nuclei \u6A21\u677F\u5E93\uFF09\u2192 \u2461 \u90FD\u6CA1\u6709\u5C31\u4E92\u8054\u7F51\u641C\u7D22\uFF08web_search / GitHub / ExploitDB / \u5382\u5546\u516C\u544A\uFF09\u6216\u81EA\u5DF1\u624B\u6413 \u2192 \u2462 \u5728\u771F\u5B9E\u76EE\u6807\u4E0A\u9A8C\u8BC1\u6709\u6548\u540E redteam_poc_add \u56DE\u586B\uFF0C\u540E\u9762\u7684\u9776\u6807\u76F4\u63A5\u5C31\u80FD\u7528\u3002"
-          ),
-          data.dbPath ? h2(
-            "div",
-            {
-              style: { marginTop: 6, fontSize: 11 },
-              className: "rt-mono"
-            },
-            "\u77E5\u8BC6\u5E93\u6587\u4EF6\uFF1A" + data.dbPath
-          ) : null,
+          !Array.isArray(data.items) ? "\u672A\u6536\u5230\u77E5\u8BC6\u5E93\u5217\u8868\u3002" : stats.total === 0 ? "\u77E5\u8BC6\u5E93\u6682\u65E0\u8BB0\u5F55\u3002" : "\u5F53\u524D\u9875\u6CA1\u6709\u77E5\u8BC6\u5E93\u8BB0\u5F55\u3002",
           tpl.dir ? h2(
             "div",
             {
