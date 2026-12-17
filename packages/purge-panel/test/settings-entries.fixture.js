@@ -89,18 +89,37 @@ window.testEntries = async () => {
   if (preset("sidebar", "work").checked)
     throw Error("unexpected auto-selection");
   preset("sidebar", "work").click();
-  await until(() => !button("sidebar", "保存范围").disabled, "save on sidebar");
-  button("sidebar", "保存范围").click();
+  await until(
+    () => !button("sidebar", "保存并生效").disabled,
+    "save on sidebar",
+  );
+  button("sidebar", "保存并生效").click();
+  const dialog = () => document.querySelector(".dshpp-scope-dialog[open]");
+  await until(dialog, "restart prompt");
+  if (
+    !dialog().textContent.includes("2 个宿主文件") ||
+    !dialog().textContent.includes("⌘Q")
+  )
+    throw Error("desktop restart instructions");
+  dialog().querySelector("button").click();
+  await until(() => !dialog(), "dismiss restart");
   await until(
     () =>
       preset("bundle", "work")?.checked && !preset("bundle", "work").disabled,
     "sidebar → bundle",
   );
   if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  if (
+    !document
+      .querySelector("#bundle .dshpp-presets")
+      .textContent.includes("检测到独占提示词")
+  )
+    throw Error("missing complete preset explanation");
   preset("bundle", "play").click();
-  await until(() => !button("bundle", "保存范围").disabled, "save on bundle");
-  button("bundle", "保存范围").click();
+  await until(() => !button("bundle", "保存并生效").disabled, "save on bundle");
+  button("bundle", "保存并生效").click();
   await until(() => preset("sidebar", "play")?.checked, "bundle → sidebar");
+  if (dialog()) throw Error("repeated restart prompt");
   root.render(row);
   await until(() => select("row")?.value === "24", "row detail after remount");
   // Exercise the shipped page, not just the count helpers. Tab return and

@@ -1443,3 +1443,34 @@ label.dshpp-scope-row {
     font-size: 13px;
   }
 }
+
+.dshpp-scope-dialog {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  border-radius: 18px;
+  border: 1px solid var(--dshpp-line);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  box-shadow: 0 16px 68px #0003;
+  padding: 24px;
+  margin: auto;
+  text-align: left;
+  font: inherit;
+}
+.dshpp-scope-dialog::backdrop {
+  background: rgb(0 0 0 / 36%);
+}
+.dshpp-scope-dialog h3 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+.dshpp-scope-dialog p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+.dshpp-scope-dialog .dshpp-scope-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}

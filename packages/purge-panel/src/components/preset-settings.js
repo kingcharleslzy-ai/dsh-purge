@@ -17,9 +17,48 @@ const modes = [
 ];
 const path = "/dsh-purge/presets";
 
+function ScopeRestart({ result, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return h(
+    "dialog",
+    {
+      ref,
+      className: "dshpp-scope-dialog",
+      "aria-labelledby": "dshpp-scope-dialog-title",
+      onCancel: onClose,
+    },
+    h("h3", { id: "dshpp-scope-dialog-title" }, "已保存，请重启 DSH"),
+    h(
+      "p",
+      null,
+      "已还原 " +
+        result.restored +
+        " 个宿主文件。白名单已保存，当前进程仍可能使用旧补丁。",
+    ),
+    h(
+      "p",
+      null,
+      result.surface === "desktop"
+        ? "请保存工作，完整退出 DSH 后再打开。macOS 请按 ⌘Q，Windows 请从系统托盘退出。"
+        : "请保存工作，停止并重启当前 DSH 服务。只刷新浏览器不会重新加载宿主文件。",
+    ),
+    h(
+      "div",
+      { className: "dshpp-scope-actions" },
+      h(Btn, { kind: "primary", onClick: onClose }, "知道了，稍后重启"),
+    ),
+  );
+}
+
 export function PresetSettings({ active, onStatus }) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [restart, setRestart] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [query, setQuery] = useState("");
@@ -51,6 +90,7 @@ export function PresetSettings({ active, onStatus }) {
               body: JSON.stringify({
                 base: saved.base,
                 presetMode: mode,
+                ...(allow ? { applyScope: true } : {}),
                 ...(showList ? { [key]: selected } : {}),
               }),
             }
@@ -71,11 +111,25 @@ export function PresetSettings({ active, onStatus }) {
             JSON.stringify(response.config[key]) !== JSON.stringify(selected)))
       )
         throw Error("返回的范围与选择不一致，请刷新核对。");
+      const transition = response.transition;
+      if (
+        submit &&
+        allow &&
+        (!transition ||
+          !Number.isInteger(transition.restored) ||
+          transition.restored < 0)
+      )
+        throw Error("宿主未确认文件状态，请重启 DSH 并重新核对。");
       setSaved(response);
       setDraft(response.config);
       setQuery("");
       if (submit) {
-        setNotice({ text: "范围已保存" });
+        if (transition?.restored > 0) setRestart(transition);
+        setNotice({
+          text: response.restart_required
+            ? "已保存，等待重启 DSH"
+            : "范围已保存，无需重启",
+        });
         window.dispatchEvent(new Event("purge-preset-saved"));
       }
     } catch (e) {
@@ -133,13 +187,16 @@ export function PresetSettings({ active, onStatus }) {
           Btn,
           {
             kind: "primary",
-            disabled: busy || !dirty,
+            disabled: busy || (!dirty && !allow),
             onClick: () => sync(true),
           },
-          "保存范围",
+          busy && saved ? "处理中…" : allow ? "保存并生效" : "保存范围",
         ),
       ),
     ),
+    restart &&
+      active &&
+      h(ScopeRestart, { result: restart, onClose: () => setRestart(null) }),
     notice &&
       h(
         "div",
@@ -193,12 +250,23 @@ export function PresetSettings({ active, onStatus }) {
           h(
             "div",
             { className: "dshpp-scope-info" },
-            h("strong", null, "白名单仅启用会话功能"),
+            h("strong", null, "按预设启用会话功能"),
             h(
               "p",
               null,
-              "宿主文件由所有预设共用，此模式不写入共享补丁。若曾应用过，请保存范围后在「状态」页点「还原」，再完整退出并重新打开 DSH。",
+              "保存会保留已有桌面外壳修复，还原其他已核实的共享改动。审批、沙箱和共享工具沿用 DSH 设置。使用独占提示词的预设（complete）仍使用自己的提示词。",
             ),
+            h(
+              "p",
+              null,
+              "未勾选的会话按 DSH 设置处理日志上传。历史消息会保留，切换范围后建议新建会话。",
+            ),
+            saved.restart_required &&
+              h(
+                "p",
+                { role: "status" },
+                "完整退出并重开 DSH 后，磁盘上的更改才会生效。",
+              ),
             !dirty && h(Btn, { tiny: true, onClick: onStatus }, "查看宿主状态"),
           ),
         h(
@@ -258,6 +326,13 @@ export function PresetSettings({ active, onStatus }) {
                 null,
                 h("strong", null, row.name),
                 row.name !== row.id && h("code", null, row.id),
+                allow &&
+                  row.completeObserved &&
+                  h(
+                    "div",
+                    { className: "dshpp-scope-muted" },
+                    "本次运行中检测到独占提示词，DSH 仅提交了预设原文。",
+                  ),
               ),
               row.isDefault && h("span", { className: "dshpp-chip" }, "默认"),
               row.broken &&

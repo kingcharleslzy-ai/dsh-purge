@@ -1184,9 +1184,26 @@ export function PurgifySection({
             null,
             s.shared_patch_error ||
               (s.shared_patch_detected
-                ? "检测到共享补丁。请先点「还原」，再完整退出并重新打开 DSH。此前，未勾选的预设仍可能受影响。"
-                : "此模式仅运行会话功能。若刚还原了共享补丁，请完整退出并重新打开 DSH。"),
+                ? "检测到旧的共享补丁。请在「预设」页点击「保存并生效」，按提示重启 DSH。"
+                : s.preset_restart_required
+                  ? "已保存，等待重启。请完整退出并重开 DSH，当前进程仍可能使用旧补丁。"
+                  : "未勾选的预设使用原生会话行为。已还原的文件在完整退出并重开 DSH 后生效。"),
           ),
+          h(
+            "p",
+            null,
+            s.session_log_exclusion
+              ? "日志排除已注册。符合白名单的请求不附带会话日志，其他请求遵循 DSH 设置。"
+              : "未检测到会话日志排除服务，请核对 DSH 的日志上传设置。",
+          ),
+          s.shell_patches?.length > 0 &&
+            h(
+              "p",
+              null,
+              "保留的桌面外壳修复 · " +
+                s.shell_patches.map((id) => "#" + id).join("、") +
+                "，所有预设共用。",
+            ),
         ),
       !limited && !scoped && h(PatchHealth, { state: s }),
       readSettings &&
