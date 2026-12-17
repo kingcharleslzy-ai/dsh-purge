@@ -190,6 +190,29 @@ test('unpacked integrity rejects a substituted file and unrecognized signed-size
   assert.throws(() => verifyStagedAsar(asar, stage), /unexpected entry size.*预期 3 字节，实际 15 字节/);
 }));
 
+test('0.3.0-rc.4 pins signed native sidecars for all official desktop builds', () => {
+  const expected = {
+    '4e02333787d29b69c8c53cf631bb1ef79ec77ca86945971d1c97ab491c532ac7': {
+      'lib/native/darwin-arm64/frame-forwarding.node': '96ff1b7d0d6f81fdb59262997aaff18816b30978303a9a8cc11153725bdd1c9b',
+      'lib/native/darwin-arm64/shared-texture-hop.node': '8d8734753c2c43189127fe4f97fbf8ee1cc3845d0bab22c768fca14c5d84c6a2',
+      'lib/native/darwin-arm64/shared-texture-ingress.node': '89fb13a0895d6e8f7cd314653840ee5ea5d014b708203ca0fabc1835af352265',
+    },
+    '500035c8506ae07a8ab07832f8a200f9726707cd41928e821332f510cd3b838f': {
+      'lib/native/win32-x64/frame-forwarding.node': 'e5857b7e44c73e45e554b45c0beb0e0e2d5afa437a93f01fd83e62dc7ca49979',
+      'lib/native/win32-x64/shared-texture-hop.node': 'ac8c2703051fa22edd507ced01ec21e0fc5480813524a29325a121388ff43e36',
+      'lib/native/win32-x64/shared-texture-ingress.node': '4235c59ff07bf9e1f30767ce1e48b074f3fea68d23e49d6156cd0d2a17f9cfca',
+    },
+    '20bc10cdeec9b4d3de47dd25b38fe35ad9abd1120d46bb417fb61100ee96a8d7': {
+      'lib/native/win32-x64/frame-forwarding.node': 'fc14d064168ed4b111ece5ae2f5bb04373c5984b94279a1484f0496205a6c07b',
+      'lib/native/win32-x64/shared-texture-hop.node': 'b1849401183354492a521f149c23b7415b3e47fd69897d4679bd9bf784ae3019',
+      'lib/native/win32-x64/shared-texture-ingress.node': 'c53c1eadc8eef56a314239e696c4bd8bc75c09d281602ff64432eef44067c96b',
+    },
+  };
+  for (const [header, files] of Object.entries(expected)) {
+    assert.deepEqual(Object.fromEntries(signedSidecars.get(header)), files, header);
+  }
+});
+
 test('0.3.0-rc.3 win-x64 pins signed native sidecars for both official channels', () => {
   const expected = {
     'b459394424e104f97ce8501544cda7e1f1374b40c642e5d9d01334b090ae2226': {
