@@ -150,7 +150,11 @@ export function LiangshenNotice({ info }) {
 }
 
 export function LayoutNotice({ info }) {
-  if (!info || (!info.asar_still_sealed && !info.host_layout)) return null;
+  if (
+    !info ||
+    (!info.asar_still_sealed && !info.host_layout && !info.asar_handoff)
+  )
+    return null;
   if (info.host_layout?.family === "tauri") {
     return h(
       "p",
@@ -162,9 +166,31 @@ export function LayoutNotice({ info }) {
   const note =
     info.host_layout?.note ||
     "目标磁盘仍有 app.asar；当前进程加载来源尚未确认。";
-  const handoff = info.asar_handoff
-    ? ` 换包状态：${{ not_scheduled: "尚未安排换包。点「应用」后会先校验解包结果，校验通过后才会安排换包", archive_reappeared: "归档再次出现，旧换包记录不代表当前已完成", backup_missing: "原归档备份缺失，请检查诊断", unknown_target: "目标实例未确定", unreadable: "换包记录不可读，请检查诊断", starting: "助手启动中（尚未确认就绪）", ready: "助手已就绪", waiting_for_quit: "等待完整退出（macOS ⌘Q / Windows 系统托盘）", waiting_for_unlock: "等待归档解锁", moving: "正在保留原归档", complete: "换包完成，请手动打开 DSH", already_unsealed: "归档已移走，请手动打开 DSH", failed: "失败，请查看诊断并按恢复文档操作", expired: "等待超时，请重新应用或按恢复文档操作", helper_stopped: "助手意外结束，请重新应用或按恢复文档操作" }[info.asar_handoff.phase] || info.asar_handoff.phase}。`
-    : "";
+  const phase = info.asar_handoff?.phase;
+  const retry =
+    info.paused || info.runtime_only || info.resume_restart_required
+      ? "请先检查宿主诊断"
+      : "确认当前桌面实例后，点「应用」重新安排换包";
+  const action = {
+    not_scheduled:
+      "尚未安排换包。点「应用」后会先校验解包结果，校验通过后才会安排换包",
+    archive_reappeared: "归档再次出现，旧换包记录不代表当前已完成",
+    backup_missing: "原归档备份缺失，请检查诊断",
+    unknown_target: "目标实例未确定",
+    unreadable: "换包记录不可读，请检查诊断",
+    starting: "已请求启动，助手尚未确认就绪。请保持 DSH 打开",
+    ready: "助手已就绪，正在校验归档。请先不要退出",
+    waiting_for_quit:
+      "等待完整退出（macOS 用 ⌘Q，Windows 从系统托盘退出）。请勿使用应用内重启，等换包完成后再手动打开",
+    waiting_for_unlock: "等待归档解锁，请勿重开 DSH",
+    moving: "正在保留原归档，请勿重开 DSH",
+    complete: "换包完成，请手动打开 DSH",
+    already_unsealed: "归档已移走，请手动打开 DSH",
+    failed: "换包失败，请检查下方原因和宿主诊断",
+    expired: "换包已过期。" + retry,
+    helper_stopped: "助手已停止或未确认启动，请核对启动日志。" + retry,
+  }[phase];
+  const handoff = phase ? ` 换包状态：${action || phase}。` : "";
   const failure = info.asar_handoff?.error;
   const detail = info.asar_handoff?.detail
     ? ` 详情：${info.asar_handoff.detail}${failure?.win32_code != null ? `（Windows 错误 ${failure.win32_code}）` : ""}`
@@ -209,7 +235,13 @@ export function LayoutNotice({ info }) {
     info.host_layout?.disk?.archive_exists === true
       ? " 目标磁盘仍有 app.asar。"
       : "";
-  const failed = info.asar_handoff?.phase === "failed";
+  const failed = [
+    "failed",
+    "expired",
+    "helper_stopped",
+    "unreadable",
+    "backup_missing",
+  ].includes(phase);
   const warning =
     failed && (sealed || layout?.disk?.archive_exists)
       ? layout?.state === "archive_entry" &&
@@ -219,6 +251,7 @@ export function LayoutNotice({ info }) {
       : "";
   if (
     sealed ||
+    failed ||
     !confirmed ||
     (layout?.disk?.runtime_link !== undefined &&
       layout.disk.runtime_link !== false)
@@ -226,10 +259,10 @@ export function LayoutNotice({ info }) {
     return h(
       "p",
       { className: "dshpp-warn", role: "status" },
+      handoff,
       note,
       diskNote,
       warning,
-      handoff,
       detail,
     );
   }
