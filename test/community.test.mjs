@@ -694,7 +694,7 @@ test('backup copy failure preserves file error and never starts the installer', 
   assert.equal(fs.readFileSync(source,'utf8'),'original client');
   assert.equal(f.manager.list().length,0);
 });
-test("Web rc.2 and rc.3 qualification requires the matching CLI and components, and excludes newer builds", () => {
+test("Web rc.2 through rc.4 qualification requires the matching CLI and components, and excludes untested newer builds", () => {
   const f = setup();
   try {
     fs.mkdirSync(path.join(f.aiBase, "dsh"));
@@ -705,7 +705,7 @@ test("Web rc.2 and rc.3 qualification requires the matching CLI and components, 
         }));
         if (pkg === "dsh-system-prompt") assert.equal(compatibility(f.aiBase).qualified, false);
       }
-      assert.equal(compatibility(f.aiBase).qualified, version === "0.3.0-rc.2" || version === "0.3.0-rc.3");
+      assert.equal(compatibility(f.aiBase).qualified, version !== "0.3.0-rc.5");
     }
   } finally {
     f.close();
