@@ -5857,7 +5857,7 @@ var __dshPurgeDrill = (() => {
           h2(
             "div",
             null,
-            q || kind || verifiedOnly ? "\u6CA1\u6709\u547D\u4E2D\uFF1A\u6362\u4E2A\u5173\u952E\u5B57\u518D\u8BD5\uFF0C\u6216\u53BB\u4E92\u8054\u7F51\u627E / \u81EA\u5DF1\u624B\u6413\u540E\u56DE\u586B\u3002" : tpl.total ? "POC/EXP \u5E93\u8FD8\u662F\u7A7A\u7684\uFF1B\u672C\u673A\u5DF2\u6709 " + tpl.total + " \u4E2A nuclei \u6A21\u677F\uFF0C\u4F46\u8FD9\u4E00\u9875\u6CA1\u6709\u5217\u51FA\u6765\u3002\u8BF7\u5B8C\u5168\u9000\u51FA\u540E\u91CD\u65B0\u6253\u5F00\u5BA2\u6237\u7AEF\u3002" : tpl.dir ? "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\uFF08\u672C\u673A\u6A21\u677F\u76EE\u5F55\u5B58\u5728\u4F46\u6CA1\u6709 yaml\uFF0C\u8BF7\u8DD1 nuclei -update-templates\uFF09\u3002" : "\u77E5\u8BC6\u5E93\u4E3A\u7A7A\uFF0C\u672A\u53D1\u73B0\u672C\u673A\u6A21\u677F\u5E93\u3002\u8BF7\u5728\u300C\u73AF\u5883\u9002\u914D\u300D\u6838\u5BF9\u5DF2\u6709\u76EE\u5F55\u3002"
+            q || kind || verifiedOnly ? "\u6CA1\u6709\u547D\u4E2D\uFF1A\u6362\u4E2A\u5173\u952E\u5B57\u518D\u8BD5\uFF0C\u6216\u53BB\u4E92\u8054\u7F51\u627E / \u81EA\u5DF1\u624B\u6413\u540E\u56DE\u586B\u3002" : tpl.total ? "\u672C\u673A\u7D22\u5F15\u7EDF\u8BA1\u4E86 " + tpl.total + " \u4E2A YAML \u6587\u4EF6\u3002\u5F53\u524D\u9875\u6CA1\u6709\u8FD4\u56DE\u6761\u76EE\uFF0C\u6587\u4EF6\u603B\u6570\u548C\u672C\u9875\u8BB0\u5F55\u6570\u5206\u522B\u7EDF\u8BA1\u3002" : tpl.dir ? "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\uFF08\u672C\u673A\u6A21\u677F\u76EE\u5F55\u5B58\u5728\u4F46\u6CA1\u6709 yaml\uFF0C\u8BF7\u8DD1 nuclei -update-templates\uFF09\u3002" : "\u77E5\u8BC6\u5E93\u4E3A\u7A7A\uFF0C\u672A\u53D1\u73B0\u672C\u673A\u6A21\u677F\u5E93\u3002\u8BF7\u5728\u300C\u73AF\u5883\u9002\u914D\u300D\u6838\u5BF9\u5DF2\u6709\u76EE\u5F55\u3002"
           ),
           h2(
             "div",
@@ -9613,7 +9613,8 @@ var zh = {
   "rules.title": "\u89C4\u5219\u96C6",
   "rules.none": "\u65E0",
   "rules.reset": "\u8FD8\u539F",
-  "rules.reset.confirm": "\u8FD8\u539F\u5168\u5C40\u6307\u4EE4\u6587\u4EF6\uFF1F\u89C4\u5219\u5E93\u4F1A\u4FDD\u7559\u3002",
+  "rules.activate.confirm": "\u5C06\u8FD9\u6761\u89C4\u5219\u5199\u5165\u5168\u5C40\u6307\u4EE4 $DSH_HOME/{target}\uFF1F\u53EA\u66F4\u65B0 Purge \u7BA1\u7406\u7684\u89C4\u5219\u6BB5\uFF0C\u4FDD\u7559\u5176\u4ED6\u5185\u5BB9\u3002\u5207\u6362\u89C4\u5219\u65F6\u4F1A\u79FB\u9664\u65E7\u89C4\u5219\u6BB5\u3002",
+  "rules.reset.confirm": "\u79FB\u9664\u5F53\u524D\u5168\u5C40\u6307\u4EE4\u4E2D\u7684 Purge \u89C4\u5219\u6BB5\uFF1F\u5176\u4ED6\u5185\u5BB9\u548C\u4E2A\u4EBA\u89C4\u5219\u5E93\u4F1A\u4FDD\u7559\u3002",
   "rules.empty": "\u6682\u672A\u521B\u5EFA\u4E2A\u4EBA\u89C4\u5219\u3002\u53EF\u65B0\u5EFA\u89C4\u5219\uFF0C\u518D\u4E3A\u5DE5\u4F5C\u533A\u9009\u62E9\u4F7F\u7528\u7B56\u7565\u3002",
   "rules.pick": "\u9009\u62E9\u89C4\u5219",
   "policy.title": "\u5DE5\u4F5C\u533A\u7B56\u7565",
@@ -10087,7 +10088,8 @@ var en = {
   "rules.title": "Rule sets",
   "rules.none": "None",
   "rules.reset": "Restore",
-  "rules.reset.confirm": "Restore global instruction files? The rule library is kept.",
+  "rules.activate.confirm": "Write this rule to $DSH_HOME/{target} for all sessions? Only the Purge block changes. Switching rules removes the previous block.",
+  "rules.reset.confirm": "Remove the active Purge block from global instructions? Other content and your rule library are kept.",
   "rules.empty": "No rules",
   "rules.pick": "Select a rule",
   "policy.title": "Workspace policy",
@@ -13416,7 +13418,11 @@ function RulesSection() {
               disabled: busy || isActive,
               onClick: (e) => {
                 e.stopPropagation();
-                if (!isActive) doPost("activate", { id: r.id });
+                if (!isActive && window.confirm(
+                  t("rules.activate.confirm", { target: r.target })
+                )) {
+                  doPost("activate", { id: r.id });
+                }
               }
             },
             isActive ? t("btn.inUse") : t("btn.use")
@@ -13678,12 +13684,18 @@ function RulesSection() {
                 {
                   kind: "primary",
                   disabled: busy,
-                  onClick: () => doPost("save", {
-                    id: editId,
-                    content,
-                    name: editName,
-                    target: editTarget
-                  })
+                  onClick: () => {
+                    if (st.active === editId && !window.confirm(
+                      t("rules.activate.confirm", { target: editTarget })
+                    ))
+                      return;
+                    doPost("save", {
+                      id: editId,
+                      content,
+                      name: editName,
+                      target: editTarget
+                    });
+                  }
                 },
                 t("btn.saveRule")
               ),
