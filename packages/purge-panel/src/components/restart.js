@@ -90,7 +90,7 @@ export function waitForRestart(setNotice, setBusy, t) {
 
 export let restartOnce = false;
 
-export function restartDsh(setNotice, setBusy, t, surface) {
+export function restartDsh(setNotice, setBusy, t, surface, refreshStatus) {
   if (restartOnce) return;
   const surf = surface || clientGuessSurface() || "desktop";
   const desktop = surf === "desktop" || clientGuessSurface() === "desktop";
@@ -122,7 +122,12 @@ export function restartDsh(setNotice, setBusy, t, surface) {
         clearTimeout(watch);
         restartOnce = false;
         setBusy(false);
-        setNotice({ kind: "ok", text: d.note || t("restart.manualQuit") });
+        setNotice({
+          kind: "ok",
+          text: d.note || t("restart.manualQuit"),
+          source: "handoff",
+        });
+        refreshStatus?.();
         return;
       }
       const next = (d && d.surface) || surf;

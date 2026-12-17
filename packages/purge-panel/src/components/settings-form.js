@@ -42,6 +42,15 @@ import {
   versionChoiceLabel,
 } from "../shared/versions.js";
 
+const activeHandoffs = [
+  "starting",
+  "ready",
+  "waiting_for_quit",
+  "waiting_for_unlock",
+  "moving",
+];
+const stoppedHandoffs = ["expired", "failed", "helper_stopped", "unreadable"];
+
 export function PurgifySection({
   page = "status",
   active = true,
@@ -302,16 +311,16 @@ export function PurgifySection({
   );
 
   const generation = useRef(0);
-  const refreshStatus = useCallback(() => {
+  const refreshStatus = useCallback((poll = false) => {
     const ticket = ++generation.current;
     const tr = tRef.current;
-    apiJson("/dsh-purge/status")
+    const request = apiJson("/dsh-purge/status")
       .then((d) => {
         if (ticket !== generation.current) return;
         if (d && d.ok) {
           setState(d);
           setRepair(d.runtime_repair || null);
-          setConfirmRepair(false);
+          if (poll !== true) setConfirmRepair(false);
           try {
             setScannedAt(
               new Date().toLocaleTimeString("zh-CN", {
@@ -322,14 +331,20 @@ export function PurgifySection({
             );
           } catch {}
           setNotice((previous) =>
-            previous?.source === "status"
+            previous?.source === "status" || previous?.source === "handoff"
               ? { kind: "idle", text: "" }
               : previous,
           );
           if (d.channel) setChannel(d.channel);
           if (d.update && d.update.ok && !d.update.error)
             setUpdateInfo(d.update);
+          const nextPhase = d.asar_handoff?.phase;
           if (
+            activeHandoffs.includes(nextPhase) ||
+            stoppedHandoffs.includes(nextPhase)
+          ) {
+            setAskRestart(false);
+          } else if (
             d.boot_full_quit &&
             !d.paused &&
             !d.runtime_only &&
@@ -355,6 +370,7 @@ export function PurgifySection({
           text: tr("err.status", { error: e.message }),
         });
       });
+    if (poll === true) return request;
   }, []);
   useEffect(() => {
     if (active) refreshStatus();
@@ -420,22 +436,24 @@ export function PurgifySection({
   };
   const phase = state?.asar_handoff?.phase;
   useEffect(() => {
-    if (
-      page !== "status" ||
-      !active ||
-      patchBusy ||
-      ![
-        "starting",
-        "ready",
-        "waiting_for_quit",
-        "waiting_for_unlock",
-        "moving",
-      ].includes(phase)
-    )
-      return;
-    const timer = setInterval(refreshStatus, 2000);
+    if (page !== "status" || !active || patchBusy || repairBusy) return;
+    const stopped = stoppedHandoffs.includes(phase);
+    if (!stopped && !activeHandoffs.includes(phase)) return;
+    let polling = false;
+    const timer = setInterval(
+      async () => {
+        if (polling || globalThis.document?.hidden) return;
+        polling = true;
+        try {
+          await refreshStatus(true);
+        } finally {
+          polling = false;
+        }
+      },
+      stopped ? 15000 : 2000,
+    );
     return () => clearInterval(timer);
-  }, [page, active, phase, patchBusy, refreshStatus]);
+  }, [page, active, phase, patchBusy, repairBusy, refreshStatus]);
   const settingsRequested = useRef(false);
   const readSettings =
     !community ||
@@ -570,7 +588,7 @@ export function PurgifySection({
                 }),
               });
               refreshStatus();
-              if (d.restarting || d.needs_full_quit) {
+              if (!d.manualQuit && (d.restarting || d.needs_full_quit)) {
                 suppressRestartAsk.current = false;
                 setAskRestart(true);
               }
@@ -589,7 +607,8 @@ export function PurgifySection({
               if (d.manualQuit) {
                 setNotice({
                   kind: "ok",
-                  text: "补丁已写入磁盘，当前进程尚未加载。换包助手等待你完整退出（macOS 用 ⌘Q，Windows 从系统托盘退出）。确认换包完成后再手动打开 DSH，不会自动重启。",
+                  source: "handoff",
+                  text: "已写入磁盘。正在核对换包状态，请先不要退出。",
                 });
                 setAskRestart(false);
                 refreshStatus();
@@ -1337,7 +1356,13 @@ export function PurgifySection({
             onRestart: () => {
               suppressRestartAsk.current = true;
               setAskRestart(false);
-              restartDsh(setNotice, function () {}, t, hostSurface);
+              restartDsh(
+                setNotice,
+                function () {},
+                t,
+                hostSurface,
+                refreshStatus,
+              );
             },
           })
         : null,

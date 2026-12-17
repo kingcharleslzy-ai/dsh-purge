@@ -30,6 +30,7 @@
     "presets",
     "skills",
     "scripts",
+    "!scripts/redteam-setup.sh",
     "client.js",
     "cordis.patch.yml",
     "screenshots.json",

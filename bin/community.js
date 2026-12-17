@@ -212,6 +212,11 @@ if (LEGACY[op]) {
     // 从 CLI 直接跑（node bin/community.js）时 argv 指向插件自身，currentHost() 认不出宿主；
     // selfCheck 允许传空 aiBase 走自己的解析，这里把 DSH_HOME 一起传下去，避免用默认值再猜一次。
     const report = await selfCheck(aiBase || "", process.env.DSH_HOME || findDshHome());
+    if (hostSurface(report.host) === "desktop") {
+      const { manualApplyProfileError } = await import("../lib/manual-apply-profile.js");
+      const blocked = manualApplyProfileError({ ai_base: report.host, dsh_home: home, surface: "desktop" });
+      if (blocked) report.apply_blocked = blocked;
+    }
     process.exitCode = report.state === "broken" ? 1 : 0;
     if (rawArgs.includes("--json")) result = report;
     else {
@@ -223,6 +228,7 @@ if (LEGACY[op]) {
         `  DSH ${report.host_version} · ${report.level} · 宿主补丁 ${report.patch.applied}/${report.patch.total}${naNote}${missingNote}`,
         "",
       ];
+      if (report.apply_blocked) lines.push("本次自检只读。" + report.apply_blocked);
       if (report.support_note) lines.push(report.support_note);
       for (const layer of report.layers) {
         const mark = ["pending", "inferred", "unknown"].includes(layer.state) ? "⏳" : layer.ok ? "✓" : "✗";
