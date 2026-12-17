@@ -5767,7 +5767,8 @@ export const __dshPurgeDrill = (() => {
     const [openId, setOpenId] = React.useState(null);
     const [detail, setDetail] = React.useState(null);
     const [detailBusy, setDetailBusy] = React.useState(false);
-    const [tplOffset, setTplOffset] = React.useState(0);
+    const [pageError, setPageError] = React.useState(null);
+    const seq = React.useRef(0);
     const tplPageSize = 40;
 
     const query = (over) => {
@@ -5778,7 +5779,7 @@ export const __dshPurgeDrill = (() => {
       )
         ? extra.templateOffset
         : 0;
-      setTplOffset(offset);
+      const ticket = ++seq.current;
       const params = Object.assign(
         {
           q: q.trim() || undefined,
@@ -5794,23 +5795,41 @@ export const __dshPurgeDrill = (() => {
       );
       setBusy(true);
       setMsg(null);
+      setErr(null);
+      setPageError(null);
+      const fail = (reason) => {
+        if (ticket !== seq.current) return;
+        setBusy(false);
+        setData(null);
+        setErr(String(reason || "读取失败"));
+      };
       api(Object.assign({ op: "pocSearch" }, params)).then(
         (r) => {
+          if (ticket !== seq.current) return;
+          if (!r || r.ok === false) return fail(r?.error);
           setBusy(false);
-          if (!r || r.ok === false) {
-            setErr((r && r.error) || "读取失败");
-            return;
+          // 翻页没有得到所请求的位置时，保留上次已确认的页面。
+          if (extra.templateOffset != null) {
+            const page = r.templates;
+            if (
+              page?.offset !== offset ||
+              !Array.isArray(page.items) ||
+              !page.items.length
+            ) {
+              setPageError("未收到所请求的页面，仍显示上次结果。");
+              return;
+            }
+            if (JSON.stringify(page.items) === JSON.stringify(tplItems)) {
+              setPageError("接口重复返回同一页，仍显示上次结果。");
+              return;
+            }
           }
-          setErr(null);
           setData(r);
         },
-        (e) => {
-          setBusy(false);
-          setErr(String((e && e.message) || e));
-        },
+        (e) => fail(e?.message || e),
       );
     };
-    /* 首次进入与刷新键变化时拉全量（检索是显式动作，避免边打字边打接口） */
+    /* 首页可能只有统计信息。 */
     React.useEffect(() => {
       query({
         q: undefined,
@@ -5862,32 +5881,35 @@ export const __dshPurgeDrill = (() => {
       );
     };
 
-    const stats = (data && data.stats) || {
-      total: 0,
-      verified: 0,
-      reused: 0,
-      byKind: [],
-      bySource: [],
-    };
-    const items = (data && data.items) || [];
-    const tpl = (data && data.templates) || {
-      dir: null,
-      total: 0,
-      matched: 0,
-      offset: 0,
-      items: [],
-      byCategory: [],
-    };
+    const stats = data?.stats || {};
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const tpl = data?.templates || {};
+    const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
+    const fileCount = count(tpl.total);
+    const tplItems = Array.isArray(tpl.items) ? tpl.items : [];
+    // 文件总数、分类数量和本次匹配数来自不同统计，缺项不能互相代替。
     const tplByCat = new Map(
-      (tpl.byCategory || []).map((c) => [c.code, c.n || 0]),
+      (Array.isArray(tpl.byCategory) ? tpl.byCategory : []).map((c) => [
+        c.code,
+        count(c.n),
+      ]),
     );
-    const catShown = (c) => (c.n || 0) + (tplByCat.get(c.code) || 0);
-    const tplItems = tpl.items || [];
-    const tplMatched = tpl.matched != null ? tpl.matched : tpl.total;
-    const tplStart = Number(tpl.offset) || 0;
+    const localCount = (c) => (fileCount === 0 ? 0 : tplByCat.get(c.code));
+    const categories = Array.isArray(stats.byCategory) ? stats.byCategory : [];
+    const catShown = (c) => {
+      const local = localCount(c);
+      const stored = count(c.n);
+      if (local == null || stored == null) return stored ? "库 " + stored : "—";
+      return String(stored + local);
+    };
+    const tplMatched = count(tpl.matched);
+    const tplStart = count(tpl.offset);
+    const pageKnown =
+      tplMatched != null &&
+      tplStart != null &&
+      tplStart + tplItems.length <= tplMatched;
     const turnTpl = (next) => {
       const offset = Math.max(0, next);
-      setTplOffset(offset);
       query({ templateOffset: offset });
     };
 
@@ -6068,13 +6090,21 @@ export const __dshPurgeDrill = (() => {
         "div",
         { className: "rt-toolbar" },
         h("span", { style: { fontWeight: 600 } }, "知识库 · POC / EXP"),
-        h("span", { className: "rt-tag" }, stats.total + " 条"),
+        h(
+          "span",
+          { className: "rt-tag" },
+          "知识库 " + (count(stats.total) ?? "—"),
+        ),
         h(
           "span",
           { className: "rt-tag rt-tag-live" },
-          "已验证 " + stats.verified,
+          "已验证 " + (count(stats.verified) ?? "—"),
         ),
-        h("span", { className: "rt-tag" }, "累计复用 " + (stats.reused || 0)),
+        h(
+          "span",
+          { className: "rt-tag" },
+          "累计复用 " + (count(stats.reused) ?? "—"),
+        ),
         (stats.uncategorized || 0) > 0 &&
           (stats.uncategorized || 0) !== stats.total
           ? h(
@@ -6087,11 +6117,11 @@ export const __dshPurgeDrill = (() => {
               "未归类 " + stats.uncategorized,
             )
           : null,
-        tpl.total
+        data
           ? h(
               "span",
               { className: "rt-tag rt-tag-passive" },
-              "本机模板 " + tpl.total,
+              "本机文件 " + (fileCount ?? "—"),
             )
           : null,
         h("div", { className: "rt-spacer" }),
@@ -6114,8 +6144,11 @@ export const __dshPurgeDrill = (() => {
       h(
         "div",
         { className: "rt-kb-cats" },
-        (stats.byCategory || [])
-          .filter((c) => catShown(c) > 0 || POC_CAT_ORDER.includes(c.code))
+        categories
+          .filter(
+            (c) =>
+              c.n > 0 || localCount(c) > 0 || POC_CAT_ORDER.includes(c.code),
+          )
           .map((c) =>
             h(
               "span",
@@ -6125,9 +6158,9 @@ export const __dshPurgeDrill = (() => {
                 title:
                   (c.hint || POC_CAT_NAME[c.code] || c.code) +
                   " · 本机模板 " +
-                  (tplByCat.get(c.code) || 0) +
+                  (localCount(c) ?? "未提供") +
                   " · 知识库 " +
-                  (c.n || 0) +
+                  (count(c.n) ?? "未提供") +
                   (c.verified ? "（已验证 " + c.verified + "）" : ""),
                 onClick: () => {
                   const next = category === c.code ? "" : c.code;
@@ -6135,7 +6168,7 @@ export const __dshPurgeDrill = (() => {
                   query({ category: next || undefined });
                 },
               },
-              h("b", null, String(catShown(c))),
+              h("b", null, catShown(c)),
               h(
                 "span",
                 null,
@@ -6186,12 +6219,13 @@ export const __dshPurgeDrill = (() => {
             },
           },
           h("option", { value: "" }, "全部来源靶标"),
-          (stats.byEngagement || []).map((e) =>
-            h(
-              "option",
-              { key: e.engagement, value: e.engagement },
-              e.engagement + "（" + e.n + "）",
-            ),
+          (Array.isArray(stats.byEngagement) ? stats.byEngagement : []).map(
+            (e) =>
+              h(
+                "option",
+                { key: e.engagement, value: e.engagement },
+                e.engagement + "（" + e.n + "）",
+              ),
           ),
         ),
         h("input", {
@@ -6249,12 +6283,30 @@ export const __dshPurgeDrill = (() => {
       err
         ? h(
             "div",
-            { className: "rt-err" },
-            /engagement required|unknown op/i.test(err)
-              ? /* 老 host 还没有知识库接口：讲清怎么恢复，别让人对着 "engagement required" 发懵 */
-                "知识库接口由 host 侧提供，当前宿主还是旧进程 —— 请完全退出后重新打开（官方 exe / 社区版 / dsh web 任一），再刷新页面。"
-              : err,
+            { className: "rt-err", role: "alert" },
+            "知识库读取失败 · " + err,
           )
+        : null,
+      data && !busy
+        ? h(
+            "div",
+            { className: "rt-foot", role: "status" },
+            !Array.isArray(tpl.items)
+              ? "未收到本机文件明细。"
+              : !tplItems.length && fileCount > 0
+                ? "本机统计到 " + fileCount + " 个文件，本次没有返回本机记录。"
+                : "本页返回本机记录 " + tplItems.length + " 条。",
+            categories.length === 0
+              ? "未收到分类统计。"
+              : categories.some(
+                    (c) => localCount(c) == null || count(c.n) == null,
+                  )
+                ? "分类统计不完整。「—」表示总数未知，「库」仅计知识库记录。"
+                : null,
+          )
+        : null,
+      pageError
+        ? h("div", { className: "rt-err", role: "alert" }, pageError)
         : null,
       !err && data && data.dbPath
         ? h(
@@ -6329,13 +6381,16 @@ export const __dshPurgeDrill = (() => {
               h(
                 "div",
                 { className: "rt-ap-sub" },
-                "本机 nuclei 模板 · " +
-                  (tplStart + 1) +
-                  "–" +
-                  (tplStart + tplItems.length) +
-                  " / " +
-                  tplMatched +
-                  "（直接 `nuclei -t <模板路径>`）",
+                pageKnown
+                  ? "本机记录 · " +
+                      (tplStart + 1) +
+                      "–" +
+                      (tplStart + tplItems.length) +
+                      " / " +
+                      tplMatched
+                  : "本机记录 · 本次返回 " +
+                      tplItems.length +
+                      " 条。分页信息缺失或不一致，无法确认页码。",
               ),
               tplItems.map((t, i) =>
                 h(
@@ -6378,7 +6433,8 @@ export const __dshPurgeDrill = (() => {
                   "button",
                   {
                     className: "rt-btn",
-                    disabled: busy || tplStart <= 0,
+                    disabled:
+                      busy || !pageKnown || !!pageError || tplStart <= 0,
                     onClick: () => turnTpl(tplStart - tplPageSize),
                   },
                   "上一页",
@@ -6387,7 +6443,11 @@ export const __dshPurgeDrill = (() => {
                   "button",
                   {
                     className: "rt-btn",
-                    disabled: busy || tplStart + tplItems.length >= tplMatched,
+                    disabled:
+                      busy ||
+                      !pageKnown ||
+                      !!pageError ||
+                      tplStart + tplItems.length >= tplMatched,
                     onClick: () => turnTpl(tplStart + tplPageSize),
                   },
                   "下一页",
@@ -6402,39 +6462,22 @@ export const __dshPurgeDrill = (() => {
                 : null,
             )
           : null,
-        data === null ? h("div", { className: "rt-empty" }, "加载中…") : null,
-        data !== null && !items.length && !tplItems.length
+        busy
+          ? h(
+              "div",
+              { className: "rt-empty", role: "status" },
+              data ? "正在刷新，仍显示上次结果…" : "加载中…",
+            )
+          : null,
+        data && !busy && !items.length && !tplItems.length
           ? h(
               "div",
               { className: "rt-empty" },
-              h(
-                "div",
-                null,
-                q || kind || verifiedOnly
-                  ? "没有命中：换个关键字再试，或去互联网找 / 自己手搓后回填。"
-                  : tpl.total
-                    ? "本机索引统计了 " +
-                      tpl.total +
-                      " 个 YAML 文件。当前页没有返回条目，文件总数和本页记录数分别统计。"
-                    : tpl.dir
-                      ? "知识库还是空的（本机模板目录存在但没有 yaml，请跑 nuclei -update-templates）。"
-                      : "知识库为空，未发现本机模板库。请在「环境适配」核对已有目录。",
-              ),
-              h(
-                "div",
-                { style: { marginTop: 6, fontSize: 12 } },
-                "打 Nday/1day 的标准顺序：① redteam_poc_search 先查这里（顺带搜本机 nuclei 模板库）→ ② 都没有就互联网搜索（web_search / GitHub / ExploitDB / 厂商公告）或自己手搓 → ③ 在真实目标上验证有效后 redteam_poc_add 回填，后面的靶标直接就能用。",
-              ),
-              data.dbPath
-                ? h(
-                    "div",
-                    {
-                      style: { marginTop: 6, fontSize: 11 },
-                      className: "rt-mono",
-                    },
-                    "知识库文件：" + data.dbPath,
-                  )
-                : null,
+              !Array.isArray(data.items)
+                ? "未收到知识库列表。"
+                : stats.total === 0
+                  ? "知识库暂无记录。"
+                  : "当前页没有知识库记录。",
               tpl.dir
                 ? h(
                     "div",
