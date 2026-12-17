@@ -386,6 +386,13 @@ var __dshPurgeDrill = (() => {
 .rt-card{border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,#444) 75%,transparent);border-radius:8px;padding:10px;margin-bottom:10px;
   background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#2a2a2a) 48%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .rt-card h4{margin:0 0 6px;font-size:13px}
+.rt-env-head,.rt-env-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rt-env-head{justify-content:space-between}
+.rt-env-head h4{margin:0}
+.rt-env-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:6px 18px;margin:10px 0}
+.rt-env-line{min-width:0;justify-content:space-between;border-bottom:1px solid var(--dsw-alias-border-l1);padding:5px 0}
+.rt-env-line .rt-tag{white-space:normal;overflow-wrap:anywhere;margin:0}
+.rt-env-note{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);margin:6px 0 0}
 .rt-textarea{width:100%;min-height:260px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);
   color:inherit;border-radius:6px;padding:8px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;
   line-height:1.6;resize:vertical;outline:none;box-sizing:border-box}
@@ -860,7 +867,10 @@ var __dshPurgeDrill = (() => {
   };
   const api = (req) => fetch(apiUrl("/redteam/api"), {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...req.op === "ordinaryInstall" ? { "x-purge-action": "ordinaryInstall" } : {}
+    },
     body: JSON.stringify(req)
   }).then(async (res) => {
     const text = await res.text().catch(() => "");
@@ -5847,7 +5857,7 @@ var __dshPurgeDrill = (() => {
           h2(
             "div",
             null,
-            q || kind || verifiedOnly ? "\u6CA1\u6709\u547D\u4E2D\uFF1A\u6362\u4E2A\u5173\u952E\u5B57\u518D\u8BD5\uFF0C\u6216\u53BB\u4E92\u8054\u7F51\u627E / \u81EA\u5DF1\u624B\u6413\u540E\u56DE\u586B\u3002" : tpl.total ? "POC/EXP \u5E93\u8FD8\u662F\u7A7A\u7684\uFF1B\u672C\u673A\u5DF2\u6709 " + tpl.total + " \u4E2A nuclei \u6A21\u677F\uFF0C\u4F46\u8FD9\u4E00\u9875\u6CA1\u6709\u5217\u51FA\u6765\u3002\u8BF7\u5B8C\u5168\u9000\u51FA\u540E\u91CD\u65B0\u6253\u5F00\u5BA2\u6237\u7AEF\u3002" : tpl.dir ? "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\uFF08\u672C\u673A\u6A21\u677F\u76EE\u5F55\u5B58\u5728\u4F46\u6CA1\u6709 yaml\uFF0C\u8BF7\u8DD1 nuclei -update-templates\uFF09\u3002" : "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\u3002\u672C\u673A\u4E5F\u8FD8\u6CA1\u6709 nuclei \u6A21\u677F\u5E93 \u2014\u2014 \u5728\u6F14\u7EC3\u673A\u4E0A\u8DD1 setup.sh \u6216 `nuclei -update-templates`\uFF0C\u88C5\u597D\u540E\u8FD9\u91CC\u4F1A\u51FA\u73B0\u300C\u672C\u673A\u6A21\u677F N\u300D\u3002"
+            q || kind || verifiedOnly ? "\u6CA1\u6709\u547D\u4E2D\uFF1A\u6362\u4E2A\u5173\u952E\u5B57\u518D\u8BD5\uFF0C\u6216\u53BB\u4E92\u8054\u7F51\u627E / \u81EA\u5DF1\u624B\u6413\u540E\u56DE\u586B\u3002" : tpl.total ? "POC/EXP \u5E93\u8FD8\u662F\u7A7A\u7684\uFF1B\u672C\u673A\u5DF2\u6709 " + tpl.total + " \u4E2A nuclei \u6A21\u677F\uFF0C\u4F46\u8FD9\u4E00\u9875\u6CA1\u6709\u5217\u51FA\u6765\u3002\u8BF7\u5B8C\u5168\u9000\u51FA\u540E\u91CD\u65B0\u6253\u5F00\u5BA2\u6237\u7AEF\u3002" : tpl.dir ? "\u77E5\u8BC6\u5E93\u8FD8\u662F\u7A7A\u7684\uFF08\u672C\u673A\u6A21\u677F\u76EE\u5F55\u5B58\u5728\u4F46\u6CA1\u6709 yaml\uFF0C\u8BF7\u8DD1 nuclei -update-templates\uFF09\u3002" : "\u77E5\u8BC6\u5E93\u4E3A\u7A7A\uFF0C\u672A\u53D1\u73B0\u672C\u673A\u6A21\u677F\u5E93\u3002\u8BF7\u5728\u300C\u73AF\u5883\u9002\u914D\u300D\u6838\u5BF9\u5DF2\u6709\u76EE\u5F55\u3002"
           ),
           h2(
             "div",
@@ -5880,6 +5890,175 @@ var __dshPurgeDrill = (() => {
           null,
           "\u5168\u5C40\u5171\u4EAB\uFF08\u8DE8\u9776\u6807\uFF09\uFF5C \u843D\u76D8\uFF1Apocs/<code>/ \uFF5C \u53EA\u6536\u5F55\u901A\u7528\u53EF\u590D\u7528\u7684 POC/EXP\uFF0C\u9776\u6807\u4E13\u7528\u811A\u672C\u8D70\u300C\u653B\u51FB\u6587\u4EF6\u300D"
         )
+      )
+    );
+  }
+  function EnvironmentCheck() {
+    const [report, setReport] = import_react2.default.useState(null);
+    const [selected, setSelected] = import_react2.default.useState([]);
+    const [confirming, setConfirming] = import_react2.default.useState(false);
+    const [busy, setBusy] = import_react2.default.useState(false);
+    const [error, setError] = import_react2.default.useState("");
+    const job = report?.job;
+    const running = !!job?.running;
+    const disabled = busy || running;
+    const chosen = report?.items.filter((item) => selected.includes(item.id)) || [];
+    const read = async (install = false) => {
+      setBusy(true);
+      setError("");
+      setConfirming(false);
+      try {
+        const r = await api(
+          install ? { op: "ordinaryInstall", confirmed: true, ids: selected } : { op: "ordinaryCheck" }
+        );
+        if (!r?.ok || !Array.isArray(r.items) || !Array.isArray(r.checks))
+          throw Error(r?.error || "\u5BBF\u4E3B\u672A\u8FD4\u56DE\u81EA\u68C0\u7ED3\u679C\uFF0C\u8BF7\u6838\u5BF9\u63D2\u4EF6\u7248\u672C\u3002");
+        setReport(r);
+        setSelected(
+          r.items.filter((item) => item.installable).map((item) => item.id)
+        );
+      } catch (e) {
+        setError(
+          (install ? "\u5B89\u88C5\u72B6\u6001\u672A\u786E\u8BA4\uFF0C\u8BF7\u91CD\u65B0\u81EA\u68C0\u3002" : "\u81EA\u68C0\u5931\u8D25\u3002") + e.message
+        );
+        setReport(null);
+      } finally {
+        setBusy(false);
+      }
+    };
+    import_react2.default.useEffect(() => {
+      if (!running || busy) return;
+      const timer = setTimeout(() => read(), 1800);
+      return () => clearTimeout(timer);
+    }, [running, busy, report]);
+    return h2(
+      "section",
+      { className: "rt-card", "aria-label": "\u57FA\u7840\u73AF\u5883" },
+      h2(
+        "div",
+        { className: "rt-env-head" },
+        h2(
+          "h4",
+          null,
+          "\u57FA\u7840\u73AF\u5883",
+          report ? " \xB7 " + platformLabel(platformDisplay(report.platform)) : ""
+        ),
+        h2(
+          "button",
+          { className: "rt-btn", disabled, onClick: () => read() },
+          running ? "\u6B63\u5728\u5B89\u88C5\u2026" : busy ? "\u68C0\u67E5\u4E2D\u2026" : "\u4E00\u952E\u73AF\u5883\u81EA\u68C0"
+        )
+      ),
+      h2(
+        "p",
+        { className: "rt-env-note" },
+        "\u53EA\u8BFB\u68C0\u67E5 DSH \u6240\u5728\u8BBE\u5907\u7684\u8FD0\u884C\u73AF\u5883\u548C\u5DF2\u4FDD\u5B58\u914D\u7F6E\u3002\u4E0D\u4F1A\u4FDD\u5B58\u8868\u5355\u3001\u6267\u884C\u68C0\u6D4B\u5230\u7684\u547D\u4EE4\u6216\u4FEE\u6539\u4EE3\u7406\u3002"
+      ),
+      error && h2("p", { className: "rt-err", role: "alert" }, error),
+      report && h2(
+        import_react2.default.Fragment,
+        null,
+        h2(
+          "div",
+          { className: "rt-env-grid" },
+          [...report.checks, ...report.items].map(
+            (item) => h2(
+              "div",
+              { key: item.label, className: "rt-env-line" },
+              item.installable ? h2(
+                "label",
+                null,
+                h2("input", {
+                  type: "checkbox",
+                  disabled: disabled || confirming,
+                  checked: selected.includes(item.id),
+                  onChange: (e) => setSelected(
+                    e.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id)
+                  )
+                }),
+                " ",
+                item.label
+              ) : h2("span", null, item.label),
+              h2(
+                "span",
+                {
+                  className: "rt-tag " + (item.issue || item.present === false ? "rt-tag-warn" : "rt-tag-live")
+                },
+                item.detail
+              )
+            )
+          )
+        ),
+        h2(
+          "div",
+          { role: "status" },
+          running && h2("p", null, "\u6B63\u5728\u5904\u7406 ", job.current, "\uFF0C\u5B8C\u6210\u540E\u81EA\u52A8\u590D\u67E5\u3002"),
+          job && !running && h2("div", { className: "rt-env-note" }, "\u6700\u8FD1\u5B89\u88C5\u7ED3\u679C"),
+          job?.results.map(
+            (result) => h2(
+              "div",
+              {
+                key: result.label,
+                className: result.error ? "rt-err" : "rt-env-note"
+              },
+              result.label,
+              " \xB7 ",
+              result.error || result.status
+            )
+          ),
+          job?.error && h2("div", { className: "rt-err" }, job.error)
+        ),
+        !running && report.items.some((item) => !item.present) && h2(
+          "p",
+          { className: "rt-env-note" },
+          report.blocked || "\u4EC5\u52FE\u9009\u9700\u8981\u8865\u88C5\u7684\u666E\u901A\u4F9D\u8D56\u3002\u672A\u627E\u5230\u8868\u793A\u5F53\u524D\u5BBF\u4E3B\u672A\u5728\u5E38\u7528\u76EE\u5F55\u6216\u641C\u7D22\u8DEF\u5F84\u4E2D\u53D1\u73B0\u8BE5\u547D\u4EE4\u3002"
+        ),
+        !running && report.items.some((item) => item.installable) && (confirming ? h2(
+          "div",
+          null,
+          h2(
+            "p",
+            null,
+            "\u5C06\u901A\u8FC7 ",
+            report.manager,
+            " \u5728 DSH \u6240\u5728\u8BBE\u5907\u5B89\u88C5 ",
+            chosen.map((item) => item.label).join("\u3001"),
+            "\u3002\u5305\u7BA1\u7406\u5668\u53EF\u80FD\u540C\u65F6\u5B89\u88C5\u6240\u9700\u7684\u4F9D\u8D56\u3002\u5DF2\u6709\u9879\u4F1A\u8DF3\u8FC7\uFF0C\u4E0D\u81EA\u52A8\u63D0\u6743\u3002"
+          ),
+          h2(
+            "div",
+            { className: "rt-env-head" },
+            h2(
+              "button",
+              {
+                className: "rt-btn",
+                disabled,
+                onClick: () => setConfirming(false)
+              },
+              "\u53D6\u6D88"
+            ),
+            h2(
+              "button",
+              {
+                className: "rt-btn rt-btn-primary",
+                disabled: disabled || !chosen.length,
+                onClick: () => read(true)
+              },
+              "\u786E\u8BA4\u5B89\u88C5"
+            )
+          )
+        ) : h2(
+          "button",
+          {
+            className: "rt-btn rt-btn-primary",
+            style: { marginTop: 8 },
+            disabled: disabled || !chosen.length,
+            onClick: () => setConfirming(true)
+          },
+          "\u5B89\u88C5\u6240\u9009\u4F9D\u8D56\uFF08",
+          chosen.length,
+          "\uFF09"
+        ))
       )
     );
   }
@@ -6059,6 +6238,7 @@ var __dshPurgeDrill = (() => {
           { className: msg.err ? "rt-err" : "rt-foot" },
           msg.err || msg.ok
         ) : null,
+        h2(EnvironmentCheck),
         h2(
           "div",
           {
