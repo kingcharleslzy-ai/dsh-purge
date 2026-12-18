@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { buildRuntimeEvidence, manualApplyStampPhase, processStartedAt } from "../lib/runtime-evidence.js";
+import { createProbe, readProbe, recordProbeEcho, observeProbeStream } from "../lib/probe.js";
+import { allPatchesReady } from "../lib/reapply.js";
+
+const started = "2026-12-18T00:00:00.000Z";
+test("runtime evidence distinguishes disk stamp from verified boot/loaded evidence", () => {
+  const legacy = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", at: "2026-12-18T00:01:00.000Z" }, loadedVersion: "1.8.13", pid: 5, startedAt: started });
+  assert.equal(legacy.host_patches.state, "legacy_unverified");
+  const pending = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "pending-reload", pid: 5, process_started_at: started }, loadedVersion: "1.8.13", pid: 5, startedAt: started });
+  assert.equal(pending.host_patches.state, "pending_reload");
+  const loaded = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 9, process_started_at: started }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
+  assert.equal(loaded.host_patches.state, "loaded_observed");
+  const stale = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 8, process_started_at: started }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
+  assert.equal(stale.host_patches.state, "stale_record");
+  const reused = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 9, process_started_at: "2026-12-17T00:00:00.000Z" }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
+  assert.equal(reused.host_patches.state, "stale_record");
+  const mismatch = buildRuntimeEvidence({ stamp: { version: "1.8.12", sha: "x", phase: "boot-verified", pid: 9, process_started_at: started }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
+  assert.equal(mismatch.host_patches.state, "version_mismatch");
+  const other = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "pending-reload", pid: 5, process_started_at: started }, loadedVersion: "1.8.13", pid: 6, startedAt: started });
+  assert.equal(other.host_patches.state, "unconfirmed_after_reload");
+});
+
+test("runtime evidence requires observed probe echo and reports waiting", () => {
+  const none = buildRuntimeEvidence({ loadedVersion: "1.8.13", startedAt: started });
+  assert.equal(none.probe.state, "none");
+  const wait = buildRuntimeEvidence({ loadedVersion: "1.8.13", startedAt: started, probe: { nonce: "purge-abc", at: 1 } });
+  assert.equal(wait.probe.state, "waiting");
+  const echo = buildRuntimeEvidence({ loadedVersion: "1.8.13", startedAt: started, probe: { nonce: "purge-abc", at: 1, echoed_at: "2026-12-18T00:02:00.000Z" } });
+  assert.equal(echo.probe.state, "echoed");
+});
+
+test("probe observer records exact echo across chunk split without dropping chunks", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-runtime-evidence-"));
+  try {
+    const p = createProbe(home);
+    assert.equal(readProbe(home).echoed_at, undefined);
+    async function* source() {
+      yield { type: "reasoning-delta", text: `noise [${p.nonce}]` };
+      yield { type: "text-delta", text: "reply before [" + p.nonce.slice(0, -2) };
+      yield { type: "text-delta", text: p.nonce.slice(-2) + "] tail" };
+    }
+    const chunks = [];
+    for await (const chunk of observeProbeStream(source, home)) chunks.push(chunk);
+    assert.equal(chunks.length, 3);
+    assert.match(readProbe(home).echoed_at, /^\d{4}-\d\d-\d\dT/);
+    assert.equal(recordProbeEcho("purge-wrong", home), false);
+    assert.equal(recordProbeEcho(p.nonce, home), true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test("processStartedAt is an ISO time derived from uptime", () => {
+  assert.equal(processStartedAt(100000, 10), new Date(90000).toISOString());
+});
+
+test("manual apply only marks pending reload when a reload is really needed", () => {
+  const verified = { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 5, process_started_at: started };
+  assert.equal(manualApplyStampPhase({ shouldRestart: true, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "pending-reload");
+  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "boot-verified");
+  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 6, startedAt: started }), null);
+  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: { ...verified, phase: "legacy" }, version: "1.8.13", pid: 5, startedAt: started }), null);
+});
+
+test("boot evidence accepts only full applied/inactive patch status", () => {
+  const patches = [{ id: 1 }, { id: 2 }];
+  assert.equal(allPatchesReady({ 1: "applied", 2: "disabled" }, patches), true);
+  assert.equal(allPatchesReady({ 1: "already", 2: "na" }, patches), true);
+  for (const bad of ["pending", "unmatched", "partial", "drifted", "unknown", "missing_file", ""]) {
+    assert.equal(allPatchesReady({ 1: bad, 2: "applied" }, patches), false, bad);
+    assert.equal(allPatchesReady({ 1: "applied", 2: bad }, patches), false, `second:${bad}`);
+  }
+  assert.equal(allPatchesReady({ 1: "applied" }, patches), false);
+  assert.equal(allPatchesReady(null, patches), false);
+  assert.equal(allPatchesReady({}, []), false);
+  assert.equal(allPatchesReady({ 1: "applied", 2: "missing_file" }, [{ id: 1 }, { id: 2, optional: true }]), true);
+});
+
+test("probe echo is durable even when the consumer stops at the matching chunk", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-runtime-evidence-"));
+  try {
+    const p = createProbe(home);
+    async function* source() {
+      yield { type: "text-delta", text: `[${p.nonce}]` };
+      yield { type: "text-delta", text: "never consumed" };
+    }
+    for await (const chunk of observeProbeStream(source, home)) {
+      assert.equal(chunk.type, "text-delta");
+      break;
+    }
+    assert.match(readProbe(home).echoed_at, /^\d{4}-\d\d-\d\dT/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test("an old probe echo cannot attach to or overwrite a newly created probe", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-runtime-evidence-"));
+  try {
+    const oldProbe = createProbe(home);
+    assert.equal(recordProbeEcho(oldProbe.nonce, home), true);
+    const fresh = createProbe(home);
+    assert.notEqual(fresh.nonce, oldProbe.nonce);
+    assert.equal(readProbe(home).echoed_at, undefined);
+    assert.equal(recordProbeEcho(oldProbe.nonce, home), false);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

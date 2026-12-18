@@ -373,7 +373,10 @@ export function PurgePage() {
           active: tab === "status",
           onStatus: mergeInfo,
         }),
-        info?.ok && !limited && !info?.runtime_only && h(StatusExtras),
+        info?.ok &&
+          !limited &&
+          !info?.runtime_only &&
+          h(StatusExtras, { status: info, onStatus: mergeInfo }),
         info?.ok &&
           !limited &&
           h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),

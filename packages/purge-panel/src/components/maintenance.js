@@ -23,7 +23,7 @@ function useText() {
  * 状态页顶部的两块紧凑信息：破甲自检（默认收起）+ 破甲强化段开关。
  * 单独拆出来，是为了让「应用」按钮留在页面最上面，而自检不占一屏。
  */
-export function StatusExtras() {
+export function StatusExtras({ status = null, onStatus = () => {} }) {
   const [check, setCheck] = useState(null);
   const [boost, setBoost] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -57,6 +57,7 @@ export function StatusExtras() {
     setBusy(true);
     try {
       setCheck(await apiJson("/dsh-purge/selfcheck"));
+      onStatus(await apiJson("/dsh-purge/status"));
     } catch (e) {
       setNotice(e.message);
     } finally {
@@ -76,6 +77,45 @@ export function StatusExtras() {
     0,
   );
   const total = layers.filter((layer) => layer.applicable !== false).length;
+  const evidence = status?.runtime_evidence;
+  const evidenceRows = evidence
+    ? [
+        [
+          "已加载插件",
+          `${evidence.loaded?.version || "未知"} · PID ${evidence.loaded?.pid || "?"}`,
+        ],
+        [
+          "应用记录",
+          evidence.applied
+            ? `${evidence.applied.version || "未知"} · ${evidence.applied.phase === "boot-verified" ? "启动已核对" : evidence.applied.phase === "pending-reload" ? "待完整重开" : "旧记录未带重启证据"}`
+            : "尚无",
+        ],
+        [
+          "补丁运行证据",
+          evidence.host_patches?.state === "loaded_observed"
+            ? "本次启动已核对"
+            : evidence.host_patches?.state === "pending_reload"
+              ? "已写盘，待完整退出重开"
+              : evidence.host_patches?.state === "stale_record"
+                ? "旧进程启动记录，本次尚未核对"
+                : evidence.host_patches?.state === "version_mismatch"
+                  ? "版本不一致，未加载"
+                  : evidence.host_patches?.state === "unconfirmed_after_reload"
+                    ? "新进程尚未核对"
+                    : evidence.host_patches?.state === "legacy_unverified"
+                      ? "只有旧写盘记录，重开并应用后可核对"
+                      : "尚未应用",
+        ],
+        [
+          "探针回显",
+          evidence.probe?.state === "echoed"
+            ? `已回显 · ${evidence.probe.echoed_at}`
+            : evidence.probe?.state === "waiting"
+              ? "等待模型回复中的 exact nonce"
+              : "无活动探针",
+        ],
+      ]
+    : [];
   return h(
     "section",
     { className: "dshpp-card", "aria-label": "破甲状态" },
@@ -174,6 +214,8 @@ export function StatusExtras() {
           tiny: true,
           title: "生成一次性探针：下一轮回复里看模型有没有原样回显该标记",
           onClick: async () => {
+            if (busy) return;
+            setBusy(true);
             try {
               const r = await apiJson("/dsh-purge/probe", {
                 method: "POST",
@@ -181,8 +223,11 @@ export function StatusExtras() {
                 body: "{}",
               });
               setNotice(r.message || "");
+              onStatus(await apiJson("/dsh-purge/status"));
             } catch (e) {
               setNotice(e.message);
+            } finally {
+              setBusy(false);
             }
           },
         },
@@ -210,6 +255,27 @@ export function StatusExtras() {
       ),
       notice ? h("span", { className: "dshpp-muted" }, notice) : null,
     ),
+    evidence
+      ? h(
+          "div",
+          { className: "dshpp-checks", "aria-label": "运行证据" },
+          evidenceRows.map(([label, value]) =>
+            h(
+              "div",
+              { className: "dshpp-check", key: label },
+              h("span", { className: "dshpp-check-name" }, label),
+              h("span", { className: "dshpp-check-val" }, value),
+            ),
+          ),
+          h(
+            "div",
+            { className: "dshpp-muted" },
+            evidence.host_patches?.note || "",
+            " ",
+            evidence.probe?.note || "",
+          ),
+        )
+      : null,
   );
 }
 
