@@ -5,8 +5,11 @@ on:
       - 'lib/desktop-runtime.mjs'
       - 'lib/official-installer.*'
       - 'lib/official-installer-launch.jsw'
+      - 'scripts/official-installer.cs'
+      - 'scripts/build-official-installer.mjs'
       - 'scripts/check-official-desktop-update.ps1'
       - 'scripts/drive-official-desktop-update.mjs'
+      - 'test/official-installer.test.mjs'
       - '.github/workflows/official-installer.yml'
   workflow_dispatch:
 permissions:
@@ -17,6 +20,8 @@ jobs:
     timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
+      - run: node scripts/build-official-installer.mjs
+      - run: node --test test/official-installer.test.mjs
       - name: Signed rc.1 and rc.2 installation, failure recovery and rollback
         shell: pwsh
         run: ./scripts/check-official-desktop-update.ps1

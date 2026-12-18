@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { handoffOfficialInstaller } from "../lib/official-installer.mjs";
+import { handoffOfficialInstaller, installerWorker } from "../lib/official-installer.mjs";
 import { NEW_TOOL_PATCHES } from "../lib/patches/new-tools.mjs";
 import { applyReplacementsToText } from "../lib/core/verify.mjs";
 const patch = NEW_TOOL_PATCHES.find(item => item.id === 45);
@@ -175,4 +177,71 @@ test("#473 distinguish a worker that never logged, a missing component and an ex
   assert.throws(report, /组件缺失或不可读.*worker.ps1/);
   const source = fs.readFileSync(new URL("../lib/official-installer-launch.jsw", import.meta.url), "utf8");
   assert.doesNotMatch(source, /-ExecutionPolicy/i);
+});
+
+test("#528 only the explicit source manifest selects the legacy launcher", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "installer-manifest-"));
+  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+  const manifest = path.join(dir, "official-installer.json");
+  const worker = path.join(dir, "official-installer.exe");
+  const script = path.join(dir, "official-installer.ps1");
+  const launcher = path.join(dir, "official-installer-launch.jsw");
+  const select = () => installerWorker(dir);
+  assert.throws(select, /组件缺失.*official-installer\.json/);
+  fs.writeFileSync(manifest, '{"sha256":null}');
+  assert.throws(select, /组件缺失.*official-installer-launch\.jsw/);
+  fs.writeFileSync(launcher, "launcher");
+  fs.writeFileSync(script, "script");
+  if (process.platform === "win32") {
+    assert.deepEqual(select().files, [launcher, script]);
+    assert.equal(select().env.DSH_UPDATE_WORKER, script);
+  }
+  const sha256 = createHash("sha256").update("worker").digest("hex");
+  fs.writeFileSync(manifest, JSON.stringify({sha256}));
+  assert.throws(select, /组件缺失.*official-installer\.exe/);
+  fs.writeFileSync(worker, "changed");
+  assert.throws(select, /SHA256/);
+  fs.writeFileSync(worker, "worker");
+  assert.deepEqual(select(), {command:worker, args:[], files:[worker, manifest], env:{}});
+  fs.writeFileSync(manifest, "{}");
+  assert.throws(select, /SHA256/);
+});
+
+test("#528 the release handoff does not change policy or evaluate script text", () => {
+  const source = file => fs.readFileSync(new URL(file, import.meta.url), "utf8");
+  const worker = source("../scripts/official-installer.cs");
+  assert.doesNotMatch(worker + source("../lib/official-installer.mjs"),
+    /ExecutionPolicy|EncodedCommand|\.AddScript\s*\(/i);
+  assert.match(worker, /FileAccess\.Read, FileShare\.Read/);
+});
+
+test("#528 built worker rejects bad hashes, unsigned files and other publishers before acknowledgement", {
+  skip: process.platform !== "win32" || JSON.parse(fs.readFileSync(new URL("../lib/official-installer.json", import.meta.url))).sha256 === null,
+}, t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "installer test [528]-"));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true, maxRetries:3}));
+  const worker = installerWorker(fileURLToPath(new URL("../lib/", import.meta.url)));
+  const unsigned = path.join(root, "unsigned.exe");
+  fs.writeFileSync(unsigned, "fixture");
+  const windows = path.join(process.env.SystemRoot, "System32", "cmd.exe");
+  for (const [file, name, expected] of [
+    [unsigned, "hash", /SHA512 mismatch/],
+    [unsigned, "unsigned", /Invalid official installer signature/],
+    [windows, "publisher", /Unexpected official installer publisher/],
+  ]) {
+    const log = path.join(root, name + ".jsonl");
+    const hash = createHash("sha512").update(fs.readFileSync(file)).digest("base64");
+    const run = spawnSync(worker.command, worker.args, {
+      cwd:root, windowsHide:true, timeout:30000,
+      env:{...process.env, PSExecutionPolicyPreference:"Restricted", DSH_UPDATE_LOG:log,
+        DSH_UPDATE_EXE:path.join(root, "desktop.exe"), DSH_UPDATE_PARENT:String(process.pid),
+        DSH_UPDATE_VERSION:"test", DSH_UPDATE_FILE:file, DSH_UPDATE_HASH:name === "hash" ? "wrong" : hash},
+    });
+    assert.ifError(run.error);
+    assert.equal(run.status, 1);
+    const state = JSON.parse(fs.readFileSync(log, "utf8"));
+    assert.equal(state.phase, "failed");
+    assert.equal(state.installerCode, null);
+    assert.match(state.detail, expected);
+  }
 });

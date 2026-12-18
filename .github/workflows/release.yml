@@ -25,6 +25,10 @@ jobs:
       - run: npm run check:docs
       - run: npm pack --ignore-scripts && node scripts/smoke.mjs
       - run: npm --prefix packages/purge-panel test
+      - uses: actions/download-artifact@v8
+        with:
+          name: official-installer
+          path: lib
       - name: Build verified release assets
         run: |
           set -euo pipefail
@@ -36,7 +40,12 @@ jobs:
           test "$(grep -cE '^# [0-9]+\.[0-9]+\.[0-9]+' "$notes")" = 1
           test -n "$(tail -n +2 "$notes" | tr -d '[:space:]')"
           test "$(node -p "require('./package.json').name")" = "dsh-purge-community"
+          expected="$(node -p "require('./lib/official-installer.json').sha256")"
+          test "$expected" = "$(sha256sum lib/official-installer.exe | cut -d ' ' -f1)"
           npm pack --ignore-scripts
+          for file in lib/official-installer.{exe,json}; do
+            tar -xOzf "dsh-purge-community-$version.tgz" "package/$file" | cmp - "$file"
+          done
           cp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
           sha256sum "dsh-purge-community-$version.tgz" dsh-purge-community.tgz > SHA256SUMS.txt
       - name: Publish community release
@@ -112,5 +121,24 @@ jobs:
       - name: Real Linux root and service-user audit ownership
         if: runner.os == 'Linux'
         run: sudo "$(command -v node)" scripts/check-audit-ownership.mjs
+      - name: Build Windows installer worker
+        if: runner.os == 'Windows'
+        run: node scripts/build-official-installer.mjs
       - name: Verify packed artifact on each platform
         run: npm pack --ignore-scripts && node scripts/smoke.mjs
+      - name: Compare packed worker and manifest with the Windows build
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          for file in lib/official-installer.{exe,json}; do
+            tar -xOzf "dsh-purge-community-$version.tgz" "package/$file" | cmp - "$file"
+          done
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: official-installer
+          if-no-files-found: error
+          path: |
+            lib/official-installer.exe
+            lib/official-installer.json
