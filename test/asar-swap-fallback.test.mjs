@@ -7,9 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
-import { WINDOWS_ASAR_HANDOFF_PS1 as script, scheduleWindowsAsarHandoff, readWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
+import { WINDOWS_ASAR_HANDOFF_PS1 as script, scheduleWindowsAsarHandoff, readWindowsAsarHandoff, resolvePowerShellCli } from '../lib/windows-asar-handoff.js';
 const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'purge handoff 中文 ')));
 const powershell=process.env.PURGE_TEST_POWERSHELL || 'powershell.exe';
+// The broker is deliberately started with the shell the plugin prefers (pwsh 7 behind WMI).
+const brokerShell=resolvePowerShellCli();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function until(fn, ms=12000) { const end=Date.now()+ms; while(Date.now()<end) { if(fn())return; await wait(100); } throw Error('handoff timeout'); }
 function fixture() { const root=temp(); fs.mkdirSync(path.join(root,'app'));fs.writeFileSync(path.join(root,'app/package.json'),'{}');const asar=path.join(root,'app.asar');fs.writeFileSync(asar,'original archive');return {root,asar}; }
@@ -20,7 +22,7 @@ test('Windows handoff requests manual quit without exit, kill, or relaunch', () 
   try {
     const result=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:(...a)=>{args=a;return child;}});
     assert.equal(result.manualQuit,true);assert.equal(result.restarting,false);assert.equal(result.handoff.phase,'starting');
-    assert.equal(args[0],'powershell.exe'); assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
+    assert.equal(args[0],brokerShell); assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
     assert.equal(args[2].detached,false);assert.equal(args[2].windowsHide,true);
     child.emit('error',Error('spawn blocked'));assert.equal(readWindowsAsarHandoff(f.asar).phase,'failed');
     assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
