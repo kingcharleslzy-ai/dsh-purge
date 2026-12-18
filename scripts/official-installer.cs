@@ -91,6 +91,7 @@ internal static class OfficialInstaller
                                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             {
                 RejectLink(entry);
+                if (!(entry is DirectoryInfo)) throw new IOException("Invalid app directory: " + entry.FullName);
                 foreach (var item in ((DirectoryInfo)entry).EnumerateFileSystemInfos("runtime*")) CheckTree(item);
             }
         }
@@ -128,8 +129,10 @@ internal static class OfficialInstaller
                 WriteState("waiting-for-exit", null);
                 if (!parent.WaitForExit(600000))
                     throw new TimeoutException("Desktop did not exit within ten minutes; installer was not launched");
-                if (!File.Exists(Log + ".confirmed"))
+                var confirmation = new FileInfo(Log + ".confirmed");
+                if (!confirmation.Exists || confirmation.Length != 0)
                     throw new IOException("The host did not acknowledge this handoff; installer was not launched");
+                RejectLink(confirmation);
                 Environment.SetEnvironmentVariable("ELECTRON_RUN_AS_NODE", null);
                 CheckLayout(resources);
                 WriteState("installing", null);
