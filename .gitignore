@@ -28,6 +28,7 @@ default-prompt-inject.md
 
 # 本机官方安装包、解包目录、拆出的压缩包
 /deepseek-harness-*.exe
+/lib/official-installer.exe
 /official-harness-unpacked/
 /official-harness-payload.7z
 *.asar

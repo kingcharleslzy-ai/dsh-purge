@@ -57,6 +57,13 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
     } while ([DateTime]::UtcNow -lt $limit)
     Write-Output ($last | ConvertTo-Json -Compress)
     if ($last.phase -ne $want) { throw "Expected $want, got $($last.phase)" }
+    if ($scenario -eq 'no-confirmation') {
+        $rows = Get-Content -Path "$homeDir/logs/official-installer/update-*/result.jsonl" | ConvertFrom-Json
+        if ($rows.phase -notcontains 'waiting-for-exit' -or $rows.phase -contains 'installing' -or
+            $null -ne $last.installerCode -or $last.detail -cne 'The host did not acknowledge this handoff; installer was not launched') {
+            throw 'Expected refusal after verification without host confirmation'
+        }
+    }
     if ($scenario -eq 'late-backup') {
         $link = Join-Path $target 'resources/app.dshpurge-prev-1797000000000/runtime'
         $sentinel = Join-Path $homeDir 'simulated-cache/sentinel'
@@ -79,6 +86,8 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
         if ([IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Cache missing after test cleanup' }
     }
 }
+Invoke-Handoff 2 'failed' 'no-confirmation'
+Assert-Version 1
 Invoke-Handoff 2 'failed' 'late-backup'
 Assert-Version 1
 Invoke-Handoff 2 'failed' 'late-junction'
@@ -91,7 +100,7 @@ try {
     if ((Get-Content $holdPath -Raw | ConvertFrom-Json).version -ne '0.2.2-rc.1' -or -not (Test-Path (Join-Path $target 'resources/app.asar.purge-qa.bak'))) { throw 'Previous layout was not restored' }
 } finally { $hold.Dispose() }
 # Retain only the old backup junction. Exercise the real JS handoff and
-# post-exit PowerShell checks before and after the signed install.
+# post-exit worker checks before and after the signed install.
 $backup = Join-Path $target 'resources/app.dshpurge-prev-1797000000000'
 New-Item -ItemType Directory -Path $backup | Out-Null
 New-Item -ItemType Junction -Path (Join-Path $backup 'runtime') -Target (Join-Path $target 'resources/runtime') | Out-Null
