@@ -26,6 +26,8 @@ function useText() {
 export function StatusExtras({ status = null, onStatus = () => {} }) {
   const [check, setCheck] = useState(null);
   const [boost, setBoost] = useState(null);
+  const [rescue, setRescue] = useState(null);
+  const [thinkingOff, setThinkingOff] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const load = () =>
@@ -34,7 +36,11 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
         .then(setCheck)
         .catch(() => setCheck(null)),
       apiJson("/dsh-purge/boost")
-        .then((r) => setBoost(!!r.enabled))
+        .then((r) => {
+          setBoost(!!r.enabled);
+          setRescue(r.refusalRetryEffort === "off");
+          setThinkingOff(r.thinkingEffort === "off");
+        })
         .catch(() => setBoost(null)),
     ]);
   useEffect(() => {
@@ -63,6 +69,22 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
     } finally {
       setBusy(false);
     }
+  }
+  async function switchSetting(field) {
+    try {
+      const r = await apiJson("/dsh-purge/boost", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ [field]: !(field === "rescue" ? rescue : thinkingOff) }),
+      });
+      if (field === "rescue") {
+        setRescue(r.refusalRetryEffort === "off");
+        setNotice(r.refusalRetryEffort === "off" ? "已开启：首次仍正常思考，仅拒答后的重试改用 Off 纯文本" : "已关闭 Off 救援，保留其它重试设置");
+      } else {
+        setThinkingOff(r.thinkingEffort === "off");
+        setNotice(r.thinkingEffort === "off" ? "已开启：之后的新会话默认 Off，已有对话不变" : "已恢复：之后的新会话默认 Max，已有对话不变");
+      }
+    } catch (e) { setNotice(e.message); }
   }
   const layers = check && Array.isArray(check.layers) ? check.layers : [];
   const failed = layers.filter(
@@ -254,6 +276,26 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
         boost ? "关闭" : "开启",
       ),
       notice ? h("span", { className: "dshpp-muted" }, notice) : null,
+    ),
+    h(
+      "div",
+      { className: "dshpp-line" },
+      h("span", { className: "dshpp-line-main" },
+        "拒答 Off 纯文本救援",
+        h(HelpTip, { title: "拒答 Off 纯文本救援" }, "可选兜底，默认关闭。首次请求仍按 Max/High 正常思考；只有模型拒答后的重试改用 Off，并移除工具，只接收纯文本正文。已有工具历史的请求不改档。"),
+        h("b", null, rescue === null ? "…" : rescue ? "已开启" : "已关闭"),
+      ),
+      h(Btn, { tiny: true, disabled: rescue === null, onClick: () => switchSetting("rescue") }, rescue ? "关闭" : "开启"),
+    ),
+    h(
+      "div",
+      { className: "dshpp-line" },
+      h("span", { className: "dshpp-line-main" },
+        "新会话默认关闭思考",
+        h(HelpTip, { title: "新会话默认关闭思考" }, "单独的可选预设开关，默认关闭。仅把桌面 profile 之后新建会话的默认推理档设为 Off；不会修改全局默认，也不会改变当前对话，可随时关闭恢复 Max。"),
+        h("b", null, thinkingOff === null ? "…" : thinkingOff ? "已开启（新会话 Off）" : "已关闭（新会话 Max）"),
+      ),
+      h(Btn, { tiny: true, disabled: thinkingOff === null, onClick: () => switchSetting("thinkingOff") }, thinkingOff ? "关闭" : "开启"),
     ),
     evidence
       ? h(

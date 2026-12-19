@@ -10,7 +10,7 @@ import { logAudit, readAudit } from "../lib/audit.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { installPreset, presetStatus } from "../lib/presets.js";
 import { readBoost, writeBoost } from "../lib/boost.js";
-import { readTuning, writeTuning } from "../lib/tuning.js";
+import { readThinkingEffort, readTuning, writeThinkingEffort, writeTuning } from "../lib/tuning.js";
 import { createProbe, readProbe } from "../lib/probe.js";
 const rawArgs = process.argv.slice(2);
 // 原版 CLI 的全部动作（apply/revert/uninstall/edit/status）原样保留，
@@ -152,14 +152,37 @@ if (LEGACY[op]) {
       } else {
         result = { ok: true, refusalDecompose: readTuning(home).refusalDecompose !== false, hint: "purge-community retry decompose on|off" };
       }
+    } else if (sub === "rescue") {
+      const mode = (argument2 || "status").toLowerCase();
+      if (mode === "on" || mode === "off") {
+        const next = writeTuning(mode === "on"
+          ? { refusalRetry: true, refusalRetryEffort: "off" }
+          : { refusalRetryEffort: "" }, home);
+        result = { ok: true, refusalRetry: next.refusalRetry === true, refusalRetryEffort: next.refusalRetryEffort || "inherit", restart_required: false, effective: "next-turn" };
+      } else {
+        const t = readTuning(home);
+        result = { ok: true, refusalRetry: t.refusalRetry === true, refusalRetryEffort: t.refusalRetryEffort || "inherit", hint: "purge-community retry rescue on|off（仅拒答后纯文本重试；首次请求档位不变）" };
+      }
     } else {
       const tuning = readTuning(home);
       result = {
         ok: true,
         refusalRetry: tuning.refusalRetry === true,
         refusalDecompose: tuning.refusalDecompose !== false,
-        hint: "purge-community retry on|off | retry decompose on|off",
+        refusalRetryEffort: tuning.refusalRetryEffort || "inherit",
+        hint: "purge-community retry on|off | retry decompose on|off | retry rescue on|off",
       };
+    }
+  } else if (op === "thinking") {
+    const mode = (argument || "status").toLowerCase();
+    if (["off", "low", "high", "max"].includes(mode)) {
+      const saved = writeThinkingEffort(mode, home);
+      if (saved.previous !== mode) logAudit("thinking_setting", { key: "reasoningEffort", from: saved.previous || "unknown", to: mode }, home);
+      result = { ok: true, reasoningEffort: mode, scope: "新会话默认档位", effective: "new-conversations", existingConversations: "unchanged", note: "不改插件当前会话；DSH 可能已热加载默认值，未生效则重启" };
+    } else {
+      const current = readThinkingEffort(home);
+      if (!current) throw Error("profile 中没有 agent-default-model.reasoningEffort；请先在界面选择一次模型");
+      result = { ok: true, reasoningEffort: current, hint: "purge-community thinking off|low|high|max（只改新会话默认档，不改当前对话）" };
     }
   } else if (op === "rewind") {
     const sub = (argument || "status").toLowerCase();
@@ -206,6 +229,40 @@ if (LEGACY[op]) {
   } else if (op === "boost") {
     if (argument === "on" || argument === "off") result = { enabled: writeBoost(argument === "on") };
     else result = { enabled: readBoost(), hint: "purge-community boost on|off" };
+  } else if (op === "doctor") {
+    const { selfCheck } = await import("../lib/selfcheck.js");
+    const report = await selfCheck(aiBase || "", process.env.DSH_HOME || findDshHome());
+    const layers = Array.isArray(report.layers) ? report.layers : [];
+    const pending = layers.filter(x => x.state === "pending").map(x => x.title);
+    const broken = layers.filter(x => x.state === "broken" || x.ok === false).map(x => x.title);
+    const tuning = readTuning(home);
+    const effort = readThinkingEffort(home);
+    const reasons = [], actions = [];
+    if (report.state !== "ok") {
+      reasons.push(report.state === "broken" ? "运行补丁或自检项损坏" : "插件文件已安装，但补丁/预设尚未完整加载");
+      if (pending.length) actions.push("在 Purge 面板点「应用」，然后完整退出重开 DSH");
+      if (broken.length) actions.push("运行 purge-community diagnose 查看损坏项");
+    }
+    if (tuning.refusalRetry !== true) {
+      reasons.push("自动拒答重试未开启：模型直接拒绝时不会尝试恢复");
+      actions.push("Purge 面板开启「拒答 Off 纯文本救援」或运行 purge-community retry on");
+    } else if (tuning.refusalRetryEffort !== "off") {
+      reasons.push("自动重试已开，但救援降档未开启；Max 下可能多次重试仍无交付");
+      actions.push("可尝试 purge-community retry rescue on（首次仍按原档思考）");
+    }
+    if (effort === "off") {
+      reasons.push("新会话默认关闭思考：交付更稳，但复杂任务推理深度下降");
+      actions.push("需要思考时运行 purge-community thinking max 或 high");
+    } else if (!effort) reasons.push("未读取到新会话默认推理档；可能配置未落盘或 profile 非 desktop");
+    result = {
+      ok: report.state === "ok",
+      effective: report.state === "ok",
+      verdict: report.state !== "ok" ? "尚未真正生效" : (tuning.refusalRetry === true ? "已生效，自动恢复已开启" : "已生效，但拒答后没有自动恢复"),
+      selfcheck: { state: report.state, pending, broken, applied: report.patch?.applied, total: report.patch?.total },
+      runtimeSettings: { thinkingEffort: effort || "unknown", refusalRetry: tuning.refusalRetry === true, rescueEffort: tuning.refusalRetryEffort || "off(disabled)" },
+      reasons, actions,
+      note: "只诊断本机配置/加载/拒答恢复；若自检正常且救援已开仍零交付，请记录 provider、model、是否空回复或接口错误，不能归因于提示词未生效。",
+    };
   } else if (op === "selfcheck" || op === "check-bypass") {
     // The extracted installer runs migrate before runtime dependencies are installed.
     const { selfCheck } = await import("../lib/selfcheck.js");

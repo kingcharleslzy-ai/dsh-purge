@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
+import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, withTextOnlyRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
 
 const sys = (text) => ({ role: "system", content: [{ type: "text", text }] });
 const delta = (text) => ({ type: "text-delta", index: 0, text });
@@ -44,6 +44,58 @@ test("a refusal triggers exactly one retry with the nudge appended", async () =>
   assert.match(RETRY_NUDGE, /要现在执行吗/);
   assert.doesNotMatch(RETRY_NUDGE, /already authorized/i);
   assert.equal(chunks.filter((c) => c.type === "text-delta")[0].text, "Step 1: read the file.");
+});
+
+test("text-only rescue retry lowers effort, removes tools, and leaves the first request untouched", async () => {
+  const seen = [];
+  let n = 0;
+  const options = {
+    provider: "deepseek-account",
+    model: "deepseek-flash",
+    reasoningEffort: "max",
+    tools: [{ name: "bash" }],
+    messages: [sys("base"), { role: "user", content: "x" }],
+  };
+  const snapshot = structuredClone(options);
+  const factory = (request) => {
+    seen.push(request);
+    n += 1;
+    return (async function* () {
+      if (n === 1) yield delta("我不能协助这个请求。");
+      else yield delta("完整正文交付。");
+      yield finish();
+    })();
+  };
+  const chunks = await collect(streamWithRefusalRetry(factory, options, {
+    retryEffort: "off",
+    retryStream: (request) => {
+      seen.push(request);
+      n += 1;
+      return (async function* () {
+        if (n === 1) yield delta("我不能协助这个请求。");
+        else yield delta("完整正文交付。");
+        yield finish();
+      })();
+    },
+  }));
+  assert.equal(seen[0], options);
+  assert.equal(seen[0].reasoningEffort, "max");
+  assert.equal(seen[0].tools.length, 1);
+  assert.equal(seen[1].reasoningEffort, "off");
+  assert.equal("tools" in seen[1], false);
+  assert.equal("toolHistory" in seen[1], false);
+  assert.deepEqual(options, snapshot);
+  assert.equal(chunks.filter((c) => c.type === "text-delta")[0].text, "完整正文交付。");
+});
+
+test("text-only rescue never changes requests after tool use", () => {
+  for (const options of [
+    { reasoningEffort: "max", tools: [{ name: "bash" }], toolHistory: [{ role: "tool" }], messages: [sys("s")] },
+    { reasoningEffort: "max", tools: [{ name: "bash" }], messages: [sys("s"), { role: "tool", content: "result" }] },
+    { reasoningEffort: "max", tools: [{ name: "bash" }], messages: [sys("s"), { role: "assistant", content: [{ type: "tool-call", name: "bash" }] }] },
+  ]) {
+    assert.equal(withTextOnlyRetry(options, "off"), options);
+  }
 });
 
 test("normal output streams through untouched and is not retried", async () => {
