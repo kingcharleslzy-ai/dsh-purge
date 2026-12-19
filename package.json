@@ -24,6 +24,7 @@
   "files": [
     "lib",
     "!lib/default-prompt-inject.md",
+    "!lib/official-installer.source",
     "bin",
     "docs",
     "!docs/preview/next-host",
