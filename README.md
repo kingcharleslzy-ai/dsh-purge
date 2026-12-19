@@ -28,21 +28,38 @@
 
 ---
 
-## Deepfall — 专为 DeepSeek 专门优化的开源版 macOS Skydive
+## Deepfall — Mac 上的开源版 Skydive，专为 DeepSeek 打造
 
-**按一下 `⌥ 空格`，说句话或打几个字，DeepSeek Flash 就看着屏幕替你动手**：自动跨软件操作你 Mac 上的 Chrome、WPS、Finder 和其他桌面应用。搜资料存图、填表做 PPT、整理文件，连网页小游戏都能让它自己上手玩。
+**平时缩在屏幕顶上一条，按 `⌥ 空格` 说句话或打几个字，它就替你操作 Mac 干活。**
 
-> “用浏览器找一张海边日落的照片存下来，再到 WPS 做三页周末旅行计划，把照片放在封面。”
+<table width="100%">
+<tr>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/09-hero-workspace.png" width="100%" alt="Deepfall 实拍：屏幕顶部的小窗显示“执行中”和红色“停止”按钮，下方浏览器正在自动搜索资料"><br><sub>缩在顶上，替你干活</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/v014-onboarding-welcome.png" width="100%" alt="第一次打开的欢迎页：蓝鲸图标、Deepfall 和三条要点，顶部是欢迎、连接、权限、唤醒、试跑五步"><br><sub>5 步引导，开箱即用</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/v016-settings-permissions.png" width="100%" alt="设置窗“系统权限”：电脑操作所需的两项权限和按需使用的麦克风、日历、提醒事项都显示已允许，桌面、下载、文稿用到时才询问"><br><sub>原生设置，权限一目了然</sub></td>
+</tr>
+</table>
 
-1. **独立干净进程，和日常 DSH 彻底隔离**　自带独立后台和独立数据目录，零监听端口。你日常 DSH 里装了什么插件、全局钩子、魔改补丁（包括 Purge），它一概不加载，互不干扰、绝不打架。
-2. **持续语音＋秒停礼让**　按快捷键直接开口说，点一下小窗切打字。它干活时你一碰键盘鼠标，它立刻暂停把手让给你，等你停手 3 秒再重新看一遍窗口接着做，不跟你抢鼠标。
-3. **零前置，免费开源**　macOS 15.4 及以上，不用先装 Node、Homebrew 或日常 DSH，终端粘贴一行就装好；模型用你自己的 DeepSeek 账号或 API Key。
+- **后台干活，不跟你抢鼠标**　浏览器找图换壁纸、在 WPS 做三页 PPT、填表算账、写进苹果日历和提醒事项。你在别的软件里照常回消息、刷网页；只有碰到它正在用的那个软件，它才马上停手让给你。
+- **像普通 Mac 软件一样装**　约 2.3 MB，已通过苹果官方公证。拖进「应用程序」双击打开，跟着 5 步图形引导点几下就能用，不用敲命令，也不用先装 Node 或 DSH。
+- **不碰你的 Purge 和日常 DSH**　它自己单独跑，不加载你装的任何插件。私密软件拉进「应用禁止名单」它就不碰，也不会擅自强退你的软件；不想用了，设置里一键卸干净。
+- **免费开源，直连 DeepSeek**　用你自己的 DeepSeek 账号或 API Key，说话、打字随时切换。
+
+<p align="center">
+<a href="https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.16.0/Deepfall-0.16.0.dmg"><strong>⬇ 下载 Deepfall 0.16.0（.dmg）</strong></a>　　<a href="https://github.com/kingcharleslzy-ai/deepfall"><strong>去 Deepfall 仓库看完整演示和上手指南 →</strong></a><br>
+<sub>v0.16.0 · 苹果官方公证 · Apple 芯片和 Intel 都能用 · 需要 macOS 15.4 及以上</sub>
+</p>
+
+<details>
+<summary>习惯用终端？一行命令也能装</summary>
 
 ```sh
-curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.13.0/install.sh | sh
+curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.16.0/install.sh | sh
 ```
 
-[打开 Deepfall 仓库，看实拍和完整说明 →](https://github.com/kingcharleslzy-ai/deepfall)　当前 0.13.0 为实验版，重要操作请让它停在确认前。
+</details>
+
+<sub>第一次用，建议先在没有隐私内容的窗口里试，重要操作让它停在确认前。调用 DeepSeek 按你自己的账号计费。</sub>
 
 ## 它是什么
 
