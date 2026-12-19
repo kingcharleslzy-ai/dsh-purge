@@ -23,7 +23,6 @@ jobs:
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
       - run: npm test && npm run check:client && npm run test:ui
       - run: npm run check:docs
-      - run: npm pack --ignore-scripts && node scripts/smoke.mjs
       - run: npm --prefix packages/purge-panel test
       - uses: actions/download-artifact@v8
         with:
@@ -46,6 +45,7 @@ jobs:
           for file in lib/official-installer.{exe,json}; do
             tar -xOzf "dsh-purge-community-$version.tgz" "package/$file" | cmp - "$file"
           done
+          node scripts/smoke.mjs --release
           cp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
           sha256sum "dsh-purge-community-$version.tgz" dsh-purge-community.tgz > SHA256SUMS.txt
       - name: Publish community release
