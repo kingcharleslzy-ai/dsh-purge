@@ -81,6 +81,7 @@ purge-community probe new
 | 路径 | 内容 |
 | --- | --- |
 | `$DSH_HOME/dsh-purge/tuning.json` · `probe.json` | `{boost, injectPosition, askNoBlock}` / 探针 nonce（30 分钟 TTL） |
+| `$DSH_HOME/dsh-purge/compaction-guard.json` · `handoffs/<opaque-id>.md` | 压缩守卫状态（不透明会话 key、状态、计数、归一化失败类）与只含结构/计数的安全 HANDOFF（0600，无会话文本/原始错误）；见[压缩守卫](docs/compaction-guard.md) |
 | `$DSH_HOME/dsh-purge/anchor-overrides.json` | 本地重锚覆盖（不改插件源码；删掉即恢复出厂锚点） |
 | `$DSH_HOME/dsh-purge-community/audit.jsonl` | 动作审计（1MB 轮转，保留 2 份）；面板「维护 → 最近动作」 |
 | `$DSH_HOME/dsh-purge/applied.json` · `installed-rev` | 上次应用的插件版本 |

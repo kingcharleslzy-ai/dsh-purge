@@ -1,0 +1,110 @@
+/* Compaction guard notice (global shell overlay) and status-page section. */
+.dshpp-cg-notice {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147482900;
+  width: min(680px, calc(100vw - 24px));
+  box-sizing: border-box;
+  color: var(--dsw-alias-label-primary, #171717);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+.dshpp-cg-notice .dshpp-cg-card {
+  padding: 14px 16px;
+  border: 1px solid
+    color-mix(in srgb, var(--dshpp-warn, #8a5a12) 45%, var(--dshpp-line, #ddd));
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);
+}
+.dshpp-cg-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dshpp-warn, #8a5a12);
+}
+.dshpp-cg-body,
+.dshpp-cg-meta,
+.dshpp-cg-note {
+  margin: 0 0 6px;
+}
+.dshpp-cg-meta {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dshpp-cg-note {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dshpp-cg-details {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dshpp-cg-details summary {
+  cursor: pointer;
+}
+.dshpp-cg-details p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.dshpp-cg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.dshpp-cg-message {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dshpp-cg-section {
+  margin-top: 12px;
+}
+.dshpp-cg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dshpp-cg-head-title {
+  font-weight: 600;
+}
+.dshpp-cg-mode {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--dshpp-line, #ddd);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-base, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.dshpp-cg-mode-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dshpp-cg-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dshpp-line, #ddd);
+}
+.dshpp-cg-row-meta {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dshpp-cg-empty {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #666);
+}

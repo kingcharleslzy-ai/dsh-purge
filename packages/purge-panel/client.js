@@ -9478,6 +9478,10 @@ var zh = {
   "inject.sessions": "\u6309\u4F1A\u8BDD\u6392\u9664",
   "inject.sessionsHint": "\u586B\u4F1A\u8BDD ID\uFF0C\u9017\u53F7\u5206\u9694\u3002\u7559\u7A7A\u8868\u793A\u4E0D\u6392\u9664\u3002",
   "inject.sessionsPlaceholder": "\u4F1A\u8BDD ID",
+  "inject.routes": "\u6309\u4F9B\u5E94\u5546\u6216\u6A21\u578B\u505C\u7528\u6CE8\u5165",
+  "inject.routesHint": "\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF0C\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\u3002\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\uFF0C\u7559\u7A7A\u4E0D\u9650\u3002\u4EFB\u4E00\u547D\u4E2D\u6216\u914D\u7F6E\u540E\u65E0\u6CD5\u8BC6\u522B\u5BF9\u5E94 ID \u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.excludeProviders": "\u4F9B\u5E94\u5546 ID",
+  "inject.excludeModels": "\u6A21\u578B\u6216\u8DEF\u7531\u7EC4 ID",
   "inject.saved": "\u5DF2\u4FDD\u5B58",
   "inject.loading": "\u6B63\u5728\u8BFB\u53D6\u6CE8\u5165\u8BBE\u7F6E\u2026",
   "inject.readError": "\u8BFB\u53D6\u6CE8\u5165\u8BBE\u7F6E\u5931\u8D25\uFF1A{error}",
@@ -9953,6 +9957,10 @@ var en = {
   "inject.sessions": "Exclude by session",
   "inject.sessionsHint": "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
+  "inject.routes": "Disable injection by provider or model",
+  "inject.routesHint": "Enter exact, case-sensitive DSH IDs separated by commas or newlines. Leaving the field saves it. An empty list adds no restriction. A match or an unavailable configured ID keeps the native prompt. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.excludeProviders": "Provider IDs",
+  "inject.excludeModels": "Model or routing group IDs",
   "inject.saved": "Saved",
   "inject.loading": "Loading injection settings\u2026",
   "inject.readError": "Could not read injection settings: {error}",
@@ -11444,6 +11452,10 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setRoutes({
+    excludeProviders: listText(cfg.excludeProviders),
+    excludeModels: listText(cfg.excludeModels)
+  });
   setters.setLayered(!!cfg.layers);
   setters.setLayers(
     cfg.layers ? {
@@ -11461,6 +11473,7 @@ function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
     boost: true,
@@ -11472,6 +11485,7 @@ function InjectSettings() {
   const setters = {
     setEnabled,
     setSessionsText,
+    setRoutes,
     setLayers,
     setLayered,
     lastSavedSessions
@@ -11508,7 +11522,12 @@ function InjectSettings() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(patch)
       });
-      applyConfig(verifiedConfig(d), setters);
+      const confirmed = verifiedConfig(d);
+      for (const field of ["excludeProviders", "excludeModels"]) {
+        if (patch[field] && listText(confirmed[field]) !== listText([...new Set(patch[field])]))
+          throw new Error(t("inject.invalid"));
+      }
+      applyConfig(confirmed, setters);
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
@@ -11605,7 +11624,27 @@ function InjectSettings() {
         if (listText(next) !== lastSavedSessions.current)
           save({ excludeSessions: next });
       }
-    })
+    }),
+    h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
+    h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    ...Object.entries(routes).map(
+      ([field, value]) => h(
+        "label",
+        { key: field },
+        t("inject." + field),
+        h("textarea", {
+          key: JSON.stringify([field, value]),
+          rows: 2,
+          className: "dshpp-textarea",
+          disabled,
+          defaultValue: value,
+          onBlur: (event) => {
+            const next = parseList(event.target.value);
+            if (listText(next) !== value) save({ [field]: next });
+          }
+        })
+      )
+    )
   );
 }
 
@@ -13226,6 +13265,22 @@ function bindSessionContext(ctx) {
     }
   };
 }
+function startCleanSession(draft = "") {
+  try {
+    const workspace2 = host && host.uiWorkspace;
+    if (!workspace2 || typeof workspace2.startSession !== "function")
+      return false;
+    if (draft)
+      workspace2.startSession(void 0, {
+        prompt: draft,
+        whenDraftExists: "keep"
+      });
+    else workspace2.startSession();
+    return true;
+  } catch {
+    return false;
+  }
+}
 function readSessionCwd(sess) {
   if (!sess || typeof sess !== "object") return "";
   try {
@@ -13264,6 +13319,14 @@ function clientCurrentCwd() {
 }
 function useCurrentCwd() {
   return (0, import_react12.useSyncExternalStore)(subscribe, clientCurrentCwd, () => "");
+}
+function currentSessionId() {
+  const selection = host?.uiWorkspace?.selection;
+  const id = selection?.getSnapshot ? selection.getSnapshot()?.sessionId : host?.sessions?.list?.getSnapshot?.()?.current;
+  return typeof id === "string" ? id : "";
+}
+function useCurrentSessionId() {
+  return (0, import_react12.useSyncExternalStore)(subscribe, currentSessionId, () => "");
 }
 
 // src/components/rules.js
@@ -14963,6 +15026,414 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
   );
 }
 
+// src/styles/compaction-guard.css
+var compaction_guard_default = "/* Compaction guard notice (global shell overlay) and status-page section. */\n.dshpp-cg-notice {\n  position: fixed;\n  top: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: 2147482900;\n  width: min(680px, calc(100vw - 24px));\n  box-sizing: border-box;\n  color: var(--dsw-alias-label-primary, #171717);\n  font-family: inherit;\n  font-size: 13px;\n  line-height: 1.55;\n  text-align: left;\n}\n.dshpp-cg-notice .dshpp-cg-card {\n  padding: 14px 16px;\n  border: 1px solid\n    color-mix(in srgb, var(--dshpp-warn, #8a5a12) 45%, var(--dshpp-line, #ddd));\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-1, #fff);\n  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);\n}\n.dshpp-cg-title {\n  margin: 0 0 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--dshpp-warn, #8a5a12);\n}\n.dshpp-cg-body,\n.dshpp-cg-meta,\n.dshpp-cg-note {\n  margin: 0 0 6px;\n}\n.dshpp-cg-meta {\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-note {\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-details {\n  margin: 6px 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-details summary {\n  cursor: pointer;\n}\n.dshpp-cg-details p {\n  margin: 4px 0;\n  overflow-wrap: anywhere;\n}\n.dshpp-cg-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 10px;\n}\n.dshpp-cg-message {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-section {\n  margin-top: 12px;\n}\n.dshpp-cg-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.dshpp-cg-head-title {\n  font-weight: 600;\n}\n.dshpp-cg-mode {\n  min-height: 28px;\n  padding: 2px 8px;\n  border: 1px solid var(--dshpp-line, #ddd);\n  border-radius: 6px;\n  background: var(--dsw-alias-bg-base, #fff);\n  color: inherit;\n  font: inherit;\n  font-size: 12px;\n}\n.dshpp-cg-mode-label {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin-left: auto;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-row {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px solid var(--dshpp-line, #ddd);\n}\n.dshpp-cg-row-meta {\n  margin: 0 0 6px;\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-empty {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n";
+
+// src/components/compaction-guard.js
+var GUARD_MODES = [
+  ["guard", "\u62E6\u622A\u5E76\u4EA4\u63A5"],
+  ["observe", "\u4EC5\u8BB0\u5F55"],
+  ["off", "\u5173\u95ED"]
+];
+function guardFailureLabel(value) {
+  if (value === "content_filter") return "Provider content_filter";
+  if (value === "CONTENT_REFUSED") return "CONTENT_REFUSED";
+  return "\u672A\u77E5\u5185\u5BB9\u62E6\u622A";
+}
+function formatGuardDuration(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return "0.0 s";
+  if (n < 6e4) return (n / 1e3).toFixed(1) + " s";
+  const minutes = Math.floor(n / 6e4);
+  const seconds = Math.round(n % 6e4 / 1e3);
+  return minutes + " \u5206 " + seconds + " \u79D2";
+}
+function activeGuardRecord(data) {
+  if (data?.mode !== "guard") return null;
+  const rows = Array.isArray(data?.sessions) ? data.sessions : [];
+  const blocked = rows.filter(
+    (row) => row && row.state === "blocked" && row.dismissed !== true
+  );
+  blocked.sort(
+    (a, b) => Number(b.last_failure_time || 0) - Number(a.last_failure_time || 0)
+  );
+  return blocked[0] || null;
+}
+function guardModeLabel(mode) {
+  const hit = GUARD_MODES.find((row) => row[0] === mode);
+  return hit ? hit[1] : mode ? String(mode) : "\u2026";
+}
+function structureText(record) {
+  const structure = record?.structure_summary || {};
+  const roles = structure.messages_by_role || {};
+  return "\u7ED3\u6784\uFF1A\u6B65\u9AA4 " + (structure.steps_started ?? 0) + " \xB7 \u6D88\u606F user " + (roles.user ?? 0) + " / assistant " + (roles.assistant ?? 0) + " / tool " + (roles.tool ?? 0) + " \xB7 \u5DE5\u5177\u5DF2\u5B8C\u6210 " + (structure.tool_calls_completed ?? 0) + " / \u5F85\u5B8C\u6210 " + (structure.pending_tool_calls ?? 0);
+}
+async function copyGuardText(text) {
+  const value = String(text || "");
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+  }
+  try {
+    if (typeof document === "undefined") return false;
+    if (typeof document.createElement !== "function") return false;
+    const node = document.createElement("textarea");
+    node.value = value;
+    node.setAttribute("readonly", "");
+    const body = document.body || document.documentElement;
+    if (!body) return false;
+    body.appendChild(node);
+    if (typeof node.select === "function") node.select();
+    const ok = typeof document.execCommand === "function" ? document.execCommand("copy") : false;
+    if (typeof node.remove === "function") node.remove();
+    else body.removeChild(node);
+    return !!ok;
+  } catch {
+    return false;
+  }
+}
+function downloadGuardText(filename, text) {
+  try {
+    if (typeof document === "undefined" || typeof Blob === "undefined")
+      return false;
+    const href = URL.createObjectURL(
+      new Blob([String(text || "")], { type: "text/markdown;charset=utf-8" })
+    );
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = filename || "HANDOFF.md";
+    link.rel = "noopener";
+    const body = document.body || document.documentElement;
+    if (body) body.appendChild(link);
+    if (typeof link.click === "function") link.click();
+    if (typeof link.remove === "function") link.remove();
+    else if (body) body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL?.(href), 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function useGuardStatus(pollMs = 0, sessionId = "") {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const mounted = useRef(true);
+  const load = useCallback(() => {
+    const init = sessionId ? { headers: { "X-Purge-Session": encodeURIComponent(sessionId) } } : void 0;
+    return apiJson("/dsh-purge/compaction-guard", init).then((result) => {
+      if (mounted.current) {
+        setData(result);
+        setError("");
+      }
+      return result;
+    }).catch((e) => {
+      if (mounted.current) {
+        setData(null);
+        setError(String(e && e.message || e));
+      }
+      return null;
+    });
+  }, [sessionId]);
+  useEffect(() => {
+    mounted.current = true;
+    load();
+    if (!pollMs)
+      return () => {
+        mounted.current = false;
+      };
+    const timer = setInterval(() => {
+      load();
+    }, pollMs);
+    return () => {
+      mounted.current = false;
+      clearInterval(timer);
+    };
+  }, [load, pollMs]);
+  return { data, setData, error, reload: load };
+}
+function guardPost(body) {
+  return apiJson("/dsh-purge/compaction-guard", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+}
+function markDismissed(setData, key) {
+  setData(
+    (prev) => prev ? Object.assign({}, prev, {
+      sessions: (prev.sessions || []).map(
+        (row) => row.key === key ? Object.assign({}, row, { dismissed: true }) : row
+      )
+    }) : prev
+  );
+}
+function removeRow(setData, key) {
+  setData(
+    (prev) => prev ? Object.assign({}, prev, {
+      sessions: (prev.sessions || []).filter((row) => row.key !== key)
+    }) : prev
+  );
+}
+async function fetchHandoff(key) {
+  return guardPost({ op: "handoff", key });
+}
+function GuardActions({ record, setData, onMessage, confirmReset = false }) {
+  const [busy, setBusy] = useState("");
+  const key = record.key;
+  const run = async (label, fn) => {
+    if (busy) return;
+    setBusy(label);
+    try {
+      await fn();
+    } catch (e) {
+      onMessage(String(e && e.message || e || "\u64CD\u4F5C\u5931\u8D25"));
+    } finally {
+      setBusy("");
+    }
+  };
+  const exportDoc = () => run("export", async () => {
+    const doc = await fetchHandoff(key);
+    const ok = downloadGuardText(doc.filename, doc.markdown);
+    onMessage(
+      ok ? "\u5DF2\u5BFC\u51FA\u5B89\u5168 HANDOFF\uFF08\u4EC5\u7ED3\u6784\u4E0E\u8BA1\u6570\uFF09\uFF1A" + (doc.filename || "") : "\u5BFC\u51FA\u5931\u8D25\uFF0C\u8BF7\u6539\u7528\u590D\u5236"
+    );
+  });
+  const copy = () => run("copy", async () => {
+    const doc = await fetchHandoff(key);
+    const ok = await copyGuardText(doc.markdown || "");
+    onMessage(
+      ok ? "\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF08\u4EC5\u7ED3\u6784\u4E0E\u8BA1\u6570\uFF09" : "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u6539\u7528\u5BFC\u51FA"
+    );
+  });
+  const openClean = () => run("open", async () => {
+    const doc = await fetchHandoff(key);
+    const markdown = doc.markdown || "";
+    const started = startCleanSession(markdown);
+    if (!started) {
+      const copied = await copyGuardText(markdown);
+      onMessage(
+        copied ? "\u5F53\u524D\u8868\u9762\u4E0D\u652F\u6301\u4E00\u952E\u65B0\u5EFA\u4F1A\u8BDD\uFF1A\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\uFF0C\u518D\u52A0\u5165\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u3002" : "\u65E0\u6CD5\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u590D\u5236\u4E5F\u672A\u6210\u529F\uFF0C\u8BF7\u624B\u52A8\u5BFC\u51FA\u3002"
+      );
+      return;
+    }
+    onMessage(
+      "\u5DF2\u8BF7\u6C42\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u672A\u81EA\u52A8\u53D1\u9001\u3002\u5DF2\u6709\u8349\u7A3F\u4F1A\u4FDD\u7559\uFF0C\u8BF7\u6838\u5BF9\u4EA4\u63A5\u5185\u5BB9\u540E\u624B\u52A8\u53D1\u9001\u3002"
+    );
+    await guardPost({ op: "dismiss", key });
+    markDismissed(setData, key);
+  });
+  const dismiss = () => run("dismiss", async () => {
+    await guardPost({ op: "dismiss", key });
+    markDismissed(setData, key);
+    onMessage("\u5DF2\u5FFD\u7565\u672C\u4F1A\u8BDD\u7684\u63D0\u793A\uFF1B\u538B\u7F29\u62E6\u622A\u4ECD\u7136\u6709\u6548\u3002");
+  });
+  const reset = () => run("reset", async () => {
+    if (confirmReset && typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(
+      "\u89E3\u9664\u540E\uFF0C\u8BE5\u4F1A\u8BDD\u4E0B\u4E00\u6B21\u81EA\u52A8\u538B\u7F29\u4F1A\u518D\u6B21\u5411 Provider \u53D1\u9001\u5386\u53F2\uFF1B\u786E\u5B9A\u89E3\u9664\u62E6\u622A\u5417\uFF1F"
+    ))
+      return;
+    await guardPost({ op: "reset", key });
+    removeRow(setData, key);
+    onMessage("\u5DF2\u89E3\u9664\u8BE5\u4F1A\u8BDD\u7684\u538B\u7F29\u62E6\u622A\uFF1B\u4E0B\u4E00\u6B21\u538B\u7F29\u8BF7\u6C42\u5C06\u8D70\u539F\u751F\u8DEF\u5F84\u3002");
+  });
+  return h(
+    "div",
+    { className: "dshpp-cg-actions" },
+    h(
+      Btn,
+      { tiny: true, kind: "primary", disabled: !!busy, onClick: exportDoc },
+      "\u5BFC\u51FA\u5B89\u5168 HANDOFF"
+    ),
+    h(Btn, { tiny: true, disabled: !!busy, onClick: copy }, "\u590D\u5236 HANDOFF"),
+    h(
+      Btn,
+      { tiny: true, disabled: !!busy, onClick: openClean },
+      "\u6253\u5F00\u5E72\u51C0\u4F1A\u8BDD"
+    ),
+    record.dismissed ? null : h(Btn, { tiny: true, disabled: !!busy, onClick: dismiss }, "\u5FFD\u7565\u63D0\u793A"),
+    record.state === "blocked" ? h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "\u89E3\u9664\u62E6\u622A") : null
+  );
+}
+function CompactionGuardNotice() {
+  const sessionId = useCurrentSessionId();
+  return sessionId ? h(SessionNotice, { key: sessionId, sessionId }) : null;
+}
+function SessionNotice({ sessionId }) {
+  const { data, setData } = useGuardStatus(6e3, sessionId);
+  const [message, setMessage] = useState("");
+  const record = activeGuardRecord(data);
+  if (!record) return null;
+  return h(
+    "div",
+    {
+      className: "dshpp-cg-notice",
+      role: "alert",
+      "aria-live": "assertive",
+      "aria-label": "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5B88\u536B"
+    },
+    h("style", null, compaction_guard_default),
+    h(
+      "div",
+      { className: "dshpp-cg-card" },
+      h(
+        "p",
+        { className: "dshpp-cg-title" },
+        "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5DF2\u88AB Provider \u5185\u5BB9\u8FC7\u6EE4\u62E6\u622A"
+      ),
+      h(
+        "p",
+        { className: "dshpp-cg-body" },
+        "Purge \u5DF2\u505C\u6B62\u672C\u4F1A\u8BDD\u540E\u7EED\u81EA\u52A8\u6458\u8981\u8BF7\u6C42\uFF0C\u907F\u514D\u540C\u4E00\u6BB5\u5386\u53F2\u518D\u6B21\u53D1\u9001\u3002\u666E\u901A\u56DE\u590D\u4ECD\u53EF\u80FD\u7EE7\u7EED\uFF0C\u4F46\u672C\u4F1A\u8BDD\u65E0\u6CD5\u81EA\u884C\u5B89\u5168\u538B\u7F29\u3002"
+      ),
+      h(
+        "p",
+        { className: "dshpp-cg-meta" },
+        "\u539F\u56E0\uFF1A",
+        guardFailureLabel(record.failure_class),
+        " \xB7 \u5DF2\u5931\u8D25 ",
+        String(record.failed_compactions ?? 0),
+        " \u6B21 \xB7 \u7D2F\u8BA1\u8017\u65F6 ",
+        formatGuardDuration(record.failed_duration_ms),
+        record.source_turn != null ? " \xB7 \u56DE\u5408 " + record.source_turn : ""
+      ),
+      h(
+        "p",
+        { className: "dshpp-cg-note" },
+        "HANDOFF \u53EA\u542B\u7ED3\u6784\u4E0E\u8BA1\u6570\uFF0C\u4E0D\u542B\u6D88\u606F\u6216\u5DE5\u5177\u8F93\u51FA\u3002\u8BF7\u65B0\u5EFA\u5E72\u51C0\u4F1A\u8BDD\uFF0C\u586B\u5199\u7B80\u77ED\u5B89\u5168\u4EFB\u52A1\u8BF4\u660E\u540E\u7EE7\u7EED\uFF1B\u65E7\u4F1A\u8BDD\u4FDD\u7559\u3002\u65B0\u4F1A\u8BDD\u4ECD\u53EF\u80FD\u88AB Provider \u8FC7\u6EE4\u3002"
+      ),
+      h(
+        "details",
+        { className: "dshpp-cg-details" },
+        h("summary", null, "\u8BE6\u60C5"),
+        h("p", null, structureText(record)),
+        h(
+          "p",
+          null,
+          record.handoff_path ? "\u8349\u7A3F\u4F4D\u7F6E\uFF1A$DSH_HOME/" + record.handoff_path : "\u672C\u5730\u8349\u7A3F\u4E0D\u53EF\u7528\uFF0C\u53EF\u624B\u52A8\u590D\u5236\u6216\u5BFC\u51FA\u3002"
+        ),
+        record.last_failure_seq != null ? h("p", null, "\u6700\u8FD1\u5931\u8D25\u4E8B\u4EF6 seq\uFF1A" + record.last_failure_seq) : null
+      ),
+      h(GuardActions, {
+        record,
+        setData,
+        onMessage: setMessage,
+        confirmReset: true
+      }),
+      message ? h("p", { className: "dshpp-cg-message", role: "status" }, message) : null
+    )
+  );
+}
+function CompactionGuardSection() {
+  const { data, setData, error, reload } = useGuardStatus(0);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mode = data?.mode || "guard";
+  const rows = Array.isArray(data?.sessions) ? data.sessions : [];
+  const changeMode = async (value) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await guardPost({ op: "mode", value });
+      setData(result);
+      setMessage("\u5DF2\u5207\u6362\u4E3A\u300C" + guardModeLabel(result.mode || value) + "\u300D");
+    } catch (e) {
+      setMessage(String(e && e.message || e || "\u4FDD\u5B58\u5931\u8D25"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return h(
+    "section",
+    {
+      className: "dshpp-card dshpp-cg-section",
+      "aria-label": "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5B88\u536B"
+    },
+    h("style", null, compaction_guard_default),
+    h(
+      "div",
+      { className: "dshpp-cg-head" },
+      h(
+        "span",
+        { className: "dshpp-cg-head-title" },
+        "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5B88\u536B",
+        h(
+          HelpTip,
+          { title: "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5B88\u536B" },
+          "\u68C0\u6D4B\u539F\u751F compaction \u6458\u8981\u88AB Provider \u5185\u5BB9\u8FC7\u6EE4\u6216\u660E\u786E\u62D2\u7EDD\uFF08Provider finish_reason: content_filter / CONTENT_REFUSED\uFF09\u3002\u300C\u62E6\u622A\u5E76\u4EA4\u63A5\u300D\u5728\u9996\u6B21\u786E\u8BA4\u5931\u8D25\u540E\u963B\u6B62\u672C\u4F1A\u8BDD\u540E\u7EED purpose=compaction \u7684\u8BF7\u6C42\u5E76\u751F\u6210\u672C\u5730\u5B89\u5168 HANDOFF\uFF1B\u300C\u4EC5\u8BB0\u5F55\u300D\u53EA\u8BB0\u5143\u6570\u636E\u4E0D\u62E6\u622A\uFF1B\u300C\u5173\u95ED\u300D\u4FDD\u6301\u539F\u751F\u884C\u4E3A\u3002\u53EA\u5F71\u54CD\u538B\u7F29\u8BF7\u6C42\uFF0C\u666E\u901A\u5BF9\u8BDD\u548C\u5176\u4ED6\u4F1A\u8BDD\u4E0D\u53D7\u5F71\u54CD\uFF1B\u4E0D\u8C03\u7528 LLM\u3001\u4E0D\u4E0A\u4F20\u3002"
+        )
+      ),
+      h(
+        "label",
+        { className: "dshpp-cg-mode-label" },
+        "\u6A21\u5F0F",
+        h(
+          "select",
+          {
+            className: "dshpp-cg-mode",
+            "aria-label": "\u538B\u7F29\u5B88\u536B\u6A21\u5F0F",
+            value: mode,
+            disabled: busy,
+            onChange: (event) => changeMode(event.target.value)
+          },
+          GUARD_MODES.map(
+            ([value, label]) => h("option", { key: value, value }, label)
+          )
+        )
+      )
+    ),
+    error ? h(
+      "p",
+      { className: "dshpp-cg-message" },
+      "\u8BFB\u53D6\u538B\u7F29\u5B88\u536B\u72B6\u6001\u5931\u8D25\uFF1A" + error
+    ) : null,
+    data?.warning ? h("p", { role: "alert", className: "dshpp-cg-message" }, data.warning) : null,
+    rows.length === 0 && (error || data?.warning) ? null : rows.length === 0 ? h(
+      "p",
+      { className: "dshpp-cg-empty" },
+      "\u5F53\u524D\u6CA1\u6709\u8BB0\u5F55\u7684\u538B\u7F29\u5931\u8D25\u4F1A\u8BDD\u3002HANDOFF \u4F4D\u4E8E $DSH_HOME/dsh-purge/handoffs/\uFF0C\u53EA\u542B\u7ED3\u6784\u4E0E\u8BA1\u6570\u3002"
+    ) : rows.map(
+      (record) => h(
+        "div",
+        { className: "dshpp-cg-row", key: record.key },
+        h(
+          "p",
+          { className: "dshpp-cg-row-meta" },
+          record.state === "blocked" ? "\u5DF2\u62E6\u622A" : "\u4EC5\u8BB0\u5F55",
+          " \xB7 ",
+          guardFailureLabel(record.failure_class),
+          " \xB7 \u5931\u8D25 ",
+          String(record.failed_compactions ?? 0),
+          " \u6B21 \xB7 \u8017\u65F6 ",
+          formatGuardDuration(record.failed_duration_ms),
+          record.source_turn != null ? " \xB7 \u56DE\u5408 " + record.source_turn : "",
+          record.dismissed ? " \xB7 \u5DF2\u5FFD\u7565\u63D0\u793A" : ""
+        ),
+        h("p", { className: "dshpp-cg-note" }, structureText(record)),
+        record.handoff_path ? h(
+          "p",
+          { className: "dshpp-cg-note" },
+          "\u5B89\u5168 HANDOFF\uFF1A$DSH_HOME/" + record.handoff_path
+        ) : null,
+        h(GuardActions, {
+          record,
+          setData,
+          onMessage: setMessage,
+          confirmReset: true
+        })
+      )
+    ),
+    message ? h("p", { className: "dshpp-cg-message", role: "status" }, message) : null,
+    h(
+      "div",
+      { className: "dshpp-cg-actions" },
+      h(Btn, { tiny: true, onClick: () => reload() }, "\u5237\u65B0")
+    )
+  );
+}
+
 // src/components/page.js
 var TABS = [
   ["status", "\u72B6\u6001", "\u5BBF\u4E3B\u517C\u5BB9\u3001\u8865\u4E01\u3001\u7834\u7532\u81EA\u68C0"],
@@ -15250,6 +15721,7 @@ function PurgePage() {
           onStatus: mergeInfo
         }),
         info?.ok && !limited && !info?.runtime_only && h(StatusExtras, { status: info, onStatus: mergeInfo }),
+        !limited && h(CompactionGuardSection),
         info?.ok && !limited && h(CommunityMaintenance, { localVersion: info?.plugin_version || "" })
       ),
       !limited && visited.presets && h(
@@ -15462,7 +15934,7 @@ function getRewindSeenAt() {
 function noteRewindAt(at) {
   if (at) seenAt = at;
 }
-function currentSessionId(sessions) {
+function currentSessionId2(sessions) {
   try {
     const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
     if (typeof selected === "string" && selected) return selected;
@@ -15765,7 +16237,7 @@ async function openRewoundSession(sessions, sessionId) {
 
 // src/components/rewind.js
 function RewindDraftSync({ sessionId: slotSession, inputActions }) {
-  const sessionId = slotSession || currentSessionId(hostSessions());
+  const sessionId = slotSession || currentSessionId2(hostSessions());
   useEffect(() => {
     if (!sessionId) return;
     const armed = takeArmedFill(sessionId);
@@ -15787,7 +16259,7 @@ function installRewindWatch(ctx) {
       if (!data || !data.sessionId || !data.at || data.at <= getRewindSeenAt())
         return;
       noteRewindAt(data.at);
-      const current = currentSessionId(sessions);
+      const current = currentSessionId2(sessions);
       if (current && current !== data.parentId) return;
       const text = isPluginDraft(data.text) ? "" : data.text || "";
       armComposerFill(data.sessionId, text);
@@ -15975,7 +16447,7 @@ function readSessionAgentPreset(sess) {
 function isRedteamModeActive() {
   try {
     const sessions = hostSessions();
-    const sid = currentSessionId(sessions);
+    const sid = currentSessionId2(sessions);
     if (sid && sessions) {
       try {
         const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
@@ -16150,7 +16622,7 @@ function EnvAdaptSendGate() {
     const tick = () => {
       try {
         const sessions = hostSessions();
-        const sid = currentSessionId(sessions);
+        const sid = currentSessionId2(sessions);
         if (!sid) return;
         patchShell(conversationInput(sid));
       } catch {
@@ -16409,6 +16881,7 @@ function PanelOverlays() {
       repo: false ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
     }),
     h(EnvAdaptSendGate),
+    h(CompactionGuardNotice),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null
   );
 }

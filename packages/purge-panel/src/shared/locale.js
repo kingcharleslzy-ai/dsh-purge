@@ -153,6 +153,11 @@ export const zh = {
   "inject.sessions": "按会话排除",
   "inject.sessionsHint": "填会话 ID，逗号分隔。留空表示不排除。",
   "inject.sessionsPlaceholder": "会话 ID",
+  "inject.routes": "按供应商或模型停用注入",
+  "inject.routesHint":
+    "填写 DSH 的完整 ID，区分大小写，用逗号或换行分隔。移开焦点后保存，留空不限。任一命中或配置后无法识别对应 ID 时，保留原生提示词。组路由请填写整个组的模型 ID，无法单独识别隐藏成员。已有历史消息和全局宿主补丁不变。",
+  "inject.excludeProviders": "供应商 ID",
+  "inject.excludeModels": "模型或路由组 ID",
   "inject.saved": "已保存",
   "inject.loading": "正在读取注入设置…",
   "inject.readError": "读取注入设置失败：{error}",
@@ -690,6 +695,11 @@ export const en = {
   "inject.sessionsHint":
     "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
+  "inject.routes": "Disable injection by provider or model",
+  "inject.routesHint":
+    "Enter exact, case-sensitive DSH IDs separated by commas or newlines. Leaving the field saves it. An empty list adds no restriction. A match or an unavailable configured ID keeps the native prompt. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.excludeProviders": "Provider IDs",
+  "inject.excludeModels": "Model or routing group IDs",
   "inject.saved": "Saved",
   "inject.loading": "Loading injection settings…",
   "inject.readError": "Could not read injection settings: {error}",

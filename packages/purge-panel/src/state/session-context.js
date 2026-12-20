@@ -25,6 +25,29 @@ export function bindSessionContext(ctx) {
   };
 }
 
+/**
+ * User-initiated clean-session entry point. Prefills the draft with the safe
+ * handoff (never submits it) when the host exposes uiWorkspace.startSession.
+ * Returns false when the surface has no such API so the caller can fall back
+ * to copying the draft and guiding a manual new session.
+ */
+export function startCleanSession(draft = "") {
+  try {
+    const workspace = host && host.uiWorkspace;
+    if (!workspace || typeof workspace.startSession !== "function")
+      return false;
+    if (draft)
+      workspace.startSession(undefined, {
+        prompt: draft,
+        whenDraftExists: "keep",
+      });
+    else workspace.startSession();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function readSessionCwd(sess) {
   if (!sess || typeof sess !== "object") return "";
   try {
@@ -68,4 +91,16 @@ export function clientCurrentCwd() {
 
 export function useCurrentCwd() {
   return useSyncExternalStore(subscribe, clientCurrentCwd, () => "");
+}
+
+function currentSessionId() {
+  const selection = host?.uiWorkspace?.selection;
+  const id = selection?.getSnapshot
+    ? selection.getSnapshot()?.sessionId
+    : host?.sessions?.list?.getSnapshot?.()?.current;
+  return typeof id === "string" ? id : "";
+}
+
+export function useCurrentSessionId() {
+  return useSyncExternalStore(subscribe, currentSessionId, () => "");
 }
