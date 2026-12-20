@@ -142,8 +142,8 @@ async function bootRoutes(t) {
   return { ctx, call, home };
 }
 
-function seedBlocked(home) {
-  const guard = createCompactionGuard({ home, mode: "guard" });
+function seedObserved(home) {
+  const guard = createCompactionGuard({ home, mode: "observe" });
   const fixture = makeFixture();
   guard.onSessionEvent(fixture.session, fixture.events[3]);
   guard.onSummaryError({
@@ -173,10 +173,14 @@ test("compaction guard routes require owner authentication and host admission", 
   assert.equal(post.code, 401);
 });
 
-test("route status and handoff export return counts/structure only (formalHits = 0)", async (t) => {
+test("diagnostic status returns counts/structure only and export is retired (formalHits = 0)", async (t) => {
   const { call, home } = await bootRoutes(t);
-  const { key } = seedBlocked(home);
+  const { key } = seedObserved(home);
   const route = "/dsh-purge/compaction-guard";
+  const initial = JSON.parse((await call(route)).body);
+  assert.equal(initial.mode, "off");
+  assert.deepEqual(initial.sessions, []);
+  await call(route, {method:"POST",body:{op:"mode",value:"observe"}});
   const status = await call(route);
   assert.equal(status.code, 200);
   assert.equal(status.body.includes(CANARY), false, "status must not leak content/title/session id");
@@ -187,7 +191,7 @@ test("route status and handoff export return counts/structure only (formalHits =
   const record = parsed.sessions[0];
   assert.equal(record.key, key);
   assert.equal(record.key.includes(CANARY), false);
-  assert.equal(record.state, "blocked");
+  assert.equal(record.state, "observed");
   assert.equal(record.failure_class, "content_filter");
   assert.equal(record.failed_compactions, 1);
   assert.equal(record.failed_duration_ms, 250);
@@ -199,20 +203,12 @@ test("route status and handoff export return counts/structure only (formalHits =
     tool_calls_completed: 0,
     pending_tool_calls: 0,
   });
-  assert.match(record.handoff_path, /^dsh-purge\/handoffs\/[a-f0-9]{32}\.md$/);
-
+  assert.equal(record.handoff_path, undefined);
   const exported = await call(route, { method: "POST", body: { op: "handoff", key } });
-  assert.equal(exported.code, 200);
-  assert.equal(exported.body.includes(CANARY), false, "handoff must not leak content");
-  const doc = JSON.parse(exported.body);
-  assert.equal(doc.filename, path.basename(record.handoff_path));
-  assert.match(doc.markdown, /^# Purge safe recovery handoff \(dsh-purge\/handoff\/v1\)/);
-  assert.match(doc.markdown, /^failed_compactions: 1$/m);
-  assert.match(doc.markdown, /^failed_duration_ms: 250$/m);
-  assert.match(doc.markdown, /^last_failure_seq: 5$/m);
-  assert.match(doc.markdown, /^  steps_started: 1$/m);
+  assert.equal(exported.code, 400);
+  assert.equal(exported.body.includes(CANARY), false);
+  assert.equal(fs.existsSync(path.join(home,"dsh-purge","handoffs")),false);
 
-  // State, handoff, and audit files on disk stay canary-free too.
   let diskText = "";
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -225,64 +221,44 @@ test("route status and handoff export return counts/structure only (formalHits =
   walk(home);
   assert.equal(diskText.includes(CANARY), false);
 
-  const missing = await call(route, {
-    method: "POST",
-    body: { op: "handoff", key: "0".repeat(32) },
-  });
-  assert.equal(missing.code, 404);
 });
 
-test("route dismiss, reset, mode switch and boost integration", async (t) => {
+test("route reset, mode switch and boost integration reject retired settings", async (t) => {
   const { call, home } = await bootRoutes(t);
-  const { key, record } = seedBlocked(home);
+  const { key } = seedObserved(home);
   const route = "/dsh-purge/compaction-guard";
-
   const dismissed = await call(route, { method: "POST", body: { op: "dismiss", key } });
-  assert.equal(dismissed.code, 200);
-  assert.equal(JSON.parse(dismissed.body).session.dismissed, true);
-  const afterDismiss = JSON.parse((await call(route)).body);
-  assert.equal(afterDismiss.sessions[0].dismissed, true);
-
-  // Dismiss keeps the breaker active.
-  const guard = createCompactionGuard({ home, mode: "guard" });
-  assert.ok(guard.streamBlock({ purpose: "compaction", sessionId: "session-id-" + CANARY }));
+  assert.equal(dismissed.code, 400);
+  assert.equal((await call(route, {method:"POST",body:{op:"mode",value:"guard"}})).code,400);
+  assert.equal((await call("/dsh-purge/boost", {method:"POST",body:{compactionGuard:"guard"}})).code,400);
 
   const invalidMode = await call(route, {
     method: "POST",
     body: { op: "mode", value: "bogus" },
   });
   assert.equal(invalidMode.code, 400);
-  assert.equal(readTuning(home).compactionGuard, "observe");
+  assert.equal(readTuning(home).compactionGuard, "off");
 
   const observed = await call(route, { method: "POST", body: { op: "mode", value: "observe" } });
   assert.equal(observed.code, 200);
   assert.equal(JSON.parse(observed.body).mode, "observe");
   assert.equal(readTuning(home).compactionGuard, "observe");
-  // In observe mode the breaker no longer blocks even while the record exists.
-  assert.equal(
-    createCompactionGuard({ home, mode: "observe" }).streamBlock({
-      purpose: "compaction",
-      sessionId: "session-id-" + CANARY,
-    }),
-    null,
-  );
+  assert.equal(JSON.parse(observed.body).sessions[0].key,key);
 
   const boostGet = JSON.parse((await call("/dsh-purge/boost")).body);
   assert.equal(boostGet.compactionGuard, "observe");
   const boostPost = await call("/dsh-purge/boost", {
     method: "POST",
-    body: { compactionGuard: "guard" },
+    body: { compactionGuard: "fallback" },
   });
   assert.equal(boostPost.code, 200);
-  assert.equal(JSON.parse(boostPost.body).compactionGuard, "guard");
-  assert.equal(readTuning(home).compactionGuard, "guard");
+  assert.equal(JSON.parse(boostPost.body).compactionGuard, "fallback");
+  assert.equal(readTuning(home).compactionGuard, "fallback");
 
-  const handoffFile = path.join(home, record.handoff_path);
-  assert.equal(fs.existsSync(handoffFile), true);
+  assert.equal(JSON.parse((await call(route)).body).mode, "fallback");
   const reset = await call(route, { method: "POST", body: { op: "reset", key } });
   assert.equal(reset.code, 200);
   assert.equal(JSON.parse(reset.body).cleared, true);
-  assert.equal(fs.existsSync(handoffFile), false);
   assert.deepEqual(JSON.parse((await call(route)).body).sessions, []);
 
   const unknown = await call(route, {

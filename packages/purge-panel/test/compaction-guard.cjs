@@ -9,18 +9,11 @@ const fs = require("fs"),
 const React = require("react"),
   { create, act } = require("react-test-renderer");
 
-const HANDOFF_MD =
-  "# Purge safe recovery handoff (dsh-purge/handoff/v1)\n" +
-  "reason: compaction_blocked_by_provider_filter\n" +
-  "failure_class: content_filter\n" +
-  "failed_compactions: 2\n" +
-  "failed_duration_ms: 1500\n";
-
 function record(key, extra) {
   return Object.assign(
     {
       key,
-      state: "blocked",
+      state: "observed",
       failure_class: "content_filter",
       failed_compactions: 2,
       failed_duration_ms: 1500,
@@ -28,9 +21,6 @@ function record(key, extra) {
       last_failure_time: 1000,
       first_failure_time: 900,
       source_turn: 7,
-      dismissed: false,
-      handoff_id: "0123456789abcdef0123456789abcdef",
-      handoff_path: "dsh-purge/handoffs/0123456789abcdef0123456789abcdef.md",
       structure_summary: {
         steps_started: 3,
         messages_by_role: { user: 2, assistant: 4, tool: 5 },
@@ -49,7 +39,7 @@ const calls = [],
   anchors = [];
 const guardState = {
   ok: true,
-  mode: "guard",
+  mode: "off",
   sessions: [record("a".repeat(32))],
 };
 
@@ -150,22 +140,7 @@ const sandbox = {
     if (path === "/dsh-purge/compaction-guard") {
       if (method === "GET" || body?.op === "status")
         payload = { ok: true, ...guardState };
-      else if (body?.op === "handoff")
-        payload = {
-          ok: true,
-          key: body.key,
-          filename: "0123456789abcdef0123456789abcdef.md",
-          path: "dsh-purge/handoffs/0123456789abcdef0123456789abcdef.md",
-          markdown: HANDOFF_MD,
-        };
-      else if (body?.op === "dismiss") {
-        guardState.sessions = guardState.sessions.map((row) =>
-          row.key === body.key
-            ? Object.assign({}, row, { dismissed: true })
-            : row,
-        );
-        payload = { ok: true, session: guardState.sessions[0] };
-      } else if (body?.op === "reset") {
+      else if (body?.op === "reset") {
         guardState.sessions = guardState.sessions.filter(
           (row) => row.key !== body.key,
         );
@@ -269,114 +244,59 @@ const visible = (tree) => textOf(tree.toJSON());
   await new Promise((resolve) => setTimeout(resolve, 25));
   const overlay = seats.find((seat) => seat.spec.name === "shell.overlay");
   assert(overlay, "shell overlay seat is registered");
-  // 1) Notice visible warning with counts/reason, export, copy, open clean session.
-  let tree = await mount(React.createElement(overlay.body));
-  let text = visible(tree);
-  assert(text.includes("自动上下文压缩已被 Provider 内容过滤拦截"));
-  assert(text.includes("content_filter"));
-  assert(text.includes("已失败 2 次"));
-  assert(text.includes("1.5 s"));
+  const pageSeat = seats.find((seat) => seat.spec.name === "main");
+  const tree = await mount(React.createElement(overlay.body));
+  const page = await mount(React.createElement(pageSeat.body));
+  const fallback = () =>
+    page.root.findByProps({ "aria-label": "自动兜底（本地）", role: "switch" });
+  const observe = () =>
+    page.root
+      .findAllByType("label")
+      .find((x) => textOf(x).includes("仅记录压缩失败"))
+      .findByType("input");
+  const toggle = async (control) => {
+    await act(async () => {
+      (control.props.onClick || control.props.onChange)();
+      await new Promise((r) => setTimeout(r, 25));
+    });
+  };
+  assert.equal(writes.length, 0);
+  assert.equal(fallback().props["aria-checked"], "false");
+  assert.equal(observe().props.checked, false);
+  assert(!visible(tree).includes("拦截"));
+  assert(!visible(page).includes("HANDOFF"));
+  const advanced = page.root
+    .findAllByType("details")
+    .find((el) => textOf(el).includes("仅记录压缩失败"));
   assert(
-    text.includes("dsh-purge/handoffs/0123456789abcdef0123456789abcdef.md"),
+    advanced && !advanced.props.open && textOf(advanced).includes("高级选项"),
   );
-  assert(text.includes("步骤 3"));
-  assert.equal(writes.length, 0, "opening the overlay never writes");
-
+  await toggle(observe());
+  assert.equal(guardState.mode, "observe");
+  assert(visible(page).includes("content_filter"));
+  assert(visible(page).includes("1.5 s"));
+  assert(visible(page).includes("步骤 3"));
+  await toggle(button(page.root, "清除此条记录"));
+  assert.equal(guardState.sessions.length, 0);
+  guardState.pressure = { used: 9200, limit: 10000 };
+  await toggle(fallback());
+  assert.equal(guardState.mode, "fallback");
+  assert.equal(observe().props.checked, false);
+  assert(visible(tree).includes("上下文估算已用 92%"));
+  await toggle(fallback());
+  assert.equal(guardState.mode, "off");
+  assert(!visible(tree).includes("上下文估算已用 92%"));
+  assert.deepEqual(
+    writes.map((x) => x.body.op),
+    ["mode", "reset", "mode", "mode"],
+  );
+  assert.equal(anchors.length + clipboardWrites.length + startCalls.length, 0);
   await act(async () => {
-    button(tree.root, "导出安全 HANDOFF").props.onClick();
-    await new Promise((r) => setTimeout(r, 20));
+    tree.unmount();
+    page.unmount();
   });
-  assert.deepEqual(writes.at(-1), {
-    path: "/dsh-purge/compaction-guard",
-    body: { op: "handoff", key: "a".repeat(32) },
-  });
-  assert.equal(anchors.length, 1);
-  assert.equal(anchors[0].download, "0123456789abcdef0123456789abcdef.md");
-  assert.equal(anchors[0].clicked, 1);
-  assert(visible(tree).includes("已导出安全 HANDOFF"));
-
-  await act(async () => {
-    button(tree.root, "复制 HANDOFF").props.onClick();
-    await new Promise((r) => setTimeout(r, 20));
-  });
-  assert.equal(clipboardWrites.at(-1), HANDOFF_MD);
-  assert(visible(tree).includes("已复制安全 HANDOFF"));
-
-  await act(async () => {
-    button(tree.root, "打开干净会话").props.onClick();
-    await new Promise((r) => setTimeout(r, 20));
-  });
-  assert.equal(
-    startCalls.length,
-    1,
-    "clean session is created by explicit click",
-  );
-  assert.equal(startCalls[0][0], undefined);
-  assert.deepEqual(startCalls[0][1], {
-    prompt: HANDOFF_MD,
-    whenDraftExists: "keep",
-  });
-  assert.equal(
-    writes.at(-1).body.op,
-    "dismiss",
-    "moving to a clean session dismisses the old notice",
-  );
-  assert(
-    !visible(tree).includes("自动上下文压缩已被 Provider 内容过滤拦截"),
-    "notice disappears after opening the clean session",
-  );
-  await act(async () => tree.unmount());
-
-  // 2) Surfaces without uiWorkspace.startSession: copy the draft and guide manually.
-  guardState.sessions = [record("b".repeat(32))];
-  const savedStart = ctx.uiWorkspace.startSession;
-  delete ctx.uiWorkspace.startSession;
-  clipboardWrites.length = 0;
-  tree = await mount(React.createElement(overlay.body));
-  await act(async () => {
-    button(tree.root, "打开干净会话").props.onClick();
-    await new Promise((r) => setTimeout(r, 20));
-  });
-  assert.equal(
-    startCalls.length,
-    1,
-    "no new-session API call on unsupported surface",
-  );
-  assert.equal(clipboardWrites.at(-1), HANDOFF_MD);
-  assert.match(visible(tree), /当前表面不支持一键新建会话：已复制安全 HANDOFF/);
-  await act(async () => tree.unmount());
-  ctx.uiWorkspace.startSession = savedStart;
-
-  // 3) Dismiss hides the notice without clearing the guard.
-  guardState.sessions = [record("c".repeat(32))];
-  tree = await mount(React.createElement(overlay.body));
-  writes.length = 0;
-  await act(async () => {
-    button(tree.root, "忽略提示").props.onClick();
-    await new Promise((r) => setTimeout(r, 20));
-  });
-  assert.deepEqual(writes.at(-1), {
-    path: "/dsh-purge/compaction-guard",
-    body: { op: "dismiss", key: "c".repeat(32) },
-  });
-  assert(
-    !visible(tree).includes("自动上下文压缩已被 Provider 内容过滤拦截"),
-    "dismiss hides the warning",
-  );
-  await act(async () => tree.unmount());
-
-  // 4) A dismissed record stays hidden; an observed record never shows the warning.
-  guardState.sessions = [record("d".repeat(32), { dismissed: true })];
-  tree = await mount(React.createElement(overlay.body));
-  assert(!visible(tree).includes("自动上下文压缩已被 Provider 内容过滤拦截"));
-  await act(async () => tree.unmount());
-  guardState.sessions = [record("e".repeat(32), { state: "observed" })];
-  tree = await mount(React.createElement(overlay.body));
-  assert(!visible(tree).includes("自动上下文压缩已被 Provider 内容过滤拦截"));
-  await act(async () => tree.unmount());
-
   console.log(
-    "PASS: compaction guard notice, safe handoff export/copy, clean-session entry and dismiss",
+    "PASS: native default, advanced diagnostics, opt-in recovery and scoped capacity notice",
   );
 })().catch((error) => {
   console.error(error);

@@ -12,7 +12,6 @@ import { PurgifySection } from "./settings-form.js";
 import { RulesSection } from "./rules.js";
 import { SkillsSection } from "./skills.js";
 import { CommunityMaintenance, StatusExtras } from "./maintenance.js";
-import { CompactionGuardSection } from "./compaction-guard.js";
 import { __dshPurgeDrill } from "../vendor/drill.js";
 import { readDrillAuth, setDock, requestDrill } from "../state/dock.js";
 
@@ -378,7 +377,6 @@ export function PurgePage() {
           !limited &&
           !info?.runtime_only &&
           h(StatusExtras, { status: info, onStatus: mergeInfo }),
-        !limited && h(CompactionGuardSection),
         info?.ok &&
           !limited &&
           h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
