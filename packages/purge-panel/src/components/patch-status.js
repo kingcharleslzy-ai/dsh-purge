@@ -257,7 +257,16 @@ export function PatchHealth({ state }) {
   );
 }
 
-function Switch({ on, busy, label, desc, hintTitle, hint, chip, onToggle }) {
+export function Switch({
+  on,
+  busy,
+  label,
+  desc,
+  hintTitle,
+  hint,
+  chip,
+  onToggle,
+}) {
   const t = useT();
   return h(
     "div",
