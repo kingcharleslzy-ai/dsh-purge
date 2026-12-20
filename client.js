@@ -9478,6 +9478,10 @@ var zh = {
   "inject.sessions": "\u6309\u4F1A\u8BDD\u6392\u9664",
   "inject.sessionsHint": "\u586B\u4F1A\u8BDD ID\uFF0C\u9017\u53F7\u5206\u9694\u3002\u7559\u7A7A\u8868\u793A\u4E0D\u6392\u9664\u3002",
   "inject.sessionsPlaceholder": "\u4F1A\u8BDD ID",
+  "inject.routes": "\u6309\u4F9B\u5E94\u5546\u6216\u6A21\u578B\u505C\u7528\u6CE8\u5165",
+  "inject.routesHint": "\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF0C\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\u3002\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\uFF0C\u7559\u7A7A\u4E0D\u9650\u3002\u4EFB\u4E00\u547D\u4E2D\u6216\u914D\u7F6E\u540E\u65E0\u6CD5\u8BC6\u522B\u5BF9\u5E94 ID \u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.excludeProviders": "\u4F9B\u5E94\u5546 ID",
+  "inject.excludeModels": "\u6A21\u578B\u6216\u8DEF\u7531\u7EC4 ID",
   "inject.saved": "\u5DF2\u4FDD\u5B58",
   "inject.loading": "\u6B63\u5728\u8BFB\u53D6\u6CE8\u5165\u8BBE\u7F6E\u2026",
   "inject.readError": "\u8BFB\u53D6\u6CE8\u5165\u8BBE\u7F6E\u5931\u8D25\uFF1A{error}",
@@ -9953,6 +9957,10 @@ var en = {
   "inject.sessions": "Exclude by session",
   "inject.sessionsHint": "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
+  "inject.routes": "Disable injection by provider or model",
+  "inject.routesHint": "Enter exact, case-sensitive DSH IDs separated by commas or newlines. Leaving the field saves it. An empty list adds no restriction. A match or an unavailable configured ID keeps the native prompt. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.excludeProviders": "Provider IDs",
+  "inject.excludeModels": "Model or routing group IDs",
   "inject.saved": "Saved",
   "inject.loading": "Loading injection settings\u2026",
   "inject.readError": "Could not read injection settings: {error}",
@@ -11444,6 +11452,10 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setRoutes({
+    excludeProviders: listText(cfg.excludeProviders),
+    excludeModels: listText(cfg.excludeModels)
+  });
   setters.setLayered(!!cfg.layers);
   setters.setLayers(
     cfg.layers ? {
@@ -11461,6 +11473,7 @@ function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
     boost: true,
@@ -11472,6 +11485,7 @@ function InjectSettings() {
   const setters = {
     setEnabled,
     setSessionsText,
+    setRoutes,
     setLayers,
     setLayered,
     lastSavedSessions
@@ -11508,7 +11522,12 @@ function InjectSettings() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(patch)
       });
-      applyConfig(verifiedConfig(d), setters);
+      const confirmed = verifiedConfig(d);
+      for (const field of ["excludeProviders", "excludeModels"]) {
+        if (patch[field] && listText(confirmed[field]) !== listText([...new Set(patch[field])]))
+          throw new Error(t("inject.invalid"));
+      }
+      applyConfig(confirmed, setters);
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
@@ -11605,7 +11624,27 @@ function InjectSettings() {
         if (listText(next) !== lastSavedSessions.current)
           save({ excludeSessions: next });
       }
-    })
+    }),
+    h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
+    h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    ...Object.entries(routes).map(
+      ([field, value]) => h(
+        "label",
+        { key: field },
+        t("inject." + field),
+        h("textarea", {
+          key: JSON.stringify([field, value]),
+          rows: 2,
+          className: "dshpp-textarea",
+          disabled,
+          defaultValue: value,
+          onBlur: (event) => {
+            const next = parseList(event.target.value);
+            if (listText(next) !== value) save({ [field]: next });
+          }
+        })
+      )
+    )
   );
 }
 
