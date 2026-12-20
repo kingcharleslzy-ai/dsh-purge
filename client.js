@@ -15027,12 +15027,13 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
 }
 
 // src/styles/compaction-guard.css
-var compaction_guard_default = "/* Compaction guard notice (global shell overlay) and status-page section. */\n.dshpp-cg-notice {\n  position: fixed;\n  top: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: 2147482900;\n  width: min(680px, calc(100vw - 24px));\n  box-sizing: border-box;\n  color: var(--dsw-alias-label-primary, #171717);\n  font-family: inherit;\n  font-size: 13px;\n  line-height: 1.55;\n  text-align: left;\n}\n.dshpp-cg-notice .dshpp-cg-card {\n  padding: 14px 16px;\n  border: 1px solid\n    color-mix(in srgb, var(--dshpp-warn, #8a5a12) 45%, var(--dshpp-line, #ddd));\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-1, #fff);\n  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);\n}\n.dshpp-cg-title {\n  margin: 0 0 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--dshpp-warn, #8a5a12);\n}\n.dshpp-cg-body,\n.dshpp-cg-meta,\n.dshpp-cg-note {\n  margin: 0 0 6px;\n}\n.dshpp-cg-meta {\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-note {\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-details {\n  margin: 6px 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-details summary {\n  cursor: pointer;\n}\n.dshpp-cg-details p {\n  margin: 4px 0;\n  overflow-wrap: anywhere;\n}\n.dshpp-cg-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 10px;\n}\n.dshpp-cg-message {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-section {\n  margin-top: 12px;\n}\n.dshpp-cg-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.dshpp-cg-head-title {\n  font-weight: 600;\n}\n.dshpp-cg-mode {\n  min-height: 28px;\n  padding: 2px 8px;\n  border: 1px solid var(--dshpp-line, #ddd);\n  border-radius: 6px;\n  background: var(--dsw-alias-bg-base, #fff);\n  color: inherit;\n  font: inherit;\n  font-size: 12px;\n}\n.dshpp-cg-mode-label {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin-left: auto;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-row {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px solid var(--dshpp-line, #ddd);\n}\n.dshpp-cg-row-meta {\n  margin: 0 0 6px;\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-empty {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n";
+var compaction_guard_default = "/* Compaction guard notice (global shell overlay) and status-page section. */\n.dshpp-cg-notice {\n  position: fixed;\n  top: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  z-index: 2147482900;\n  width: min(680px, calc(100vw - 24px));\n  box-sizing: border-box;\n  color: var(--dsw-alias-label-primary, #171717);\n  font-family: inherit;\n  font-size: 13px;\n  line-height: 1.55;\n  text-align: left;\n}\n.dshpp-cg-notice .dshpp-cg-card {\n  max-height: 82vh;\n  overflow: auto;\n  padding: 14px 16px;\n  border: 1px solid\n    color-mix(in srgb, var(--dshpp-warn, #8a5a12) 45%, var(--dshpp-line, #ddd));\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-1, #fff);\n  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);\n}\n.dshpp-cg-title {\n  margin: 0 0 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--dshpp-warn, #8a5a12);\n}\n.dshpp-cg-body,\n.dshpp-cg-meta,\n.dshpp-cg-note {\n  margin: 0 0 6px;\n}\n.dshpp-cg-meta {\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-note {\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-details {\n  margin: 6px 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-edit {\n  flex-basis: 100%;\n  min-width: 0;\n}\n.dshpp-cg-edit textarea {\n  box-sizing: border-box;\n  margin-top: 6px;\n  width: 100%;\n}\n.dshpp-cg-details summary {\n  cursor: pointer;\n}\n.dshpp-cg-details p {\n  margin: 4px 0;\n  overflow-wrap: anywhere;\n}\n.dshpp-cg-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 10px;\n}\n.dshpp-cg-message {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-section {\n  margin-top: 12px;\n}\n.dshpp-cg-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n}\n.dshpp-cg-head-title {\n  font-weight: 600;\n}\n.dshpp-cg-mode {\n  min-height: 28px;\n  padding: 2px 8px;\n  border: 1px solid var(--dshpp-line, #ddd);\n  border-radius: 6px;\n  background: var(--dsw-alias-bg-base, #fff);\n  color: inherit;\n  font: inherit;\n  font-size: 12px;\n}\n.dshpp-cg-mode-label {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin-left: auto;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n.dshpp-cg-row {\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px solid var(--dshpp-line, #ddd);\n}\n.dshpp-cg-row-meta {\n  margin: 0 0 6px;\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dshpp-cg-empty {\n  margin: 8px 0 0;\n  font-size: 12px;\n  color: var(--dsw-alias-label-secondary, #666);\n}\n";
 
 // src/components/compaction-guard.js
 var GUARD_MODES = [
-  ["guard", "\u62E6\u622A\u5E76\u4EA4\u63A5"],
   ["observe", "\u4EC5\u8BB0\u5F55"],
+  ["fallback", "\u81EA\u52A8\u515C\u5E95\uFF08\u672C\u5730\uFF09"],
+  ["guard", "\u62E6\u622A\u5E76\u4EA4\u63A5"],
   ["off", "\u5173\u95ED"]
 ];
 function guardFailureLabel(value) {
@@ -15182,7 +15183,9 @@ async function fetchHandoff(key) {
 }
 function GuardActions({ record, setData, onMessage, confirmReset = false }) {
   const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
   const key = record.key;
+  const blocked = record.state === "blocked";
   const run = async (label, fn) => {
     if (busy) return;
     setBusy(label);
@@ -15209,21 +15212,24 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
     );
   });
   const openClean = () => run("open", async () => {
-    const doc = await fetchHandoff(key);
-    const markdown = doc.markdown || "";
+    const doc = blocked ? await fetchHandoff(key) : null;
+    const markdown = [doc?.markdown, note.trim()].filter(Boolean).join("\n\n");
+    if (!markdown) return;
     const started = startCleanSession(markdown);
     if (!started) {
       const copied = await copyGuardText(markdown);
       onMessage(
-        copied ? "\u5F53\u524D\u8868\u9762\u4E0D\u652F\u6301\u4E00\u952E\u65B0\u5EFA\u4F1A\u8BDD\uFF1A\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\uFF0C\u518D\u52A0\u5165\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u3002" : "\u65E0\u6CD5\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u590D\u5236\u4E5F\u672A\u6210\u529F\uFF0C\u8BF7\u624B\u52A8\u5BFC\u51FA\u3002"
+        copied ? note.trim() ? "\u5DF2\u590D\u5236\u4EA4\u63A5\u8BF4\u660E\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\u3002" : "\u5F53\u524D\u8868\u9762\u4E0D\u652F\u6301\u4E00\u952E\u65B0\u5EFA\u4F1A\u8BDD\uFF1A\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\uFF0C\u518D\u52A0\u5165\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u3002" : "\u65E0\u6CD5\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u590D\u5236\u4E5F\u672A\u6210\u529F\uFF0C\u8BF7\u624B\u52A8\u5BFC\u51FA\u3002"
       );
       return;
     }
     onMessage(
       "\u5DF2\u8BF7\u6C42\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u672A\u81EA\u52A8\u53D1\u9001\u3002\u5DF2\u6709\u8349\u7A3F\u4F1A\u4FDD\u7559\uFF0C\u8BF7\u6838\u5BF9\u4EA4\u63A5\u5185\u5BB9\u540E\u624B\u52A8\u53D1\u9001\u3002"
     );
-    await guardPost({ op: "dismiss", key });
-    markDismissed(setData, key);
+    if (blocked) {
+      await guardPost({ op: "dismiss", key });
+      markDismissed(setData, key);
+    }
   });
   const dismiss = () => run("dismiss", async () => {
     await guardPost({ op: "dismiss", key });
@@ -15231,30 +15237,55 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
     onMessage("\u5DF2\u5FFD\u7565\u672C\u4F1A\u8BDD\u7684\u63D0\u793A\uFF1B\u538B\u7F29\u62E6\u622A\u4ECD\u7136\u6709\u6548\u3002");
   });
   const reset = () => run("reset", async () => {
-    if (confirmReset && typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(
+    if (blocked && confirmReset && typeof window !== "undefined" && typeof window.confirm === "function" && !window.confirm(
       "\u89E3\u9664\u540E\uFF0C\u8BE5\u4F1A\u8BDD\u4E0B\u4E00\u6B21\u81EA\u52A8\u538B\u7F29\u4F1A\u518D\u6B21\u5411 Provider \u53D1\u9001\u5386\u53F2\uFF1B\u786E\u5B9A\u89E3\u9664\u62E6\u622A\u5417\uFF1F"
     ))
       return;
     await guardPost({ op: "reset", key });
     removeRow(setData, key);
-    onMessage("\u5DF2\u89E3\u9664\u8BE5\u4F1A\u8BDD\u7684\u538B\u7F29\u62E6\u622A\uFF1B\u4E0B\u4E00\u6B21\u538B\u7F29\u8BF7\u6C42\u5C06\u8D70\u539F\u751F\u8DEF\u5F84\u3002");
+    onMessage(
+      blocked ? "\u5DF2\u89E3\u9664\u8BE5\u4F1A\u8BDD\u7684\u538B\u7F29\u62E6\u622A\uFF1B\u4E0B\u4E00\u6B21\u538B\u7F29\u8BF7\u6C42\u5C06\u8D70\u539F\u751F\u8DEF\u5F84\u3002" : "\u5DF2\u6E05\u9664\u8FD9\u6761\u8BB0\u5F55\u3002"
+    );
   });
   return h(
     "div",
     { className: "dshpp-cg-actions" },
     h(
+      "details",
+      { className: "dshpp-cg-edit" },
+      h("summary", null, "\u7F16\u8F91\u4EA4\u63A5\u8BF4\u660E\uFF08\u53EF\u9009\uFF09"),
+      h("textarea", {
+        className: "dshpp-textarea",
+        rows: 3,
+        value: note,
+        maxLength: 4e3,
+        "aria-label": "\u4EA4\u63A5\u8BF4\u660E",
+        placeholder: "\u4EFB\u52A1\u76EE\u6807\u3001\u5DF2\u786E\u8BA4\u7684\u8FDB\u5EA6\u3001\u4E0B\u4E00\u6B65",
+        onChange: (event) => setNote(event.target.value)
+      }),
+      h(
+        "p",
+        { className: "dshpp-cg-note" },
+        "\u4EC5\u7528\u4E8E\u6253\u5F00\u65B0\u4F1A\u8BDD\u7684\u8349\u7A3F\uFF0C\u4E0D\u5199\u5165\u4EA4\u63A5\u6587\u4EF6\u3002\u79BB\u5F00\u6B64\u9875\u540E\u6E05\u7A7A\u3002"
+      )
+    ),
+    blocked && h(
       Btn,
       { tiny: true, kind: "primary", disabled: !!busy, onClick: exportDoc },
       "\u5BFC\u51FA\u5B89\u5168 HANDOFF"
     ),
-    h(Btn, { tiny: true, disabled: !!busy, onClick: copy }, "\u590D\u5236 HANDOFF"),
+    blocked && h(Btn, { tiny: true, disabled: !!busy, onClick: copy }, "\u590D\u5236 HANDOFF"),
     h(
       Btn,
-      { tiny: true, disabled: !!busy, onClick: openClean },
+      {
+        tiny: true,
+        disabled: !!busy || !blocked && !note.trim(),
+        onClick: openClean
+      },
       "\u6253\u5F00\u5E72\u51C0\u4F1A\u8BDD"
     ),
-    record.dismissed ? null : h(Btn, { tiny: true, disabled: !!busy, onClick: dismiss }, "\u5FFD\u7565\u63D0\u793A"),
-    record.state === "blocked" ? h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "\u89E3\u9664\u62E6\u622A") : null
+    !blocked || record.dismissed ? null : h(Btn, { tiny: true, disabled: !!busy, onClick: dismiss }, "\u5FFD\u7565\u63D0\u793A"),
+    record.state === "blocked" ? h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "\u89E3\u9664\u62E6\u622A") : h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "\u6E05\u9664\u8BB0\u5F55")
   );
 }
 function CompactionGuardNotice() {
@@ -15264,7 +15295,25 @@ function CompactionGuardNotice() {
 function SessionNotice({ sessionId }) {
   const { data, setData } = useGuardStatus(6e3, sessionId);
   const [message, setMessage] = useState("");
+  const [muted, setMuted] = useState(false);
   const record = activeGuardRecord(data);
+  const nearLimit = data?.pressure && data.pressure.used >= data.pressure.limit * 0.9;
+  useEffect(() => {
+    if (!nearLimit) setMuted(false);
+  }, [nearLimit]);
+  if (!record && !muted && nearLimit && ["fallback", "guard"].includes(data?.mode))
+    return h(
+      "div",
+      { className: "dshpp-cg-notice", role: "status" },
+      h("style", null, compaction_guard_default),
+      h(
+        "div",
+        { className: "dshpp-cg-card" },
+        pressureText(data.pressure),
+        " ",
+        h(Btn, { tiny: true, onClick: () => setMuted(true) }, "\u6536\u8D77")
+      )
+    );
   if (!record) return null;
   return h(
     "div",
@@ -15286,7 +15335,8 @@ function SessionNotice({ sessionId }) {
       h(
         "p",
         { className: "dshpp-cg-body" },
-        "Purge \u5DF2\u505C\u6B62\u672C\u4F1A\u8BDD\u540E\u7EED\u81EA\u52A8\u6458\u8981\u8BF7\u6C42\uFF0C\u907F\u514D\u540C\u4E00\u6BB5\u5386\u53F2\u518D\u6B21\u53D1\u9001\u3002\u666E\u901A\u56DE\u590D\u4ECD\u53EF\u80FD\u7EE7\u7EED\uFF0C\u4F46\u672C\u4F1A\u8BDD\u65E0\u6CD5\u81EA\u884C\u5B89\u5168\u538B\u7F29\u3002"
+        "\u5DF2\u6682\u505C\u672C\u4F1A\u8BDD\u7684\u81EA\u52A8\u548C\u624B\u52A8\u6458\u8981\u3002\u53EF\u89E3\u9664\u62E6\u622A\uFF0C\u6216\u5728 Purge \u72B6\u6001\u9875\u9009\u62E9\u81EA\u52A8\u515C\u5E95\u3002",
+        pressureText(data.pressure)
       ),
       h(
         "p",
@@ -15326,11 +15376,33 @@ function SessionNotice({ sessionId }) {
     )
   );
 }
+function pressureText(pressure) {
+  if (!pressure) return "";
+  const { used, limit } = pressure;
+  return "\u6700\u8FD1\u4E00\u6B21\u4E0A\u4E0B\u6587\u4F30\u7B97\u5DF2\u7528 " + Math.floor(used * 100 / limit) + "%\uFF0C\u5269\u4F59\u7EA6 " + Math.max(0, limit - used).toLocaleString() + " / " + limit.toLocaleString() + " tokens\u3002";
+}
+function ActiveSessionInfo({ sessionId }) {
+  const { data, error } = useGuardStatus(6e3, sessionId);
+  if (!data && !error) return null;
+  const explanation = {
+    committed: "\u672C\u6B21\u672C\u5730\u6458\u8981\u5DF2\u7531 DSH \u5199\u5165\u539F\u4F1A\u8BDD\u3002",
+    pending: "\u5DF2\u751F\u6210\u672C\u5730\u6458\u8981\uFF0C\u7B49\u5F85 DSH \u786E\u8BA4\u3002",
+    empty: "\u672A\u627E\u5230\u9002\u5408\u6458\u5F55\u7684\u6B63\u6587\uFF0C\u4FDD\u7559\u539F\u59CB\u538B\u7F29\u9519\u8BEF\u3002",
+    failed: "DSH \u672A\u786E\u8BA4\u672C\u5730\u6458\u8981\u5199\u5165\u3002\u8BF7\u67E5\u770B\u5BBF\u4E3B\u538B\u7F29\u9519\u8BEF\u3002"
+  }[data?.localResult];
+  return h(
+    "p",
+    { className: "dshpp-cg-note", role: "status" },
+    error || pressureText(data?.pressure) || "\u5F53\u524D\u4F1A\u8BDD\u6682\u65E0\u53EF\u7528\u7684\u4E0A\u4E0B\u6587\u4F30\u7B97\u3002",
+    explanation
+  );
+}
 function CompactionGuardSection() {
+  const sessionId = useCurrentSessionId();
   const { data, setData, error, reload } = useGuardStatus(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const mode = data?.mode || "guard";
+  const mode = data?.mode || "observe";
   const rows = Array.isArray(data?.sessions) ? data.sessions : [];
   const changeMode = async (value) => {
     if (busy) return;
@@ -15362,7 +15434,7 @@ function CompactionGuardSection() {
         h(
           HelpTip,
           { title: "\u81EA\u52A8\u4E0A\u4E0B\u6587\u538B\u7F29\u5B88\u536B" },
-          "\u68C0\u6D4B\u539F\u751F compaction \u6458\u8981\u88AB Provider \u5185\u5BB9\u8FC7\u6EE4\u6216\u660E\u786E\u62D2\u7EDD\uFF08Provider finish_reason: content_filter / CONTENT_REFUSED\uFF09\u3002\u300C\u62E6\u622A\u5E76\u4EA4\u63A5\u300D\u5728\u9996\u6B21\u786E\u8BA4\u5931\u8D25\u540E\u963B\u6B62\u672C\u4F1A\u8BDD\u540E\u7EED purpose=compaction \u7684\u8BF7\u6C42\u5E76\u751F\u6210\u672C\u5730\u5B89\u5168 HANDOFF\uFF1B\u300C\u4EC5\u8BB0\u5F55\u300D\u53EA\u8BB0\u5143\u6570\u636E\u4E0D\u62E6\u622A\uFF1B\u300C\u5173\u95ED\u300D\u4FDD\u6301\u539F\u751F\u884C\u4E3A\u3002\u53EA\u5F71\u54CD\u538B\u7F29\u8BF7\u6C42\uFF0C\u666E\u901A\u5BF9\u8BDD\u548C\u5176\u4ED6\u4F1A\u8BDD\u4E0D\u53D7\u5F71\u54CD\uFF1B\u4E0D\u8C03\u7528 LLM\u3001\u4E0D\u4E0A\u4F20\u3002"
+          "\u9ED8\u8BA4\u4EC5\u8BB0\u5F55\u660E\u786E\u7684\u6458\u8981\u62D2\u7EDD\u3002\u81EA\u52A8\u515C\u5E95\u4F1A\u5728\u539F\u751F\u6458\u8981\u88AB\u62D2\u3001\u8D85\u51FA\u4E0A\u4E0B\u6587\u7A97\u53E3\u6216\u8FBE\u5230\u8F93\u51FA\u4E0A\u9650\u540E\u5C1D\u8BD5\u672C\u5730\u6458\u5F55\u3002\u62E6\u622A\u5E76\u4EA4\u63A5\u4F1A\u6682\u505C\u8BE5\u4F1A\u8BDD\u7684\u540E\u7EED\u538B\u7F29\uFF0C\u76F4\u5230\u89E3\u9664\u6216\u5207\u6362\u6A21\u5F0F\u3002\u5173\u95ED\u540E\u7531 DSH \u81EA\u884C\u5904\u7406\u3002"
         )
       ),
       h(
@@ -15375,7 +15447,7 @@ function CompactionGuardSection() {
             className: "dshpp-cg-mode",
             "aria-label": "\u538B\u7F29\u5B88\u536B\u6A21\u5F0F",
             value: mode,
-            disabled: busy,
+            disabled: busy || !data,
             onChange: (event) => changeMode(event.target.value)
           },
           GUARD_MODES.map(
@@ -15384,6 +15456,17 @@ function CompactionGuardSection() {
         )
       )
     ),
+    mode === "fallback" && h(
+      "p",
+      { className: "dshpp-cg-note" },
+      data?.fallbackAvailable ? "\u4F18\u5148\u4F7F\u7528 DSH \u539F\u751F\u6458\u8981\u3002\u515C\u5E95\u6458\u5F55\u53EF\u80FD\u4E22\u5931\u7EC6\u8282\uFF0C\u5C06\u7531 DSH \u4FDD\u5B58\u5728\u5F53\u524D\u4F1A\u8BDD\u5E76\u7528\u4E8E\u540E\u7EED\u8BF7\u6C42\u3002\u4E0D\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\u3002" : "\u5F53\u524D\u5BBF\u4E3B\u672A\u63A5\u5165\u672C\u5730\u515C\u5E95\uFF0C\u7EE7\u7EED\u4F7F\u7528\u539F\u751F\u538B\u7F29\u3002"
+    ),
+    mode === "guard" && h(
+      "p",
+      { className: "dshpp-cg-note" },
+      "\u660E\u786E\u62D2\u7EDD\u540E\u4F1A\u505C\u6B62\u8BE5\u4F1A\u8BDD\u540E\u7EED\u7684\u624B\u52A8\u548C\u81EA\u52A8\u538B\u7F29\uFF0C\u4E0A\u4E0B\u6587\u53EF\u80FD\u7528\u5C3D\u3002"
+    ),
+    mode !== "off" && sessionId && h(ActiveSessionInfo, { key: sessionId, sessionId }),
     error ? h(
       "p",
       { className: "dshpp-cg-message" },
@@ -15401,7 +15484,7 @@ function CompactionGuardSection() {
         h(
           "p",
           { className: "dshpp-cg-row-meta" },
-          record.state === "blocked" ? "\u5DF2\u62E6\u622A" : "\u4EC5\u8BB0\u5F55",
+          record.state === "blocked" ? mode === "guard" ? "\u5DF2\u62E6\u622A" : "\u66FE\u62E6\u622A\uFF0C\u5F53\u524D\u672A\u62E6\u622A" : "\u4EC5\u8BB0\u5F55",
           " \xB7 ",
           guardFailureLabel(record.failure_class),
           " \xB7 \u5931\u8D25 ",

@@ -14,8 +14,9 @@ import {
 import COMPACTION_GUARD_CSS from "../styles/compaction-guard.css";
 
 export const GUARD_MODES = [
-  ["guard", "拦截并交接"],
   ["observe", "仅记录"],
+  ["fallback", "自动兜底（本地）"],
+  ["guard", "拦截并交接"],
   ["off", "关闭"],
 ];
 
@@ -208,7 +209,9 @@ async function fetchHandoff(key) {
 
 function GuardActions({ record, setData, onMessage, confirmReset = false }) {
   const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
   const key = record.key;
+  const blocked = record.state === "blocked";
   const run = async (label, fn) => {
     if (busy) return;
     setBusy(label);
@@ -240,14 +243,19 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
     });
   const openClean = () =>
     run("open", async () => {
-      const doc = await fetchHandoff(key);
-      const markdown = doc.markdown || "";
+      const doc = blocked ? await fetchHandoff(key) : null;
+      const markdown = [doc?.markdown, note.trim()]
+        .filter(Boolean)
+        .join("\n\n");
+      if (!markdown) return;
       const started = startCleanSession(markdown);
       if (!started) {
         const copied = await copyGuardText(markdown);
         onMessage(
           copied
-            ? "当前表面不支持一键新建会话：已复制安全 HANDOFF，请手动新建会话并粘贴，再加入简短任务说明。"
+            ? note.trim()
+              ? "已复制交接说明，请手动新建会话并粘贴。"
+              : "当前表面不支持一键新建会话：已复制安全 HANDOFF，请手动新建会话并粘贴，再加入简短任务说明。"
             : "无法新建会话，复制也未成功，请手动导出。",
         );
         return;
@@ -255,8 +263,10 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
       onMessage(
         "已请求新建会话，未自动发送。已有草稿会保留，请核对交接内容后手动发送。",
       );
-      await guardPost({ op: "dismiss", key });
-      markDismissed(setData, key);
+      if (blocked) {
+        await guardPost({ op: "dismiss", key });
+        markDismissed(setData, key);
+      }
     });
   const dismiss = () =>
     run("dismiss", async () => {
@@ -267,6 +277,7 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
   const reset = () =>
     run("reset", async () => {
       if (
+        blocked &&
         confirmReset &&
         typeof window !== "undefined" &&
         typeof window.confirm === "function" &&
@@ -277,28 +288,57 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
         return;
       await guardPost({ op: "reset", key });
       removeRow(setData, key);
-      onMessage("已解除该会话的压缩拦截；下一次压缩请求将走原生路径。");
+      onMessage(
+        blocked
+          ? "已解除该会话的压缩拦截；下一次压缩请求将走原生路径。"
+          : "已清除这条记录。",
+      );
     });
   return h(
     "div",
     { className: "dshpp-cg-actions" },
     h(
-      Btn,
-      { tiny: true, kind: "primary", disabled: !!busy, onClick: exportDoc },
-      "导出安全 HANDOFF",
+      "details",
+      { className: "dshpp-cg-edit" },
+      h("summary", null, "编辑交接说明（可选）"),
+      h("textarea", {
+        className: "dshpp-textarea",
+        rows: 3,
+        value: note,
+        maxLength: 4000,
+        "aria-label": "交接说明",
+        placeholder: "任务目标、已确认的进度、下一步",
+        onChange: (event) => setNote(event.target.value),
+      }),
+      h(
+        "p",
+        { className: "dshpp-cg-note" },
+        "仅用于打开新会话的草稿，不写入交接文件。离开此页后清空。",
+      ),
     ),
-    h(Btn, { tiny: true, disabled: !!busy, onClick: copy }, "复制 HANDOFF"),
+    blocked &&
+      h(
+        Btn,
+        { tiny: true, kind: "primary", disabled: !!busy, onClick: exportDoc },
+        "导出安全 HANDOFF",
+      ),
+    blocked &&
+      h(Btn, { tiny: true, disabled: !!busy, onClick: copy }, "复制 HANDOFF"),
     h(
       Btn,
-      { tiny: true, disabled: !!busy, onClick: openClean },
+      {
+        tiny: true,
+        disabled: !!busy || (!blocked && !note.trim()),
+        onClick: openClean,
+      },
       "打开干净会话",
     ),
-    record.dismissed
+    !blocked || record.dismissed
       ? null
       : h(Btn, { tiny: true, disabled: !!busy, onClick: dismiss }, "忽略提示"),
     record.state === "blocked"
       ? h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "解除拦截")
-      : null,
+      : h(Btn, { tiny: true, disabled: !!busy, onClick: reset }, "清除记录"),
   );
 }
 
@@ -311,7 +351,31 @@ export function CompactionGuardNotice() {
 function SessionNotice({ sessionId }) {
   const { data, setData } = useGuardStatus(6000, sessionId);
   const [message, setMessage] = useState("");
+  const [muted, setMuted] = useState(false);
   const record = activeGuardRecord(data);
+  const nearLimit =
+    data?.pressure && data.pressure.used >= data.pressure.limit * 0.9;
+  useEffect(() => {
+    if (!nearLimit) setMuted(false);
+  }, [nearLimit]);
+  if (
+    !record &&
+    !muted &&
+    nearLimit &&
+    ["fallback", "guard"].includes(data?.mode)
+  )
+    return h(
+      "div",
+      { className: "dshpp-cg-notice", role: "status" },
+      h("style", null, COMPACTION_GUARD_CSS),
+      h(
+        "div",
+        { className: "dshpp-cg-card" },
+        pressureText(data.pressure),
+        " ",
+        h(Btn, { tiny: true, onClick: () => setMuted(true) }, "收起"),
+      ),
+    );
   if (!record) return null;
   return h(
     "div",
@@ -333,7 +397,8 @@ function SessionNotice({ sessionId }) {
       h(
         "p",
         { className: "dshpp-cg-body" },
-        "Purge 已停止本会话后续自动摘要请求，避免同一段历史再次发送。普通回复仍可能继续，但本会话无法自行安全压缩。",
+        "已暂停本会话的自动和手动摘要。可解除拦截，或在 Purge 状态页选择自动兜底。",
+        pressureText(data.pressure),
       ),
       h(
         "p",
@@ -380,12 +445,43 @@ function SessionNotice({ sessionId }) {
   );
 }
 
-/** Status-page section: mode switch and bounded per-session records. */
+function pressureText(pressure) {
+  if (!pressure) return "";
+  const { used, limit } = pressure;
+  return (
+    "最近一次上下文估算已用 " +
+    Math.floor((used * 100) / limit) +
+    "%，剩余约 " +
+    Math.max(0, limit - used).toLocaleString() +
+    " / " +
+    limit.toLocaleString() +
+    " tokens。"
+  );
+}
+
+function ActiveSessionInfo({ sessionId }) {
+  const { data, error } = useGuardStatus(6000, sessionId);
+  if (!data && !error) return null;
+  const explanation = {
+    committed: "本次本地摘要已由 DSH 写入原会话。",
+    pending: "已生成本地摘要，等待 DSH 确认。",
+    empty: "未找到适合摘录的正文，保留原始压缩错误。",
+    failed: "DSH 未确认本地摘要写入。请查看宿主压缩错误。",
+  }[data?.localResult];
+  return h(
+    "p",
+    { className: "dshpp-cg-note", role: "status" },
+    error || pressureText(data?.pressure) || "当前会话暂无可用的上下文估算。",
+    explanation,
+  );
+}
+
 export function CompactionGuardSection() {
+  const sessionId = useCurrentSessionId();
   const { data, setData, error, reload } = useGuardStatus(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const mode = data?.mode || "guard";
+  const mode = data?.mode || "observe";
   const rows = Array.isArray(data?.sessions) ? data.sessions : [];
   const changeMode = async (value) => {
     if (busy) return;
@@ -417,7 +513,7 @@ export function CompactionGuardSection() {
         h(
           HelpTip,
           { title: "自动上下文压缩守卫" },
-          "检测原生 compaction 摘要被 Provider 内容过滤或明确拒绝（Provider finish_reason: content_filter / CONTENT_REFUSED）。「拦截并交接」在首次确认失败后阻止本会话后续 purpose=compaction 的请求并生成本地安全 HANDOFF；「仅记录」只记元数据不拦截；「关闭」保持原生行为。只影响压缩请求，普通对话和其他会话不受影响；不调用 LLM、不上传。",
+          "默认仅记录明确的摘要拒绝。自动兜底会在原生摘要被拒、超出上下文窗口或达到输出上限后尝试本地摘录。拦截并交接会暂停该会话的后续压缩，直到解除或切换模式。关闭后由 DSH 自行处理。",
         ),
       ),
       h(
@@ -430,7 +526,7 @@ export function CompactionGuardSection() {
             className: "dshpp-cg-mode",
             "aria-label": "压缩守卫模式",
             value: mode,
-            disabled: busy,
+            disabled: busy || !data,
             onChange: (event) => changeMode(event.target.value),
           },
           GUARD_MODES.map(([value, label]) =>
@@ -439,6 +535,23 @@ export function CompactionGuardSection() {
         ),
       ),
     ),
+    mode === "fallback" &&
+      h(
+        "p",
+        { className: "dshpp-cg-note" },
+        data?.fallbackAvailable
+          ? "优先使用 DSH 原生摘要。兜底摘录可能丢失细节，将由 DSH 保存在当前会话并用于后续请求。不会额外调用模型。"
+          : "当前宿主未接入本地兜底，继续使用原生压缩。",
+      ),
+    mode === "guard" &&
+      h(
+        "p",
+        { className: "dshpp-cg-note" },
+        "明确拒绝后会停止该会话后续的手动和自动压缩，上下文可能用尽。",
+      ),
+    mode !== "off" &&
+      sessionId &&
+      h(ActiveSessionInfo, { key: sessionId, sessionId }),
     error
       ? h(
           "p",
@@ -464,7 +577,11 @@ export function CompactionGuardSection() {
               h(
                 "p",
                 { className: "dshpp-cg-row-meta" },
-                record.state === "blocked" ? "已拦截" : "仅记录",
+                record.state === "blocked"
+                  ? mode === "guard"
+                    ? "已拦截"
+                    : "曾拦截，当前未拦截"
+                  : "仅记录",
                 " · ",
                 guardFailureLabel(record.failure_class),
                 " · 失败 ",

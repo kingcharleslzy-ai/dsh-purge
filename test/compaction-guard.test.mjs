@@ -228,7 +228,7 @@ test("detector precision: only definitive content_filter / CONTENT_REFUSED evide
   assert.equal(normalizeGuardMode("observe"), "observe");
   assert.equal(normalizeGuardMode("off"), "off");
   assert.equal(normalizeGuardMode("guard"), "guard");
-  assert.equal(normalizeGuardMode("invalid"), "guard");
+  assert.equal(normalizeGuardMode("invalid"), "observe");
   assert.equal(normalizeGuardMode(false), "off");
   assert.equal(normalizeGuardMode(true), "guard");
   assert.match(compactionSessionKey("session-" + CANARIES[6]), /^[a-f0-9]{32}$/);
@@ -832,17 +832,17 @@ test("refusal-retry never nudges or reissues a purpose:compaction call", async (
   assert.match(ordinary.messages[0].content[0].text, /base system/);
 });
 
-test("tuning stores compactionGuard with guard/observe/off and invalid falls back", (t) => {
+test("tuning stores compactionGuard modes and defaults to observation", (t) => {
   const home = tempHome(t);
-  assert.equal(readTuning(home).compactionGuard, "guard");
-  for (const value of ["guard", "observe", "off"]) {
+  assert.equal(readTuning(home).compactionGuard, "observe");
+  for (const value of ["guard", "observe", "fallback", "off"]) {
     writeTuning({ compactionGuard: value }, home);
     assert.equal(readTuning(home).compactionGuard, value);
   }
   const file = path.join(home, "dsh-purge", "tuning.json");
   const saved = JSON.parse(fs.readFileSync(file, "utf8"));
   fs.writeFileSync(file, JSON.stringify({ ...saved, compactionGuard: "invalid", custom: 1 }));
-  assert.equal(readTuning(home).compactionGuard, "guard");
+  assert.equal(readTuning(home).compactionGuard, "observe");
   assert.equal(readTuning(home).custom, 1);
   fs.writeFileSync(file, JSON.stringify({ ...saved, compactionGuard: false }));
   assert.equal(readTuning(home).compactionGuard, "off");
@@ -854,6 +854,7 @@ test("tuning stores compactionGuard with guard/observe/off and invalid falls bac
 
 test("apply() llm/stream breaker: zero upstream calls for blocked compaction, normal path elsewhere", async (t) => {
   const home = tempHome(t);
+  writeTuning({compactionGuard: "guard"}, home);
   const savedHome = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
   t.after(() => {

@@ -182,7 +182,7 @@ test("route status and handoff export return counts/structure only (formalHits =
   assert.equal(status.body.includes(CANARY), false, "status must not leak content/title/session id");
   const parsed = JSON.parse(status.body);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.mode, "guard");
+  assert.equal(parsed.mode, "observe");
   assert.equal(parsed.sessions.length, 1);
   const record = parsed.sessions[0];
   assert.equal(record.key, key);
@@ -252,7 +252,7 @@ test("route dismiss, reset, mode switch and boost integration", async (t) => {
     body: { op: "mode", value: "bogus" },
   });
   assert.equal(invalidMode.code, 400);
-  assert.equal(readTuning(home).compactionGuard, "guard");
+  assert.equal(readTuning(home).compactionGuard, "observe");
 
   const observed = await call(route, { method: "POST", body: { op: "mode", value: "observe" } });
   assert.equal(observed.code, 200);
