@@ -1,6 +1,6 @@
 # 自动上下文压缩守卫（Compaction Guard）
 
-针对 issue #532 的 P0 实现：当 DSH 原生 `dsh-compaction-basic` 的摘要请求被 Provider 内容过滤/明确拒绝时，Purge 检测该失败、停止同一会话后续的压缩请求，并给出本地、确定性、无 LLM 的安全交接（HANDOFF）。它不修改宿主补丁（仍为 73 条）、不改写或删除旧会话历史、不自动重试被拒绝的摘要、也不自动发送任何消息。
+在「状态 → 自动上下文压缩守卫」选择处理方式。默认仅记录明确的摘要拒绝，不改变 DSH 的压缩行为。需要在原会话自动恢复时，可选「自动兜底（本地）」。白名单外、新建或无法识别的预设沿用 DSH 原生行为。
 
 ## 为什么需要
 
@@ -11,19 +11,30 @@
 - `compaction/summary-error` 是同步 waterfall，默认返回 `false`；返回 `true` 表示"已经做了持久化输入变更，请重新派生并重试"。被动观察者必须调用 `next()` 恰好一次、**不得返回 `true`**，否则会变成紧循环重试。
 - 该 hook 本身不能替代摘要，也不能阻止外层 pre-step 继续。真正的止损点在 `llm/stream`：原生摘要请求带有 `purpose: "compaction"` 与 `sessionId`，可以按会话在调用 `next()` 之前本地快速失败，做到零额外上游请求。
 
-## 三种模式
+## 四种模式
 
-配置项位于 `$DSH_HOME/dsh-purge/tuning.json`，也可以在面板「状态 → 自动上下文压缩守卫」或 `POST /dsh-purge/compaction-guard`（`{"op":"mode","value":"guard|observe|off"}`）切换；`/dsh-purge/boost` 也会读写该字段。
+配置项位于 `$DSH_HOME/dsh-purge/tuning.json`，也可以在面板「状态 → 自动上下文压缩守卫」或 `POST /dsh-purge/compaction-guard`（`{"op":"mode","value":"observe|fallback|guard|off"}`）切换；`/dsh-purge/boost` 也会读写该字段。
 
 | 值 | 行为 |
 | --- | --- |
-| `guard`（默认） | 检测 → 按会话熔断 `purpose:"compaction"` 请求 → 生成本地安全 HANDOFF → 面板显示警告与恢复操作 |
-| `observe` | 只记录归一化后的失败类、次数、时长与结构计数；不拦截、不写 HANDOFF、不弹警告 |
+| `guard` | 检测 → 按会话熔断 `purpose:"compaction"` 请求 → 生成本地安全 HANDOFF → 面板显示警告与恢复操作 |
+| `fallback` | 优先使用 DSH 原生摘要，遇到明确拒绝或超限时尝试本地摘录，保留原会话 |
+| `observe`（默认） | 只记录归一化后的失败类、次数、时长与结构计数；不拦截、不写 HANDOFF、不弹警告 |
 | `off` | 不读取/写入任何状态，不拦截；宿主行为与原生一致 |
 
-非法或缺失的 `compactionGuard` 值回退为 `guard`；也接受布尔别名 `false`（等价 `off`）与 `true`（等价 `guard`）。切换模式不需要重启 DSH。`enabled: false` 时整个运行时开关保持关闭，守卫也不拦截。
+非法或缺失的 `compactionGuard` 值回退为 `observe`；也接受布尔别名 `false`（等价 `off`）与 `true`（等价 `guard`）。切换模式不需要重启 DSH。`enabled: false` 时整个运行时开关保持关闭，守卫也不拦截。
 
-## 检测口径
+## 原会话自动兜底
+
+仅在用户选择 `fallback` 时启用。DSH 自己选择需要压缩的范围。原生摘要明确被拒、超过上下文窗口（`CONTEXT_WINDOW_EXCEEDED`）或输出上限（`MAX_TOKENS`）时，插件从该范围提取开头与最近的用户要求、最近的助手正文和已有检查点的片段。不会主动调用其他模型，也不会在超时、限流或取消时替换摘要。
+
+摘录会丢失细节。它进入 **DSH 的会话记录和后续模型请求**，不写入守卫的状态文件或交接文件。插件不直接摘录系统提示、工具结果或思考块。DSH 仍检查摘要是否更小、历史范围是否稳定，并负责提交。若无适合的正文、宿主不支持此接口或提交失败，面板不会报告恢复成功。原始事件仍由 DSH 保留。一次压缩不保证一定能腾出足够空间。
+
+DSH Web 将压缩服务挂在预设内时，插件只在符合条件的会话开始压缩时接入该预设的引擎。同一预设下的并发会话分别判断，最后一个参与的会话结束压缩后撤掉临时处理。没有可用接口时沿用原生行为。
+
+当宿主提供当前会话用量时，面板展示最近一次估算。自动兜底和拦截模式在估算用量达到窗口的 90% 时提醒，实际可用量还取决于输出预留和本轮新增内容。
+
+## 拒绝检测口径
 
 只有明确的证据才会触发，避免把普通网络错误误判为内容过滤：
 
@@ -58,9 +69,9 @@
 
 ## 面板与恢复操作
 
-触发后：
+选择「拦截并交接」并触发后，后续手动摘要也可能被拦截。
 
-- `shell.overlay` 显示全局警告（原因、失败次数、累计耗时、草稿位置与结构计数详情），按钮：**导出安全 HANDOFF**、**复制 HANDOFF**、**打开干净会话**、**忽略提示**、**解除拦截**；
+- `shell.overlay` 仅在当前受影响的会话显示警告（原因、失败次数、累计耗时、草稿位置与结构计数详情），按钮：**导出安全 HANDOFF**、**复制 HANDOFF**、**打开干净会话**、**忽略提示**、**解除拦截**；
 - 面板「状态」页的「自动上下文压缩守卫」区域可切换模式、查看每条记录并做同样操作。
 
 操作语义：
@@ -68,6 +79,7 @@
 | 操作 | 行为 |
 | --- | --- |
 | 导出 / 复制 | 只导出/复制上述无内容 Markdown；不会自动附到任何会话或发送 |
+| 编辑交接说明 | 可选。填写任务目标、进度和下一步，仅用于打开新会话时的草稿或手动复制，不写入交接文件 |
 | 打开干净会话 | 用户点击后调用 `uiWorkspace.startSession(undefined, { prompt: handoff, whenDraftExists: "keep" })`：新建会话并只把 HANDOFF 填入草稿，**不自动发送**；随后忽略旧提示。若当前表面没有该 API，则复制 HANDOFF 并提示用户手动新建会话、粘贴并补充任务说明，不声称一键完成 |
 | 忽略提示 | 隐藏当前会话的警告并持久化 `dismissed`，但熔断仍然有效 |
 | 解除拦截 | 需要用户确认的显式覆盖：删除该会话的守卫记录与草稿，让下一次压缩请求重新走原生路径 |
@@ -78,7 +90,7 @@
 
 - `GET /dsh-purge/compaction-guard` → `{ ok, mode, sessions: [...] }`（无原始 session id、无会话内容）。
 - `POST /dsh-purge/compaction-guard`，body `op`：
-  - `status`、`handoff`（`key`）、`dismiss`（`key`）、`reset`（`key`）、`mode`（`value: guard|observe|off`）。
+  - `status`、`handoff`（`key`）、`dismiss`（`key`）、`reset`（`key`）、`mode`（`value: observe|fallback|guard|off`）。
 - 路由复用 `registerPluginRoute` 的 Host 准入与 owner 认证；未认证请求得到 401/403/503。
 
 ## 审计事件
@@ -91,7 +103,7 @@
 
 ## 兼容与限制
 
-- 纯运行时模块与监听器，不需要新宿主补丁，不修改 `cordis.patch.yml`、默认提示词、现有 tuning 字段语义、安装/更新/回滚流程。
+- 纯运行时模块与监听器，不需要新宿主补丁，不修改 `cordis.patch.yml`、默认提示词和安装、更新、回滚流程。
 - 旧宿主没有 `compaction/summary-error` 或 `compaction/*` 事件时监听器不会触发；没有 `session.snapshotEvents` 时结构计数安全降级为 0。
 - 被熔断的 step 仍可能由宿主写入原生 `compaction/start`/失败 `compaction/end` 记录与警告；彻底抑制这些原生事件需要宿主提供 per-session breaker 或侵入式补丁，不属于 P0。
 - 安全 HANDOFF 的 `formalHits = 0` 只证明导出器没有复制会话/转录/错误内容，不代表新会话一定不会被 Provider 过滤，也不对用户自行填写的 `task_capsule` 内容作匿名性保证。
