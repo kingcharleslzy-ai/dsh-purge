@@ -297,7 +297,9 @@ macOS 不复制顶层 `Info.plist`，不创建 `.app` 路径，不通过 Finder�
 
 从 DSH 确认安装官方桌面更新后，社区版会在 desktop 和 web profile 中查找交接助手，兼容两个包名 `dsh-purge-community` 和 `dsh-purge`。普通单文件更新会先比对官方更新器提供的 SHA512、目标版本和 DeepSeek 的 Authenticode 发布者，等待桌面正常退出，再运行安装器。整个过程不自动重写更新后的宿主。
 
-包含 `lib/official-installer.exe` 的发行 TGZ 由 Windows 构建任务生成助手并写入 SHA256 清单。助手使用 .NET Framework 和 Windows PowerShell 5.1 的系统命令验签、等待安装完成，不加载 PowerShell 脚本文件，不修改执行策略。未构建的 Git 或源码 ZIP 安装仍使用原脚本助手，在 `Restricted` 下可能无法交接。开发者可在 Windows 构建目录执行 `node scripts/build-official-installer.mjs` 后再打包。
+发行 TGZ 必须包含 Windows 构建任务生成的 `lib/official-installer.exe` 和匹配的 SHA256 清单。助手使用 .NET Framework 和 Windows PowerShell 5.1 的系统命令验签、等待安装完成，不加载 PowerShell 脚本文件，不修改执行策略。
+
+只有保留 `lib/official-installer.source` 标记的未构建 Git 工作树或源码 ZIP 才能在清单摘要为 `null` 且没有 EXE 时使用原脚本助手，在 `Restricted` 下可能无法交接。`npm pack` 会排除该标记。手工发版时，先在 Windows 运行 `node scripts/build-official-installer.mjs`，再运行 `npm pack --ignore-scripts` 和 `node scripts/smoke.mjs --release` 校验最终 TGZ。普通开发用的 smoke 允许未构建的包，不能替代发版校验。
 
 如果清单或助手缺失、摘要不符，或 Windows 应用控制阻止运行，交接会停止。请核对发行包完整性和安全软件记录，必要时按[原路径升级说明](#Windows-原路径升级413)核对旧联接，再使用对应的官方签名安装器或管理员认可的方式更新。
 
