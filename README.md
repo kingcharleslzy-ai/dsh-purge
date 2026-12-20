@@ -382,3 +382,6 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 
 
 1.7.20 起新增 `excludeSessions`（按会话 id 排除注入）与 `layers`（按层关闭 main/boost/protocol），并在面板「提示词」页提供对应 UI；两者均为可选，不写则行为与之前逐字一致。详见 [按会话排除与按层关闭](docs/granular-injection.md)。
+
+
+新增[自动上下文压缩守卫](docs/compaction-guard.md)：当原生 compaction 摘要被 Provider 内容过滤/明确拒绝（`Provider finish_reason: content_filter` 或结构化 `CONTENT_REFUSED`）时，按会话停止后续压缩请求（零额外上游调用），并生成本地、无 LLM、只含结构与计数、不含任何会话文本或原始错误的安全 HANDOFF；面板提供导出/复制、打开干净会话与忽略提示。配置位于 `tuning.json` 的 `compactionGuard`（默认 `guard`，可设 `observe` / `off`）；不修改宿主补丁、不自动重试、不改写旧会话历史。

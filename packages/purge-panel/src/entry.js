@@ -17,6 +17,7 @@ import { installLegacyVisibility } from "./state/legacy-visibility.js";
 import { installRewindDraftSync } from "./components/rewind.js";
 import { WelcomeNotice } from "./components/welcome.js";
 import { EnvAdaptSendGate } from "./components/env-gate.js";
+import { CompactionGuardNotice } from "./components/compaction-guard.js";
 
 export const name = __COMMUNITY__ ? "dsh-purge-community" : "dsh-purge-panel";
 
@@ -110,6 +111,7 @@ export function PanelOverlays() {
             : undefined,
         }),
     h(EnvAdaptSendGate),
+    h(CompactionGuardNotice),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null,
   );
 }
