@@ -330,7 +330,7 @@ var __dshPurgeDrill = (() => {
 .rt-resize-r{right:-3px;top:0;bottom:14px;width:8px;cursor:ew-resize}
 .rt-resize-b{left:8px;right:14px;bottom:-3px;height:8px;cursor:ns-resize}
 .rt-resize-c{right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize}
-.rt-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.rt-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .rt-title{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .rt-dot{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-brand-primary)}
 .rt-spacer{flex:1}
@@ -875,7 +875,7 @@ var __dshPurgeDrill = (() => {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...req.op === "ordinaryInstall" ? { "x-purge-action": "ordinaryInstall" } : {}
+      ...req.op === "ordinaryInstall" || req.op === "manageEngagements" ? { "x-purge-action": req.op } : {}
     },
     body: JSON.stringify(req)
   }).then(async (res) => {
@@ -8605,13 +8605,22 @@ var __dshPurgeDrill = (() => {
       window.addEventListener("resize", onResize);
       return () => window.removeEventListener("resize", onResize);
     }, [embedded]);
+    const snapshotSeq = import_react2.default.useRef(0);
+    const listSeq = import_react2.default.useRef(0);
+    const [manager, setManager] = import_react2.default.useState(null);
+    const [busy, setBusy] = import_react2.default.useState(false);
+    const [notice, setNotice] = import_react2.default.useState("");
+    const [removing, setRemoving] = import_react2.default.useState(null);
+    const [confirmName, setConfirmName] = import_react2.default.useState("");
     const loadSnapshot = (id) => {
+      const seq = ++snapshotSeq.current;
       if (!id) {
         setSnapshot(null);
         return;
       }
       api({ op: "snapshot", engagement: id }).then(
         (r) => {
+          if (seq !== snapshotSeq.current) return;
           if (!r || r.ok === false) {
             setErr(r && r.error || "\u52A0\u8F7D\u5931\u8D25");
             return;
@@ -8619,39 +8628,178 @@ var __dshPurgeDrill = (() => {
           setErr(null);
           setSnapshot(r);
         },
-        (e) => setErr(String(e && e.message || e))
-      );
-    };
-    const refreshList = (selectId) => {
-      api({ op: "bootstrap" }).then(
-        (b) => {
-          setEngagements(b && b.engagements || []);
-          if (selectId) {
-            setEng(selectId);
-            loadSnapshot(selectId);
-          }
-        },
-        () => {
+        (e) => {
+          if (seq === snapshotSeq.current) setErr(String(e.message || e));
         }
       );
     };
+    const syncList = (r, preferred, refresh) => {
+      if (!r || !r.ok) throw Error(r?.error || "\u65E0\u6CD5\u8FDE\u63A5\u8D44\u4EA7\u5E93");
+      const list = r.engagements || [];
+      setEngagements(list);
+      setManager((prev) => prev && { ...prev, engagements: list });
+      const id = list.some((x) => x.id === preferred) ? preferred : r.current || list[0]?.id || null;
+      if (id !== eng) {
+        setErr(null);
+        setSnapshot(null);
+        setDigest(null);
+        setEng(id);
+      }
+      if (refresh || id !== eng) loadSnapshot(id);
+    };
+    const refreshList = async (id) => {
+      const seq = ++listSeq.current;
+      try {
+        const result = await api({ op: "bootstrap" });
+        if (seq === listSeq.current) syncList(result, id, true);
+      } catch (error) {
+        if (seq === listSeq.current) setErr(String(error.message || error));
+      }
+    };
     import_react2.default.useEffect(() => {
-      api({ op: "bootstrap" }).then(
-        (r) => {
-          if (!r || r.ok === false) {
-            setErr(r && r.error || "\u65E0\u6CD5\u8FDE\u63A5\u8D44\u4EA7\u5E93");
-            return;
-          }
-          setEngagements(r.engagements || []);
-          const id = r.current || r.engagements && r.engagements[0] && r.engagements[0].id || null;
-          if (id) {
-            setEng(id);
-            loadSnapshot(id);
-          }
-        },
-        (e) => setErr(String(e && e.message || e))
-      );
+      refreshList(null);
     }, []);
+    const manage = async (action, row = {}) => {
+      if (busy) return;
+      setBusy(true);
+      setNotice("");
+      setManager((prev) => prev || { archived: [], warnings: [] });
+      try {
+        const r = await api({
+          op: "manageEngagements",
+          action,
+          id: row.id,
+          token: row.token,
+          created_at: row.created_at,
+          confirmName: action === "delete" ? confirmName : void 0
+        });
+        if (!r?.ok) throw Error(r?.error || "\u65E0\u6CD5\u7BA1\u7406\u9776\u6807\uFF0C\u8BF7\u68C0\u67E5\u63D2\u4EF6\u7248\u672C");
+        ++listSeq.current;
+        syncList(r, eng, false);
+        setManager(r);
+        setRemoving(null);
+        setConfirmName("");
+        setNotice(
+          {
+            archive: "\u5DF2\u5F52\u6863\uFF0C\u53EF\u5728\u4E0B\u65B9\u6062\u590D\u3002",
+            restore: "\u5DF2\u6062\u590D\u5230\u9776\u6807\u5217\u8868\u3002",
+            delete: "\u5DF2\u5F7B\u5E95\u5220\u9664\u8FD9\u4EFD\u5F52\u6863\u3002"
+          }[action] || ""
+        );
+      } catch (error) {
+        setNotice(String(error.message || error));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const actionButton = (label, onClick, danger, disabled) => h2(
+      "button",
+      {
+        type: "button",
+        className: "rt-btn",
+        disabled: busy || !!disabled,
+        onClick,
+        style: danger ? { color: "var(--dsw-alias-error-primary, #d14343)" } : void 0
+      },
+      label
+    );
+    const rowStyle = {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 8,
+      alignItems: "center",
+      padding: "5px 0"
+    };
+    const managerView = manager && h2(
+      "section",
+      {
+        "aria-label": "\u9776\u6807\u7BA1\u7406",
+        style: {
+          padding: "8px 14px",
+          maxHeight: "48%",
+          overflowY: "auto",
+          flexShrink: 0,
+          overflowWrap: "anywhere",
+          borderBottom: "1px solid var(--dsw-alias-border-l1)"
+        }
+      },
+      h2(
+        "div",
+        { style: rowStyle },
+        h2("strong", null, "\u9776\u6807\u7BA1\u7406"),
+        h2(
+          "span",
+          { style: { flex: 1 } },
+          "\u5F52\u6863\u4FDD\u7559\u5168\u90E8\u6587\u4EF6\u3002\u8BF7\u5148\u505C\u6B62\u76F8\u5173\u4EFB\u52A1\u3002"
+        ),
+        actionButton("\u5237\u65B0\u5217\u8868", () => manage("list"))
+      ),
+      h2("div", { role: "status" }, busy ? "\u5904\u7406\u4E2D\u2026" : notice),
+      manager.warnings.map((w) => h2("div", { key: w, role: "alert" }, w)),
+      manager.engagements?.map(
+        (item) => h2(
+          "div",
+          { key: item.id, style: rowStyle },
+          h2(
+            "span",
+            { style: { flex: 1 } },
+            item.name,
+            item.id === eng ? " \xB7 \u5F53\u524D" : ""
+          ),
+          actionButton("\u5F52\u6863", () => manage("archive", item))
+        )
+      ),
+      h2("strong", null, "\u5DF2\u5F52\u6863 \xB7 " + manager.archived.length),
+      manager.archived.map(
+        (item) => h2(
+          "div",
+          { key: item.token, style: rowStyle },
+          h2(
+            "span",
+            { style: { flex: 1 } },
+            item.name,
+            " \xB7 ",
+            new Date(item.archived_at).toLocaleString()
+          ),
+          actionButton("\u6062\u590D", () => manage("restore", item)),
+          removing !== item.token ? actionButton(
+            "\u5F7B\u5E95\u5220\u9664",
+            () => {
+              setConfirmName("");
+              setRemoving(item.token);
+            },
+            true
+          ) : h2(
+            "div",
+            { style: { width: "100%" } },
+            h2(
+              "div",
+              null,
+              "\u5C06\u6C38\u4E45\u5220\u9664\u8BE5\u5F52\u6863\u7684\u6570\u636E\u5E93\u3001\u914D\u7F6E\u3001\u8FD0\u884C\u8BB0\u5F55\u548C\u62A5\u544A\uFF0C\u65E0\u6CD5\u6062\u590D\u3002\u5171\u4EAB\u8D44\u6599\u4FDD\u7559\u3002"
+            ),
+            h2(
+              "div",
+              { style: rowStyle },
+              h2("input", {
+                className: "rt-input",
+                "aria-label": "\u786E\u8BA4\u9776\u6807\u540D\u79F0",
+                placeholder: "\u8F93\u5165\u5B8C\u6574\u540D\u79F0\uFF1A" + item.name,
+                value: confirmName,
+                onChange: (e) => setConfirmName(e.target.value),
+                disabled: busy
+              }),
+              actionButton("\u53D6\u6D88", () => setRemoving(null)),
+              actionButton(
+                "\u786E\u8BA4\u6C38\u4E45\u5220\u9664",
+                () => manage("delete", item),
+                true,
+                confirmName !== item.name
+              )
+            )
+          )
+        )
+      )
+    );
     const openEngagement = (nameArg) => {
       const name2 = String(nameArg || newName).trim();
       if (!name2) return;
@@ -8674,15 +8822,7 @@ var __dshPurgeDrill = (() => {
     };
     const refreshAll = () => {
       setRefreshKey((k) => k + 1);
-      api({ op: "bootstrap" }).then(
-        (b) => {
-          setEngagements(b && b.engagements || []);
-          if (eng) loadSnapshot(eng);
-        },
-        () => {
-          if (eng) loadSnapshot(eng);
-        }
-      );
+      refreshList(eng);
     };
     const trackPointer = (e, move) => {
       if (e.button !== 0) return;
@@ -9011,8 +9151,10 @@ var __dshPurgeDrill = (() => {
               minWidth: embedded ? "160px" : void 0,
               flex: embedded ? "1 1 200px" : void 0
             },
+            disabled: busy || creating,
             value: eng || "",
             onChange: (e) => {
+              ++listSeq.current;
               setEng(e.target.value);
               loadSnapshot(e.target.value);
               api({
@@ -9030,6 +9172,19 @@ var __dshPurgeDrill = (() => {
           engagements.map(
             (x) => h2("option", { key: x.id, value: x.id }, x.name || x.id || "\u672A\u547D\u540D")
           )
+        ),
+        actionButton(
+          manager ? "\u6536\u8D77\u7BA1\u7406" : "\u7BA1\u7406\u9776\u6807",
+          () => {
+            if (!manager) manage("list");
+            else {
+              setManager(null);
+              setRemoving(null);
+              setConfirmName("");
+            }
+          },
+          false,
+          creating
         ),
         h2("div", { className: "rt-spacer" }),
         embedded ? null : h2(VersionBar, null),
@@ -9070,6 +9225,7 @@ var __dshPurgeDrill = (() => {
           "\u6536\u8D77"
         )
       ),
+      managerView,
       /* 页签栏用标准 tablist/tab 角色：读屏软件据此播报「第几个页签、是否选中」。
            键盘用户 Tab 进来后可用 Enter/Space 切换（由 clickable 提供）。 */
       h2(
