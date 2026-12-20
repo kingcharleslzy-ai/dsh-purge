@@ -79,7 +79,10 @@
   border: 0;
   border-radius: 8px;
   background: var(--dsw-alias-label-primary, #171717);
-  color: var(--dsw-alias-bg-base, #fff);
+  color: var(
+    --dsw-alias-label-primary-inverted,
+    var(--dsw-alias-bg-layer-1, #fff)
+  );
   font: inherit;
   cursor: pointer;
 }
