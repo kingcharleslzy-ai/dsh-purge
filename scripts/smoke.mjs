@@ -1,4 +1,5 @@
 import { removeTreeNoFollowSync } from "../lib/remove-tree.js";
+import { installerWorker, verifyUpdateHelpers } from "../lib/official-installer.mjs";
 // 发行包 smoke test：不依赖 DSH 真机，验证"打出来的 tgz 至少能导入、能解析"。
 // CI 在 npm pack 之后跑它；本地 `npm run smoke` 同理。
 import fs from "node:fs";
@@ -25,6 +26,20 @@ try {
   const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"));
 
   if (pkg.name !== sourceManifest.name || pkg.version !== sourceManifest.version) throw Error("Packed artifact does not match current manifest");
+
+  const lib = path.join(pkgDir, "lib");
+  if (fs.lstatSync(path.join(lib, "official-installer.source"), {throwIfNoEntry:false})) {
+    throw Error("TGZ 不应包含源码标记 lib/official-installer.source");
+  }
+  // Development smoke also runs before the Windows build. A release must
+  // select a verified EXE from the extracted archive without launching it.
+  if (process.argv.includes("--release")) {
+    verifyUpdateHelpers([path.join(lib, "official-installer.mjs")]);
+    if (installerWorker(lib).command !== path.join(lib, "official-installer.exe")) {
+      throw Error("发行包必须使用独立更新助手 official-installer.exe");
+    }
+    ok("发行包包含独立更新助手且 SHA256 与清单一致");
+  }
 
   // The standalone bootstrap invokes migrate before npm has installed yaml or peers.
   const bootstrapHome = path.join(tmp,"bootstrap-home"), profile = path.join(bootstrapHome,"profiles/desktop");

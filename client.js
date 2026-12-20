@@ -14182,14 +14182,20 @@ function StatusExtras({ status = null, onStatus = () => {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ [field]: !(field === "rescue" ? rescue : thinkingOff) })
+        body: JSON.stringify({
+          [field]: !(field === "rescue" ? rescue : thinkingOff)
+        })
       });
       if (field === "rescue") {
         setRescue(r.refusalRetryEffort === "off");
-        setNotice(r.refusalRetryEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u9996\u6B21\u4ECD\u6B63\u5E38\u601D\u8003\uFF0C\u4EC5\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off \u7EAF\u6587\u672C" : "\u5DF2\u5173\u95ED Off \u6551\u63F4\uFF0C\u4FDD\u7559\u5176\u5B83\u91CD\u8BD5\u8BBE\u7F6E");
+        setNotice(
+          r.refusalRetryEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u9996\u6B21\u4ECD\u6B63\u5E38\u601D\u8003\uFF0C\u4EC5\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off \u7EAF\u6587\u672C" : "\u5DF2\u5173\u95ED Off \u6551\u63F4\uFF0C\u4FDD\u7559\u5176\u5B83\u91CD\u8BD5\u8BBE\u7F6E"
+        );
       } else {
         setThinkingOff(r.thinkingEffort === "off");
-        setNotice(r.thinkingEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8" : "\u5DF2\u6062\u590D\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Max\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8");
+        setNotice(
+          r.thinkingEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8" : "\u5DF2\u6062\u590D\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Max\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8"
+        );
       }
     } catch (e) {
       setNotice(e.message);
@@ -14333,10 +14339,22 @@ function StatusExtras({ status = null, onStatus = () => {
         "span",
         { className: "dshpp-line-main" },
         "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4",
-        h(HelpTip, { title: "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4" }, "\u53EF\u9009\u515C\u5E95\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u9996\u6B21\u8BF7\u6C42\u4ECD\u6309 Max/High \u6B63\u5E38\u601D\u8003\uFF1B\u53EA\u6709\u6A21\u578B\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off\uFF0C\u5E76\u79FB\u9664\u5DE5\u5177\uFF0C\u53EA\u63A5\u6536\u7EAF\u6587\u672C\u6B63\u6587\u3002\u5DF2\u6709\u5DE5\u5177\u5386\u53F2\u7684\u8BF7\u6C42\u4E0D\u6539\u6863\u3002"),
+        h(
+          HelpTip,
+          { title: "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4" },
+          "\u53EF\u9009\u515C\u5E95\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u9996\u6B21\u8BF7\u6C42\u4ECD\u6309 Max/High \u6B63\u5E38\u601D\u8003\uFF1B\u53EA\u6709\u6A21\u578B\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off\uFF0C\u5E76\u79FB\u9664\u5DE5\u5177\uFF0C\u53EA\u63A5\u6536\u7EAF\u6587\u672C\u6B63\u6587\u3002\u5DF2\u6709\u5DE5\u5177\u5386\u53F2\u7684\u8BF7\u6C42\u4E0D\u6539\u6863\u3002"
+        ),
         h("b", null, rescue === null ? "\u2026" : rescue ? "\u5DF2\u5F00\u542F" : "\u5DF2\u5173\u95ED")
       ),
-      h(Btn, { tiny: true, disabled: rescue === null, onClick: () => switchSetting("rescue") }, rescue ? "\u5173\u95ED" : "\u5F00\u542F")
+      h(
+        Btn,
+        {
+          tiny: true,
+          disabled: rescue === null,
+          onClick: () => switchSetting("rescue")
+        },
+        rescue ? "\u5173\u95ED" : "\u5F00\u542F"
+      )
     ),
     h(
       "div",
@@ -14345,10 +14363,26 @@ function StatusExtras({ status = null, onStatus = () => {
         "span",
         { className: "dshpp-line-main" },
         "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003",
-        h(HelpTip, { title: "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003" }, "\u5355\u72EC\u7684\u53EF\u9009\u9884\u8BBE\u5F00\u5173\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u4EC5\u628A\u684C\u9762 profile \u4E4B\u540E\u65B0\u5EFA\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40\u9ED8\u8BA4\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u53D8\u5F53\u524D\u5BF9\u8BDD\uFF0C\u53EF\u968F\u65F6\u5173\u95ED\u6062\u590D Max\u3002"),
-        h("b", null, thinkingOff === null ? "\u2026" : thinkingOff ? "\u5DF2\u5F00\u542F\uFF08\u65B0\u4F1A\u8BDD Off\uFF09" : "\u5DF2\u5173\u95ED\uFF08\u65B0\u4F1A\u8BDD Max\uFF09")
+        h(
+          HelpTip,
+          { title: "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003" },
+          "\u5355\u72EC\u7684\u53EF\u9009\u9884\u8BBE\u5F00\u5173\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u4EC5\u628A\u684C\u9762 profile \u4E4B\u540E\u65B0\u5EFA\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40\u9ED8\u8BA4\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u53D8\u5F53\u524D\u5BF9\u8BDD\uFF0C\u53EF\u968F\u65F6\u5173\u95ED\u6062\u590D Max\u3002"
+        ),
+        h(
+          "b",
+          null,
+          thinkingOff === null ? "\u2026" : thinkingOff ? "\u5DF2\u5F00\u542F\uFF08\u65B0\u4F1A\u8BDD Off\uFF09" : "\u5DF2\u5173\u95ED\uFF08\u65B0\u4F1A\u8BDD Max\uFF09"
+        )
       ),
-      h(Btn, { tiny: true, disabled: thinkingOff === null, onClick: () => switchSetting("thinkingOff") }, thinkingOff ? "\u5173\u95ED" : "\u5F00\u542F")
+      h(
+        Btn,
+        {
+          tiny: true,
+          disabled: thinkingOff === null,
+          onClick: () => switchSetting("thinkingOff")
+        },
+        thinkingOff ? "\u5173\u95ED" : "\u5F00\u542F"
+      )
     ),
     evidence ? h(
       "div",
