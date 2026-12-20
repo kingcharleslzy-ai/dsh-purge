@@ -554,7 +554,7 @@ test("a new backup cannot publish stale bytes after a same-size source change", 
   assert.equal(fs.readFileSync(bak, "utf8"), updated);
 });
 
-test("unsupported hard links leave the source intact and no incomplete backup", async t => {
+test("unsupported hard links preserve original bytes and leave no incomplete backup", async t => {
   const { root, file, bak, nested } = upgradeFixture(t);
   fs.unlinkSync(nested + ".dshpurge.bak");
   fs.unlinkSync(bak);
@@ -563,6 +563,15 @@ test("unsupported hard links leave the source intact and no incomplete backup", 
     throw Object.assign(Error("hard links unsupported"), { code: "ENOTSUP" });
   });
   const [row] = await applyPatches(root, [ALL_PATCHES.find(p => p.id === 94)], { surface: "desktop" });
+  if (process.platform === "win32") {
+    assert.equal(row.applied, 1);
+    assert.equal(fs.readFileSync(file, "utf8"), PATCHED);
+    assert.equal(fs.readFileSync(bak, "utf8"), VENDOR);
+    assert.deepEqual(fs.readdirSync(path.dirname(file)).sort(), ["index.js", path.basename(bak)]);
+    assert.deepEqual((await revertAll(root)).errors, []);
+    assert.equal(fs.readFileSync(file, "utf8"), VENDOR);
+    return;
+  }
   assert.equal(row.applied, 0);
   assert.match(row.status, /write_error:.*hard links unsupported/);
   assert.equal(fs.readFileSync(file, "utf8"), VENDOR);
