@@ -472,6 +472,11 @@ function ActiveSessionInfo({ sessionId }) {
     "p",
     { className: "dshpp-cg-note", role: "status" },
     error || pressureText(data?.pressure) || "当前会话暂无可用的上下文估算。",
+    data?.mode === "fallback" &&
+      !data.fallbackAvailable &&
+      data.presetSupport === false
+      ? "当前预设没有可用的本地兜底接口，继续使用原生压缩。"
+      : null,
     explanation,
   );
 }
@@ -539,8 +544,8 @@ export function CompactionGuardSection() {
       h(
         "p",
         { className: "dshpp-cg-note" },
-        data?.fallbackAvailable
-          ? "优先使用 DSH 原生摘要。兜底摘录可能丢失细节，将由 DSH 保存在当前会话并用于后续请求。不会额外调用模型。"
+        data?.fallbackAvailable || data?.fallbackPerPreset
+          ? "优先使用 DSH 原生摘要。只在支持的预设中兜底。摘录可能丢失细节，将由 DSH 保存在当前会话并用于后续请求。不会额外调用模型。"
           : "当前宿主未接入本地兜底，继续使用原生压缩。",
       ),
     mode === "guard" &&
