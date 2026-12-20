@@ -13281,6 +13281,14 @@ function clientCurrentCwd() {
 function useCurrentCwd() {
   return (0, import_react12.useSyncExternalStore)(subscribe, clientCurrentCwd, () => "");
 }
+function currentSessionId() {
+  const selection = host?.uiWorkspace?.selection;
+  const id = selection?.getSnapshot ? selection.getSnapshot()?.sessionId : host?.sessions?.list?.getSnapshot?.()?.current;
+  return typeof id === "string" ? id : "";
+}
+function useCurrentSessionId() {
+  return (0, import_react12.useSyncExternalStore)(subscribe, currentSessionId, () => "");
+}
 
 // src/components/rules.js
 var TARGETS = ["AGENTS.md", "CLAUDE.md"];
@@ -15002,6 +15010,7 @@ function formatGuardDuration(ms) {
   return minutes + " \u5206 " + seconds + " \u79D2";
 }
 function activeGuardRecord(data) {
+  if (data?.mode !== "guard") return null;
   const rows = Array.isArray(data?.sessions) ? data.sessions : [];
   const blocked = rows.filter(
     (row) => row && row.state === "blocked" && row.dismissed !== true
@@ -15069,22 +15078,26 @@ function downloadGuardText(filename, text) {
     return false;
   }
 }
-function useGuardStatus(pollMs = 0) {
+function useGuardStatus(pollMs = 0, sessionId = "") {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const mounted = useRef(true);
   const load = useCallback(() => {
-    return apiJson("/dsh-purge/compaction-guard").then((result) => {
+    const init = sessionId ? { headers: { "X-Purge-Session": encodeURIComponent(sessionId) } } : void 0;
+    return apiJson("/dsh-purge/compaction-guard", init).then((result) => {
       if (mounted.current) {
         setData(result);
         setError("");
       }
       return result;
     }).catch((e) => {
-      if (mounted.current) setError(String(e && e.message || e));
+      if (mounted.current) {
+        setData(null);
+        setError(String(e && e.message || e));
+      }
       return null;
     });
-  }, []);
+  }, [sessionId]);
   useEffect(() => {
     mounted.current = true;
     load();
@@ -15161,14 +15174,14 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
     const markdown = doc.markdown || "";
     const started = startCleanSession(markdown);
     if (!started) {
-      await copyGuardText(markdown);
+      const copied = await copyGuardText(markdown);
       onMessage(
-        "\u5F53\u524D\u8868\u9762\u4E0D\u652F\u6301\u4E00\u952E\u65B0\u5EFA\u4F1A\u8BDD\uFF1A\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\uFF0C\u518D\u52A0\u5165\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u3002"
+        copied ? "\u5F53\u524D\u8868\u9762\u4E0D\u652F\u6301\u4E00\u952E\u65B0\u5EFA\u4F1A\u8BDD\uFF1A\u5DF2\u590D\u5236\u5B89\u5168 HANDOFF\uFF0C\u8BF7\u624B\u52A8\u65B0\u5EFA\u4F1A\u8BDD\u5E76\u7C98\u8D34\uFF0C\u518D\u52A0\u5165\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u3002" : "\u65E0\u6CD5\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u590D\u5236\u4E5F\u672A\u6210\u529F\uFF0C\u8BF7\u624B\u52A8\u5BFC\u51FA\u3002"
       );
       return;
     }
     onMessage(
-      "\u5DF2\u6253\u5F00\u5E72\u51C0\u7684\u65B0\u4F1A\u8BDD\uFF1AHANDOFF \u53EA\u586B\u5165\u8349\u7A3F\uFF0C\u672A\u81EA\u52A8\u53D1\u9001\uFF1B\u8BF7\u8865\u5145\u7B80\u77ED\u4EFB\u52A1\u8BF4\u660E\u540E\u624B\u52A8\u53D1\u9001\u3002"
+      "\u5DF2\u8BF7\u6C42\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u672A\u81EA\u52A8\u53D1\u9001\u3002\u5DF2\u6709\u8349\u7A3F\u4F1A\u4FDD\u7559\uFF0C\u8BF7\u6838\u5BF9\u4EA4\u63A5\u5185\u5BB9\u540E\u624B\u52A8\u53D1\u9001\u3002"
     );
     await guardPost({ op: "dismiss", key });
     markDismissed(setData, key);
@@ -15206,7 +15219,11 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
   );
 }
 function CompactionGuardNotice() {
-  const { data, setData } = useGuardStatus(6e3);
+  const sessionId = useCurrentSessionId();
+  return sessionId ? h(SessionNotice, { key: sessionId, sessionId }) : null;
+}
+function SessionNotice({ sessionId }) {
+  const { data, setData } = useGuardStatus(6e3, sessionId);
   const [message, setMessage] = useState("");
   const record = activeGuardRecord(data);
   if (!record) return null;
@@ -15256,7 +15273,7 @@ function CompactionGuardNotice() {
         h(
           "p",
           null,
-          "\u8349\u7A3F\u4F4D\u7F6E\uFF1A$DSH_HOME/" + (record.handoff_path || "dsh-purge/handoffs/")
+          record.handoff_path ? "\u8349\u7A3F\u4F4D\u7F6E\uFF1A$DSH_HOME/" + record.handoff_path : "\u672C\u5730\u8349\u7A3F\u4E0D\u53EF\u7528\uFF0C\u53EF\u624B\u52A8\u590D\u5236\u6216\u5BFC\u51FA\u3002"
         ),
         record.last_failure_seq != null ? h("p", null, "\u6700\u8FD1\u5931\u8D25\u4E8B\u4EF6 seq\uFF1A" + record.last_failure_seq) : null
       ),
@@ -15333,7 +15350,8 @@ function CompactionGuardSection() {
       { className: "dshpp-cg-message" },
       "\u8BFB\u53D6\u538B\u7F29\u5B88\u536B\u72B6\u6001\u5931\u8D25\uFF1A" + error
     ) : null,
-    rows.length === 0 ? h(
+    data?.warning ? h("p", { role: "alert", className: "dshpp-cg-message" }, data.warning) : null,
+    rows.length === 0 && (error || data?.warning) ? null : rows.length === 0 ? h(
       "p",
       { className: "dshpp-cg-empty" },
       "\u5F53\u524D\u6CA1\u6709\u8BB0\u5F55\u7684\u538B\u7F29\u5931\u8D25\u4F1A\u8BDD\u3002HANDOFF \u4F4D\u4E8E $DSH_HOME/dsh-purge/handoffs/\uFF0C\u53EA\u542B\u7ED3\u6784\u4E0E\u8BA1\u6570\u3002"
@@ -15877,7 +15895,7 @@ function getRewindSeenAt() {
 function noteRewindAt(at) {
   if (at) seenAt = at;
 }
-function currentSessionId(sessions) {
+function currentSessionId2(sessions) {
   try {
     const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
     if (typeof selected === "string" && selected) return selected;
@@ -16180,7 +16198,7 @@ async function openRewoundSession(sessions, sessionId) {
 
 // src/components/rewind.js
 function RewindDraftSync({ sessionId: slotSession, inputActions }) {
-  const sessionId = slotSession || currentSessionId(hostSessions());
+  const sessionId = slotSession || currentSessionId2(hostSessions());
   useEffect(() => {
     if (!sessionId) return;
     const armed = takeArmedFill(sessionId);
@@ -16202,7 +16220,7 @@ function installRewindWatch(ctx) {
       if (!data || !data.sessionId || !data.at || data.at <= getRewindSeenAt())
         return;
       noteRewindAt(data.at);
-      const current = currentSessionId(sessions);
+      const current = currentSessionId2(sessions);
       if (current && current !== data.parentId) return;
       const text = isPluginDraft(data.text) ? "" : data.text || "";
       armComposerFill(data.sessionId, text);
@@ -16390,7 +16408,7 @@ function readSessionAgentPreset(sess) {
 function isRedteamModeActive() {
   try {
     const sessions = hostSessions();
-    const sid = currentSessionId(sessions);
+    const sid = currentSessionId2(sessions);
     if (sid && sessions) {
       try {
         const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
@@ -16565,7 +16583,7 @@ function EnvAdaptSendGate() {
     const tick = () => {
       try {
         const sessions = hostSessions();
-        const sid = currentSessionId(sessions);
+        const sid = currentSessionId2(sessions);
         if (!sid) return;
         patchShell(conversationInput(sid));
       } catch {

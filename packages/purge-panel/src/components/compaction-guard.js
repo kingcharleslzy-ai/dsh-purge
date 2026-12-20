@@ -7,7 +7,10 @@ import {
 } from "../shared/react.js";
 import { apiJson } from "../api/client.js";
 import { Btn, HelpTip } from "./primitives.js";
-import { startCleanSession } from "../state/session-context.js";
+import {
+  startCleanSession,
+  useCurrentSessionId,
+} from "../state/session-context.js";
 import COMPACTION_GUARD_CSS from "../styles/compaction-guard.css";
 
 export const GUARD_MODES = [
@@ -32,6 +35,7 @@ export function formatGuardDuration(ms) {
 }
 
 export function activeGuardRecord(data) {
+  if (data?.mode !== "guard") return null;
   const rows = Array.isArray(data?.sessions) ? data.sessions : [];
   const blocked = rows.filter(
     (row) => row && row.state === "blocked" && row.dismissed !== true,
@@ -126,12 +130,15 @@ export function downloadGuardText(filename, text) {
   }
 }
 
-function useGuardStatus(pollMs = 0) {
+function useGuardStatus(pollMs = 0, sessionId = "") {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const mounted = useRef(true);
   const load = useCallback(() => {
-    return apiJson("/dsh-purge/compaction-guard")
+    const init = sessionId
+      ? { headers: { "X-Purge-Session": encodeURIComponent(sessionId) } }
+      : undefined;
+    return apiJson("/dsh-purge/compaction-guard", init)
       .then((result) => {
         if (mounted.current) {
           setData(result);
@@ -140,10 +147,13 @@ function useGuardStatus(pollMs = 0) {
         return result;
       })
       .catch((e) => {
-        if (mounted.current) setError(String((e && e.message) || e));
+        if (mounted.current) {
+          setData(null);
+          setError(String((e && e.message) || e));
+        }
         return null;
       });
-  }, []);
+  }, [sessionId]);
   useEffect(() => {
     mounted.current = true;
     load();
@@ -234,14 +244,16 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
       const markdown = doc.markdown || "";
       const started = startCleanSession(markdown);
       if (!started) {
-        await copyGuardText(markdown);
+        const copied = await copyGuardText(markdown);
         onMessage(
-          "当前表面不支持一键新建会话：已复制安全 HANDOFF，请手动新建会话并粘贴，再加入简短任务说明。",
+          copied
+            ? "当前表面不支持一键新建会话：已复制安全 HANDOFF，请手动新建会话并粘贴，再加入简短任务说明。"
+            : "无法新建会话，复制也未成功，请手动导出。",
         );
         return;
       }
       onMessage(
-        "已打开干净的新会话：HANDOFF 只填入草稿，未自动发送；请补充简短任务说明后手动发送。",
+        "已请求新建会话，未自动发送。已有草稿会保留，请核对交接内容后手动发送。",
       );
       await guardPost({ op: "dismiss", key });
       markDismissed(setData, key);
@@ -290,9 +302,14 @@ function GuardActions({ record, setData, onMessage, confirmReset = false }) {
   );
 }
 
-/** Global shell warning: reason, counts, draft location and recovery actions. */
 export function CompactionGuardNotice() {
-  const { data, setData } = useGuardStatus(6000);
+  const sessionId = useCurrentSessionId();
+  // Remount on selection changes so stale responses cannot cross sessions.
+  return sessionId ? h(SessionNotice, { key: sessionId, sessionId }) : null;
+}
+
+function SessionNotice({ sessionId }) {
+  const { data, setData } = useGuardStatus(6000, sessionId);
   const [message, setMessage] = useState("");
   const record = activeGuardRecord(data);
   if (!record) return null;
@@ -342,8 +359,9 @@ export function CompactionGuardNotice() {
         h(
           "p",
           null,
-          "草稿位置：$DSH_HOME/" +
-            (record.handoff_path || "dsh-purge/handoffs/"),
+          record.handoff_path
+            ? "草稿位置：$DSH_HOME/" + record.handoff_path
+            : "本地草稿不可用，可手动复制或导出。",
         ),
         record.last_failure_seq != null
           ? h("p", null, "最近失败事件 seq：" + record.last_failure_seq)
@@ -428,45 +446,52 @@ export function CompactionGuardSection() {
           "读取压缩守卫状态失败：" + error,
         )
       : null,
-    rows.length === 0
-      ? h(
-          "p",
-          { className: "dshpp-cg-empty" },
-          "当前没有记录的压缩失败会话。HANDOFF 位于 $DSH_HOME/dsh-purge/handoffs/，只含结构与计数。",
-        )
-      : rows.map((record) =>
-          h(
-            "div",
-            { className: "dshpp-cg-row", key: record.key },
+    data?.warning
+      ? h("p", { role: "alert", className: "dshpp-cg-message" }, data.warning)
+      : null,
+    rows.length === 0 && (error || data?.warning)
+      ? null
+      : rows.length === 0
+        ? h(
+            "p",
+            { className: "dshpp-cg-empty" },
+            "当前没有记录的压缩失败会话。HANDOFF 位于 $DSH_HOME/dsh-purge/handoffs/，只含结构与计数。",
+          )
+        : rows.map((record) =>
             h(
-              "p",
-              { className: "dshpp-cg-row-meta" },
-              record.state === "blocked" ? "已拦截" : "仅记录",
-              " · ",
-              guardFailureLabel(record.failure_class),
-              " · 失败 ",
-              String(record.failed_compactions ?? 0),
-              " 次 · 耗时 ",
-              formatGuardDuration(record.failed_duration_ms),
-              record.source_turn != null ? " · 回合 " + record.source_turn : "",
-              record.dismissed ? " · 已忽略提示" : "",
+              "div",
+              { className: "dshpp-cg-row", key: record.key },
+              h(
+                "p",
+                { className: "dshpp-cg-row-meta" },
+                record.state === "blocked" ? "已拦截" : "仅记录",
+                " · ",
+                guardFailureLabel(record.failure_class),
+                " · 失败 ",
+                String(record.failed_compactions ?? 0),
+                " 次 · 耗时 ",
+                formatGuardDuration(record.failed_duration_ms),
+                record.source_turn != null
+                  ? " · 回合 " + record.source_turn
+                  : "",
+                record.dismissed ? " · 已忽略提示" : "",
+              ),
+              h("p", { className: "dshpp-cg-note" }, structureText(record)),
+              record.handoff_path
+                ? h(
+                    "p",
+                    { className: "dshpp-cg-note" },
+                    "安全 HANDOFF：$DSH_HOME/" + record.handoff_path,
+                  )
+                : null,
+              h(GuardActions, {
+                record,
+                setData,
+                onMessage: setMessage,
+                confirmReset: true,
+              }),
             ),
-            h("p", { className: "dshpp-cg-note" }, structureText(record)),
-            record.handoff_path
-              ? h(
-                  "p",
-                  { className: "dshpp-cg-note" },
-                  "安全 HANDOFF：$DSH_HOME/" + record.handoff_path,
-                )
-              : null,
-            h(GuardActions, {
-              record,
-              setData,
-              onMessage: setMessage,
-              confirmReset: true,
-            }),
           ),
-        ),
     message
       ? h("p", { className: "dshpp-cg-message", role: "status" }, message)
       : null,

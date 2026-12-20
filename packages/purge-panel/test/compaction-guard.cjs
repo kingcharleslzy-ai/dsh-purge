@@ -227,7 +227,10 @@ const ctx = {
     if (deps[0] === "sessions") fn(ctx);
   },
   uiWorkspace: {
-    selection: { getSnapshot: () => ({}), subscribe: () => () => {} },
+    selection: {
+      getSnapshot: () => ({ sessionId: "current-session" }),
+      subscribe: () => () => {},
+    },
     startSession: (...args) => {
       startCalls.push(args);
     },
