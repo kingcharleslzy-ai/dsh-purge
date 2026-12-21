@@ -640,6 +640,25 @@ test("failed migration restores exact disabled profile and dependency: "+source,
   assert.equal(fs.readFileSync(path.join(fixture.profile, "cordis.patch.yml"), "utf8"), "PRIVATE CURRENT SETTINGS");
 });
 
+test("a repeated local archive upgrade preserves disabled state and other bundles", async t => {
+  const fixture = setup();
+  t.after(fixture.close);
+  const file = path.join(fixture.profile, "package.json");
+  const previous = JSON.parse(fs.readFileSync(file));
+  previous.dsh.profile.bundles = ["unrelated-plugin"];
+  fs.writeFileSync(file, JSON.stringify(previous));
+  // DSH add may enable the bundle. The original user choice must win.
+  fixture.manager.installer = async () => {
+    const current = JSON.parse(fs.readFileSync(file));
+    current.dsh.profile.bundles.push(PACKAGE);
+    fs.writeFileSync(file, JSON.stringify(current));
+  };
+  for (let i=0; i<2; i++) {
+    await fixture.manager.install(fixture.candidate);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file)),previous);
+  }
+});
+
 test("an installer can initialize a fresh profile manifest", async t => {
   const fixture = setup();
   t.after(fixture.close);
