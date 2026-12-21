@@ -1,8 +1,30 @@
 name: Official desktop installer acceptance
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
   pull_request:
     paths:
-      - 'lib/desktop-runtime.mjs'
+      - '.github/workflows/release.yml'
+      - 'bin/dsh-purge.js'
+      - 'lib/desktop*.js'
+      - 'lib/desktop*.mjs'
+      - 'lib/windows*.js'
+      - 'lib/windows*.mjs'
+      - 'lib/community.js'
+      - 'lib/instance.js'
+      - 'lib/reapply.js'
+      - 'lib/update*.js'
+      - 'lib/rollback-transaction.js'
+      - 'lib/host-layout.js'
+      - 'lib/core.js'
+      - 'lib/index.js'
+      - 'lib/official-update.js'
+      - 'lib/extract-asar.js'
+      - 'scripts/check-same-path-upgrade.ps1'
+      - 'test/fixtures/windows-lifecycle.mjs'
       - 'lib/official-installer.*'
       - 'lib/official-installer-launch.jsw'
       - 'scripts/official-installer.cs'
@@ -25,3 +47,36 @@ jobs:
       - name: Signed rc.1 and rc.2 installation, failure recovery and rollback
         shell: pwsh
         run: ./scripts/check-official-desktop-update.ps1
+
+  desktop-lifecycle:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: inputs.candidate == ''
+        name: Build PR candidate with Windows worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --legacy-peer-deps
+          node scripts/build-official-installer.mjs
+          npm pack --ignore-scripts
+      - if: inputs.candidate != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.candidate }}
+      - name: Install the candidate, upgrade Desktop, apply and verify fresh processes
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $pkg = "dsh-purge-community-$version.tgz"
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $hash = (Get-FileHash -LiteralPath $pkg -Algorithm SHA256).Hash
+            if ("$hash  $pkg" -notin (Get-Content SHA256SUMS.txt)) { throw 'Release digest mismatch' }
+          }
+          ./scripts/check-same-path-upgrade.ps1 -Mode candidate -Candidate $pkg

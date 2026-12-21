@@ -4,6 +4,7 @@ import { operationErrors } from "../lib/restore-host.mjs";
 import { runtimeIssue } from "../lib/windows-runtime-check.mjs";
 import { manualApplyProfileError } from "../lib/manual-apply-profile.js";
 import * as core from "../lib/core.js";
+import { applySelectedHost, markPatchesApplied } from "../lib/reapply.js";
 import * as rules from "../lib/rules.js";
 
 import { pathToFileURL } from "node:url";
@@ -73,7 +74,8 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       return;
     }
     let failed = false;
-    if (!state.ai_base) {
+    const desktop = state.surface === "desktop" && process.platform === "win32";
+    if (!state.ai_base && !desktop) {
       console.log("[ERROR] " + hostCore.missingAiBaseMessage());
       process.exit(1);
     }
@@ -88,7 +90,8 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       console.log("[ERROR] 提示词和规则集都是空的，必须先添加提示词");
       process.exit(1);
     }
-    const { hosts, report } = await hostCore.applyPatchesAllHosts(hostCore.ALL_PATCHES, {
+    const selected = desktop ? await applySelectedHost(state) : null;
+    const { hosts, report } = selected?.multi ?? await hostCore.applyPatchesAllHosts(hostCore.ALL_PATCHES, {
       preserveClientBundles: false,
       forApply: true,
     });
@@ -98,9 +101,9 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       console.log(`  ${m} patch #${String(r.patch_id).padEnd(2)} ${r.name}`);
     }
     const summary = hostCore.summarizeApplyReport(report);
-    failed = summary.failed.length > 0;
+    failed = selected ? !selected.complete : summary.failed.length > 0;
     const flashHost = hosts[0]?.aiBase || state.ai_base;
-    const flash = hostCore.silenceCmdFlash(flashHost);
+    const flash = selected?.flash ?? hostCore.silenceCmdFlash(flashHost);
     console.log(`  cmd-flash=${flash.entry} phase-1=${flash.phase1} ok=${flash.ok}`);
     for (const row of flash.liangshenDetails?.files || []) console.log(["  梁神提示词",row.status,row.file,row.error].filter(Boolean).join(" "));
     if (flash.ok === false) failed = true;
@@ -110,7 +113,10 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
     console.log(inject.source === "rule"
       ? "  - 使用当前规则集，不改写提示词文件"
       : "  - 使用已有提示词文件");
-    if (state.shim_dir) {
+    if (selected) {
+      for (const error of selected.errors) console.error(error);
+      if (selected.complete && (selected.swap || summary.applied)) markPatchesApplied();
+    } else if (state.shim_dir) {
       const r = await hostCore.patchShim(state.shim_dir);
       for (const [fname, st] of Object.entries(r)) {
         if (typeof st === "string" && /^(error:|write_error|failed)/.test(st)) failed = true;

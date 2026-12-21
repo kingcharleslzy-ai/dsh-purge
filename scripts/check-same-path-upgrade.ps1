@@ -1,5 +1,6 @@
 # Both the real installer and the legacy junction are confined to a fresh hosted VM.
-param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard')][string]$Mode)
+param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard','candidate')][string]$Mode,
+      [string]$Candidate)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
 $root = Join-Path $env:RUNNER_TEMP ('same-path-' + [guid]::NewGuid())
@@ -10,14 +11,33 @@ $runtime = Join-Path $resources 'runtime'
 $link = Join-Path $resources 'app/runtime'
 $exe = Join-Path $target 'DeepSeek Harness.exe'
 $env:DSH_HOME = Join-Path $root 'profile'
-function Install-Signed([string]$Version,[string]$Channel,[string]$Hash,[string]$Flags) {
+function Install-Signed([string]$Version,[string]$Channel,[string[]]$Hash,[string]$Flags) {
     $file = Join-Path $root "$Version.exe"
     curl.exe -fsSL --retry 2 --max-time 300 -o $file "https://download.deepseek.com/dsh-desk/bin/win-x64/${Channel}deepseek-harness-$Version-win-x64.exe"
-    if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $Hash) { throw "Incorrect installer digest $Version" }
+    if ($LASTEXITCODE -or (Get-FileHash $file).Hash -notin $Hash) { throw "Incorrect installer digest $Version" }
     $sig = Get-AuthenticodeSignature $file
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Unexpected signer' }
     $proc = Start-Process $file -ArgumentList ("${Flags}/S /D=" + $target) -Wait -PassThru
     if ($proc.ExitCode -ne 0 -or (Get-Item $exe).VersionInfo.FileVersion -ne $Version) { throw "Installer failed $Version" }
+}
+if ($Mode -eq 'candidate') {
+    $pkg = (Resolve-Path -LiteralPath $Candidate).Path
+    $baseline = Join-Path $root 'baseline.tgz'
+    curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.17/dsh-purge-community-1.8.17.tgz
+    if ($LASTEXITCODE) { throw 'Historical plugin download failed' }
+    $builds = node --input-type=module -e "import {windowsRuntimes} from './lib/windows-runtime-releases.mjs'; console.log(JSON.stringify(Object.fromEntries(windowsRuntimes)))" | ConvertFrom-Json
+    if ($LASTEXITCODE) { throw 'Missing official build information' }
+    $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+    foreach ($step in 'before','after') {
+        $release = if ($step -eq 'before') { '0.2.2-rc.5' } else { '0.3.0-rc.4' }
+        $flags = if ($step -eq 'before') { '' } else { '--updated ' }
+        $build = $builds.$release
+        $hashes = @($build.installer) + @($build.alternateInstallers | ForEach-Object { $_.installer })
+        Install-Signed $release $build.channel $hashes $flags
+        node test/fixtures/windows-lifecycle.mjs $step $root $pkg
+        if ($LASTEXITCODE) { throw "Desktop lifecycle failed on $release" }
+    }
+    return
 }
 if ($Mode -eq 'dual' -or $Mode -like 'rc5-*') {
     Install-Signed '0.2.1-rc.2' '' '72e4a8579f11b5428dd0a1506532777924adba7ecaacc710a7e429085796537f' ''

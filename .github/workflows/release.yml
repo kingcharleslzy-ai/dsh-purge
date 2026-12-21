@@ -3,12 +3,12 @@ on:
   push:
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: community-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  release:
+  build:
     needs: installer
     if: github.repository == 'kingcharleslzy-ai/dsh-purge'
     runs-on: ubuntu-latest
@@ -21,7 +21,7 @@ jobs:
           cache-dependency-path: packages/purge-panel/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
-      - run: npm test && npm run check:client && npm run test:ui
+      - run: npm run check:client && npm run test:ui
       - run: npm run check:docs
       - run: npm --prefix packages/purge-panel test
       - uses: actions/download-artifact@v8
@@ -48,12 +48,41 @@ jobs:
           node scripts/smoke.mjs --release
           cp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
           sha256sum "dsh-purge-community-$version.tgz" dsh-purge-community.tgz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-release
+          if-no-files-found: error
+          path: |
+            dsh-purge-community*.tgz
+            SHA256SUMS.txt
+
+  windows-acceptance:
+    needs: build
+    uses: ./.github/workflows/official-installer.yml
+    with:
+      candidate: verified-release
+
+  release:
+    needs: [build, windows-acceptance]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-release
       - name: Publish community release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
+          test "$GITHUB_REF_NAME" = "v$version"
+          sha256sum --check --strict SHA256SUMS.txt
+          cmp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
           gh release create "$GITHUB_REF_NAME" "dsh-purge-community-$version.tgz" dsh-purge-community.tgz SHA256SUMS.txt --verify-tag --title "dsh-purge Community $version" --notes-file "docs/releases/$version.md"
 
   installer:
@@ -67,6 +96,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - name: Build Windows installer worker
+        if: runner.os == 'Windows'
+        run: node scripts/build-official-installer.mjs
       - name: Full test suite
         if: runner.os != 'Windows'
         run: npm test
@@ -121,9 +153,6 @@ jobs:
       - name: Real Linux root and service-user audit ownership
         if: runner.os == 'Linux'
         run: sudo "$(command -v node)" scripts/check-audit-ownership.mjs
-      - name: Build Windows installer worker
-        if: runner.os == 'Windows'
-        run: node scripts/build-official-installer.mjs
       - name: Verify packed artifact on each platform
         run: npm pack --ignore-scripts && node scripts/smoke.mjs
       - name: Compare packed worker and manifest with the Windows build
