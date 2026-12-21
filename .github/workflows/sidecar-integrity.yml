@@ -101,8 +101,9 @@ jobs:
           New-Item $root -ItemType Directory | Out-Null
           $installer = Join-Path $root 'installer.exe'
           $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/$env:CHANNEL/deepseek-harness-$env:VERSION.exe"
-          & curl.exe --fail --location --retry 2 --max-time 300 --output $installer $url
-          if ($LASTEXITCODE -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
+          . ./scripts/check-same-path-upgrade.ps1
+          Save-DesktopInstaller $url $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Assert-DeepSeekSignature $installer
           node scripts/check-signed-sidecars.mjs $root $env:KEY
           if ($LASTEXITCODE) { throw 'Sidecar verification failed' }
@@ -173,7 +174,10 @@ jobs:
         run: |
           set -euo pipefail
           root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
-          curl -fsSL --retry 2 --max-time 300 -o "$root/dsh.zip" "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$CHANNEL/deepseek-harness-$VERSION.zip"
+          DSH_ZIP="$root/dsh.zip" pwsh -NoProfile -NonInteractive -Command '
+            . ./scripts/check-same-path-upgrade.ps1
+            Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$env:CHANNEL/deepseek-harness-$env:VERSION.zip" $env:DSH_ZIP
+          '
           echo "$DIGEST  $root/dsh.zip" | shasum -a 256 -c -
           ditto -x -k "$root/dsh.zip" "$root"
           app="$root/DeepSeek Harness.app"

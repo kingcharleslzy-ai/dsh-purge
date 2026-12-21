@@ -2,12 +2,14 @@
 param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard','candidate')][string]$Mode,
       [string]$Candidate)
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -notin 'Windows','macOS') { throw 'Hosted desktop checks only' }
 
 # Shared by the hosted pwsh desktop checks. Retry only interrupted ranges.
 # Callers still verify the complete file and publisher before execution.
 function Save-DesktopInstaller([string]$Url, [string]$Path) {
-    $headers = curl.exe -fsSL --retry 2 --retry-all-errors --max-time 30 --range 0-0 --max-filesize 1 -D - -o NUL $Url
+    $client = if ($env:RUNNER_OS -eq 'Windows') { 'curl.exe' } else { '/usr/bin/curl' }
+    $discard = if ($env:RUNNER_OS -eq 'Windows') { 'NUL' } else { '/dev/null' }
+    $headers = & $client -fsSL --retry 2 --retry-all-errors --max-time 30 --range 0-0 --max-filesize 1 -D - -o $discard $Url
     if ($LASTEXITCODE -or ($headers -join "`n") -notmatch '(?im)^content-range:\s*bytes 0-0/(\d+)\s*$') {
         throw "Cannot determine installer download size for $Url (curl $LASTEXITCODE)"
     }
@@ -21,7 +23,7 @@ function Save-DesktopInstaller([string]$Url, [string]$Path) {
         $part = "$using:Path.part$_"
         # Parallel forwards native stderr as PowerShell errors. Let curl finish its
         # bounded retries before deciding, and retain diagnostics even on recovery.
-        $messages = curl.exe -fsSL --retry 2 --retry-all-errors --max-time 120 --range "$first-$last" --max-filesize $using:chunk -o $part $using:Url 2>&1
+        $messages = & $using:client -fsSL --retry 2 --retry-all-errors --max-time 120 --range "$first-$last" --max-filesize $using:chunk -o $part $using:Url 2>&1
         $status = $LASTEXITCODE
         if ($status -or (Get-Item -LiteralPath $part).Length -ne ($last - $first + 1)) {
             throw "Installer download failed for $using:Url bytes $first-$last (curl $status) $messages"
@@ -39,6 +41,7 @@ function Save-DesktopInstaller([string]$Url, [string]$Path) {
     } finally { $output.Dispose() }
 }
 if ($MyInvocation.InvocationName -eq '.') { return }
+if ($env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
 
 $root = Join-Path $env:RUNNER_TEMP ('same-path-' + [guid]::NewGuid())
 New-Item -ItemType Directory $root | Out-Null
