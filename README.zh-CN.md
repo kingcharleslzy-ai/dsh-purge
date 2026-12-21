@@ -28,33 +28,34 @@
 
 ---
 
-## Deepfall — Mac 上的开源版 Skydive，专为 DeepSeek 打造
+## Deepfall — 基于 DSH 的 Mac 与 Windows 双端桌面 AI 助手，专为 DeepSeek 打造
 
-**平时缩在屏幕顶上一条，按 `⌥ 空格` 说句话或打几个字，它就替你操作 Mac 干活。**
+**按 `⌥ 空格`（Windows 是 `Alt + 空格`）说句话或打几个字，它看着屏幕跨应用替你干活。自带独立的 DSH 后台，和 Purge 互不干扰。**
 
 <table width="100%">
 <tr>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/09-hero-workspace.png" width="100%" alt="Deepfall 实拍：屏幕顶部的小窗显示“执行中”和红色“停止”按钮，下方浏览器正在自动搜索资料"><br><sub>缩在顶上，替你干活</sub></td>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/v014-onboarding-welcome.png" width="100%" alt="第一次打开的欢迎页：蓝鲸图标、Deepfall 和三条要点，顶部是欢迎、连接、权限、唤醒、试跑五步"><br><sub>5 步引导，开箱即用</sub></td>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.16.0/assets/v016-settings-permissions.png" width="100%" alt="设置窗“系统权限”：电脑操作所需的两项权限和按需使用的麦克风、日历、提醒事项都显示已允许，桌面、下载、文稿用到时才询问"><br><sub>原生设置，权限一目了然</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/09-hero-workspace.png" width="100%" alt="Deepfall 实拍：屏幕顶部的小窗显示“执行中”和红色“停止”按钮，下方浏览器正在自动搜索资料"><br><sub>替你干活，随时能停</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/v019-bluebell-light.png" width="100%" alt="桌面上坐着蓝发女仆装、带鱼尾的小桌宠蓝铃，她头顶弹出白色磨砂玻璃输入条，里面写着“想让我帮你做什么？”"><br><sub>原创桌宠蓝铃</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/01-panel-idle-standby.png" width="100%" alt="极简胶囊待机：蓝鲸图标、Deepfall、点击打字和右侧麦克风"><br><sub>或者一条极简胶囊</sub></td>
 </tr>
 </table>
 
-- **后台干活，不跟你抢鼠标**　浏览器找图换壁纸、在 WPS 做三页 PPT、填表算账、写进苹果日历和提醒事项。你在别的软件里照常回消息、刷网页；只有碰到它正在用的那个软件，它才马上停手让给你。
-- **像普通 Mac 软件一样装**　约 2.3 MB，已通过苹果官方公证。拖进「应用程序」双击打开，跟着 5 步图形引导点几下就能用，不用敲命令，也不用先装 Node 或 DSH。
-- **不碰你的 Purge 和日常 DSH**　它自己单独跑，不加载你装的任何插件。私密软件拉进「应用禁止名单」它就不碰，也不会擅自强退你的软件；不想用了，设置里一键卸干净。
-- **免费开源，直连 DeepSeek**　用你自己的 DeepSeek 账号或 API Key，说话、打字随时切换。
+- **Mac 和 Windows 双端，安装包很小**　Mac 版约 9.2 MB，经苹果官方公证，Apple 芯片和 Intel 通用；Windows 10／11 安装包约 20 MB，另有约 12 MB 免安装便携版。跟着新手引导点几下就能用，不用敲命令，也不用先装 Node 或 DSH。
+- **国内不开代理也能装好**　第一次准备后台时，自动在官方源和国内公共镜像之间挑快的那个，下不动自动换，每个文件都按锁定清单校验。
+- **后台干活，不跟你抢鼠标**　浏览器找图、在 WPS 做 PPT、填表算账。标题栏实时显示这一步在做什么和「第 N 步 · 已用 X 秒」，再说一句就改口，说“停”就停；只有你碰到它正在用的那个软件，它才马上让给你。
+- **办公直编、桌宠、胶囊随你选**　设置里可以一键装上「办公文档直编（Word / Excel / PPT）」扩展，不占主安装包；桌面默认住着原创桌宠蓝铃，右键一键切回极简胶囊。
+- **不碰你的 Purge 和日常 DSH**　它单独跑，不加载你装的任何插件，也不开监听端口；私密软件拉进「应用禁止名单」它就不碰，不想用了设置里一键卸干净。免费开源，用你自己的 DeepSeek 账号或 API Key。
 
 <p align="center">
-<a href="https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.16.0/Deepfall-0.16.0.dmg"><strong>⬇ 下载 Deepfall 0.16.0（.dmg）</strong></a>　　<a href="https://github.com/kingcharleslzy-ai/deepfall"><strong>去 Deepfall 仓库看完整演示和上手指南 →</strong></a><br>
-<sub>v0.16.0 · 苹果官方公证 · Apple 芯片和 Intel 都能用 · 需要 macOS 15.4 及以上</sub>
+<a href="https://github.com/kingcharleslzy-ai/deepfall/releases/latest"><strong>⬇ 下载最新版 Deepfall（Mac .dmg ／ Windows .exe）</strong></a>　　<a href="https://github.com/kingcharleslzy-ai/deepfall"><strong>去 Deepfall 仓库看完整演示和上手指南 →</strong></a><br>
+<sub>v0.21.0 · Mac 经苹果官方公证，需要 macOS 15.4 及以上 · Windows 10／11 x64，首次运行若提示“Windows 已保护你的电脑”，点「更多信息 → 仍要运行」</sub>
 </p>
 
 <details>
-<summary>习惯用终端？一行命令也能装</summary>
+<summary>Mac 上习惯用终端？一行命令也能装</summary>
 
 ```sh
-curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.16.0/install.sh | sh
+curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/latest/download/install.sh | sh
 ```
 
 </details>
