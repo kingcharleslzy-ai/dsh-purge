@@ -314,7 +314,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
     apiJson("/dsh-purge/boost")
       .then((d) => {
         if (!alive) return;
-        if (!d?.ok) throw Error(d?.error || "无法读取上下文设置");
+        if (!d?.ok) throw Error(d?.error || t("page.contextError"));
         setFlags({
           contextManagement: d.contextManagement === true,
         });

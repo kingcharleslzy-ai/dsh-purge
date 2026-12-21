@@ -6,6 +6,7 @@ import {
   useRef,
 } from "../shared/react.js";
 import { apiJson } from "../api/client.js";
+import { translate as t } from "../shared/locale.js";
 import { Btn } from "./primitives.js";
 import { Switch } from "./patch-status.js";
 import { useCurrentSessionId } from "../state/session-context.js";
@@ -16,7 +17,7 @@ const modeListeners = new Set();
 export function guardFailureLabel(value) {
   if (value === "content_filter") return "Provider content_filter";
   if (value === "CONTENT_REFUSED") return "CONTENT_REFUSED";
-  return "未知内容拦截";
+  return t("compact.unknown");
 }
 
 export function formatGuardDuration(ms) {
@@ -25,26 +26,20 @@ export function formatGuardDuration(ms) {
   if (n < 60000) return (n / 1000).toFixed(1) + " s";
   const minutes = Math.floor(n / 60000);
   const seconds = Math.round((n % 60000) / 1000);
-  return minutes + " 分 " + seconds + " 秒";
+  return t("compact.duration", { minutes, seconds });
 }
 
 function structureText(record) {
   const structure = record?.structure_summary || {};
   const roles = structure.messages_by_role || {};
-  return (
-    "结构：步骤 " +
-    (structure.steps_started ?? 0) +
-    " · 消息 user " +
-    (roles.user ?? 0) +
-    " / assistant " +
-    (roles.assistant ?? 0) +
-    " / tool " +
-    (roles.tool ?? 0) +
-    " · 工具已完成 " +
-    (structure.tool_calls_completed ?? 0) +
-    " / 待完成 " +
-    (structure.pending_tool_calls ?? 0)
-  );
+  return t("compact.structure", {
+    steps: structure.steps_started ?? 0,
+    user: roles.user ?? 0,
+    assistant: roles.assistant ?? 0,
+    tool: roles.tool ?? 0,
+    completed: structure.tool_calls_completed ?? 0,
+    pending: structure.pending_tool_calls ?? 0,
+  });
 }
 
 function useGuardStatus(pollMs = 0, sessionId = "") {
@@ -122,7 +117,11 @@ function SessionNotice({ sessionId }) {
         { className: "dshpp-cg-card" },
         pressureText(data.pressure),
         " ",
-        h(Btn, { tiny: true, onClick: () => setMuted(true) }, "收起"),
+        h(
+          Btn,
+          { tiny: true, onClick: () => setMuted(true) },
+          t("compact.collapse"),
+        ),
       ),
     );
   return null;
@@ -131,34 +130,30 @@ function SessionNotice({ sessionId }) {
 function pressureText(pressure) {
   if (!pressure) return "";
   const { used, limit } = pressure;
-  return (
-    "最近一次上下文估算已用 " +
-    Math.floor((used * 100) / limit) +
-    "%，剩余约 " +
-    Math.max(0, limit - used).toLocaleString() +
-    " / " +
-    limit.toLocaleString() +
-    " tokens。"
-  );
+  return t("compact.estimate", {
+    percent: Math.floor((used * 100) / limit),
+    left: Math.max(0, limit - used).toLocaleString(),
+    limit: limit.toLocaleString(),
+  });
 }
 
 function ActiveSessionInfo({ sessionId }) {
   const { data, error } = useGuardStatus(6000, sessionId);
   if (!data && !error) return null;
   const explanation = {
-    committed: "本次本地摘要已由 DSH 写入原会话。",
-    pending: "已生成本地摘要，等待 DSH 确认。",
-    empty: "未找到适合摘录的正文，保留原始压缩错误。",
-    failed: "DSH 未确认本地摘要写入。请查看宿主压缩错误。",
+    committed: t("compact.committed"),
+    pending: t("compact.pending"),
+    empty: t("compact.empty"),
+    failed: t("compact.failed"),
   }[data?.localResult];
   return h(
     "p",
     { className: "dshpp-cg-note", role: "status" },
-    error || pressureText(data?.pressure) || "当前会话暂无可用的上下文估算。",
+    error || pressureText(data?.pressure) || t("compact.noEstimate"),
     data?.mode === "fallback" &&
       !data.fallbackAvailable &&
       data.presetSupport === false
-      ? "当前预设没有可用的本地兜底接口，继续使用原生压缩。"
+      ? t("compact.native")
       : null,
     explanation,
   );
@@ -180,8 +175,7 @@ export function CompactionGuardSection({ active, children }) {
     try {
       const result = await guardPost(body);
       if (body.op === "mode") {
-        if (result?.mode !== body.value)
-          throw Error("宿主未确认压缩设置，请刷新核对。");
+        if (result?.mode !== body.value) throw Error(t("compact.unconfirmed"));
         setData(result);
         for (const load of modeListeners) load();
       } else await reload();
@@ -199,19 +193,19 @@ export function CompactionGuardSection({ active, children }) {
       h(Switch, {
         on: fallback,
         busy,
-        label: "自动兜底（本地）",
-        hintTitle: "上下文压缩",
-        hint: "DSH 先正常压缩。只有摘要被拒、上下文超限或摘要输出达到上限时，才尝试在本机摘录。摘录可能丢失细节，会保存在原会话并用于后续请求。",
+        label: t("compact.fallback"),
+        hintTitle: t("compact.context"),
+        hint: t("compact.hint"),
         desc: fallback
           ? data.fallbackAvailable || data.fallbackPerPreset
-            ? "原生压缩失败时尝试在原会话继续。摘录会用于后续请求，可能遗漏细节。"
-            : "当前宿主没有可用的兜底接口，继续使用原生压缩。"
-          : "默认由 DSH 压缩上下文。开启后，摘要被拒或超限时尝试本地摘录，不额外调用模型。",
+            ? t("compact.detail")
+            : t("compact.unavailable")
+          : t("compact.default"),
         chip: fallback
-          ? "已开启"
+          ? t("compact.on")
           : observe
-            ? "兜底关闭 · 诊断已开启"
-            : "已关闭",
+            ? t("compact.recording")
+            : t("compact.off"),
         onToggle: () =>
           save({ op: "mode", value: fallback ? "off" : "fallback" }),
       }),
@@ -231,7 +225,7 @@ export function CompactionGuardSection({ active, children }) {
               reload();
             },
           },
-          "刷新",
+          t("compact.refresh"),
         ),
       ),
     active &&
@@ -241,7 +235,7 @@ export function CompactionGuardSection({ active, children }) {
     h(
       "details",
       null,
-      h("summary", null, "高级选项"),
+      h("summary", null, t("compact.advanced")),
       data &&
         h(
           "div",
@@ -256,19 +250,19 @@ export function CompactionGuardSection({ active, children }) {
               onChange: () =>
                 save({ op: "mode", value: observe ? "off" : "observe" }),
             }),
-            " 仅记录压缩失败",
+            t("compact.observe"),
           ),
-          h(
-            "p",
-            { className: "dshpp-cg-note" },
-            "只记录摘要被拒的原因、次数、耗时和消息数量，不保存正文。与自动兜底二选一。",
-          ),
+          h("p", { className: "dshpp-cg-note" }, t("compact.privacy")),
           observe &&
-            h(Btn, { tiny: true, disabled: busy, onClick: reload }, "刷新记录"),
+            h(
+              Btn,
+              { tiny: true, disabled: busy, onClick: reload },
+              t("compact.refreshLog"),
+            ),
           observe &&
             !data.warning &&
             !data.sessions?.length &&
-            h("p", null, "暂无摘要被拒的记录。"),
+            h("p", null, t("compact.emptyLog")),
           observe &&
             data.sessions?.map((row) =>
               h(
@@ -278,9 +272,7 @@ export function CompactionGuardSection({ active, children }) {
                   "strong",
                   null,
                   guardFailureLabel(row.failure_class),
-                  " · 失败 ",
-                  String(row.failed_compactions),
-                  " 次 · ",
+                  t("compact.failures", { n: row.failed_compactions }),
                   formatGuardDuration(row.failed_duration_ms),
                 ),
                 h("p", { className: "dshpp-cg-note" }, structureText(row)),
@@ -291,7 +283,7 @@ export function CompactionGuardSection({ active, children }) {
                     disabled: busy,
                     onClick: () => save({ op: "reset", key: row.key }),
                   },
-                  "清除此条记录",
+                  t("compact.clear"),
                 ),
               ),
             ),

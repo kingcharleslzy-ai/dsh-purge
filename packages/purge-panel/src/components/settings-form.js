@@ -609,7 +609,7 @@ export function PurgifySection({
                 setNotice({
                   kind: "ok",
                   source: "handoff",
-                  text: "已写入磁盘。正在核对换包状态，请先不要退出。",
+                  text: t("panel.switchCheck"),
                 });
                 setAskRestart(false);
                 refreshStatus();
@@ -672,7 +672,7 @@ export function PurgifySection({
         rejectNeedPrompt(t);
         return;
       }
-      if (!d || !d.ok) throw new Error((d && d.error) || "保存失败");
+      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.saveError"));
       const unchanged = readPromptBox() === content;
       if (unchanged && typeof d.content === "string") {
         overrideRef.current = d.content;
@@ -680,9 +680,7 @@ export function PurgifySection({
       }
       setNotice({
         kind: "ok",
-        text: unchanged
-          ? t("saved.override")
-          : "已保存提交的版本；当前修改尚未保存。",
+        text: unchanged ? t("saved.override") : t("panel.editsPending"),
       });
     } catch (e) {
       if (ticket === actionTicket.current)
@@ -704,7 +702,7 @@ export function PurgifySection({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      if (!d || !d.ok) throw new Error((d && d.error) || "保存失败");
+      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.saveError"));
       const unchanged = ownRef.current === content;
       if (unchanged && typeof d.content === "string") {
         ownRef.current = d.content;
@@ -713,7 +711,7 @@ export function PurgifySection({
       setNotice({
         kind: "ok",
         text: !unchanged
-          ? "已保存提交的版本；当前修改尚未保存。"
+          ? t("panel.editsPending")
           : d.dropped > 0
             ? t("saved.own.dropped", { n: d.dropped })
             : t("saved.own"),
@@ -755,9 +753,7 @@ export function PurgifySection({
         }
         setNotice({
           kind: "ok",
-          text: unchanged
-            ? tr("saved.restoreInject")
-            : "已恢复默认值；当前修改尚未保存。",
+          text: unchanged ? tr("saved.restoreInject") : t("panel.resetPending"),
         });
       })
       .catch((e) => {
@@ -1067,7 +1063,7 @@ export function PurgifySection({
         ? h(
             "p",
             { className: "dshpp-status-note" },
-            sealedReady ? "宿主还没解开：点「应用」" : t("metric.unlocated"),
+            sealedReady ? t("panel.sealed") : t("metric.unlocated"),
           )
         : null,
       limited &&
@@ -1196,33 +1192,33 @@ export function PurgifySection({
             "strong",
             null,
             s.preset_mode === "invalid"
-              ? "预设配置无效，已暂停会话功能"
-              : "白名单模式 · 已选 " + s.preset_count + " 个预设",
+              ? t("panel.invalidScope")
+              : t("panel.selected", { n: s.preset_count }),
           ),
           h(
             "p",
             null,
             s.shared_patch_error ||
               (s.shared_patch_detected
-                ? "检测到旧的共享补丁。请在「预设」页点击「保存并生效」，按提示重启 DSH。"
+                ? t("panel.legacy")
                 : s.preset_restart_required
-                  ? "已保存，等待重启。请完整退出并重开 DSH，当前进程仍可能使用旧补丁。"
-                  : "未勾选的预设使用原生会话行为。已还原的文件在完整退出并重开 DSH 后生效。"),
+                  ? t("panel.restart")
+                  : t("panel.native")),
           ),
           h(
             "p",
             null,
-            s.session_log_exclusion
-              ? "日志排除已注册。符合白名单的请求不附带会话日志，其他请求遵循 DSH 设置。"
-              : "未检测到会话日志排除服务，请核对 DSH 的日志上传设置。",
+            s.session_log_exclusion ? t("panel.logs") : t("panel.noLogs"),
           ),
           s.shell_patches?.length > 0 &&
             h(
               "p",
               null,
-              "保留的桌面外壳修复 · " +
-                s.shell_patches.map((id) => "#" + id).join("、") +
-                "，所有预设共用。",
+              t("panel.shell", {
+                patches: s.shell_patches
+                  .map((id) => "#" + id)
+                  .join(t("panel.shellSeparator")),
+              }),
             ),
         ),
       !limited && !scoped && h(PatchHealth, { state: s }),
@@ -1403,7 +1399,7 @@ export function PurgifySection({
       h("textarea", {
         className: "dshpp-area",
         ref: promptAreaRef,
-        "aria-label": "提示词内容",
+        "aria-label": t("panel.content"),
         disabled: !overrideLoaded,
         value: override,
         onChange: (e) => {
@@ -1453,7 +1449,7 @@ export function PurgifySection({
       ),
       h("textarea", {
         className: "dshpp-area",
-        "aria-label": "服务器名单",
+        "aria-label": t("panel.servers"),
         disabled: !ownLoaded,
         value: ownServers,
         onChange: (e) => {

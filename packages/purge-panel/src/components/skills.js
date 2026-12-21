@@ -69,11 +69,13 @@ export function SkillsSection() {
     apiJson("/dsh-purge/status")
       .then((d) => {
         if (!d?.ok || d.skills_error)
-          return fail(Error(d?.skills_error || d?.error || "无法读取技能"));
+          return fail(
+            Error(d?.skills_error || d?.error || t("page.skillError")),
+          );
         const allowed = skillUiAllowed(d);
         setOnBeta(allowed);
         if (!allowed) {
-          fail(Error("当前宿主未报告技能管理支持，请核对插件版本。"));
+          fail(Error(t("page.skillSupport")));
           return;
         }
         if (d.skills) {
@@ -246,7 +248,7 @@ export function SkillsSection() {
   };
 
   if (!onBeta && st?.ok !== false)
-    return h("p", { className: "dshpp-hint" }, "正在检查宿主技能支持…");
+    return h("p", { className: "dshpp-hint" }, t("page.skillLoading"));
 
   let list;
   if (!st) {
@@ -255,7 +257,7 @@ export function SkillsSection() {
       style: { height: 80, margin: 12 },
     });
   } else if (!st.ok) {
-    list = h(Btn, { onClick: loadStatus }, "重新读取技能");
+    list = h(Btn, { onClick: loadStatus }, t("page.reloadSkills"));
   } else if (!st.skills || st.skills.length === 0) {
     list = h("p", { className: "dshpp-empty" }, t("skills.empty"));
   } else {
@@ -345,16 +347,16 @@ export function SkillsSection() {
         className: "dshpp-hint",
         style: { margin: "0 0 10px", color: "var(--dshpp-mute)", fontSize: 12 },
       },
-      "个人技能来自 $DSH_HOME/skills。演练台专用技能独立存放" +
+      t("page.skillSource") +
         (Number.isInteger(st?.dedicated_skill_count)
-          ? "（本机 " + st.dedicated_skill_count + " 个文件）"
+          ? t("page.skillFiles", { n: st.dedicated_skill_count })
           : "") +
-        "，不加入个人列表。",
+        t("page.separate"),
       st?.dedicated_skills_error &&
         h(
           "span",
           { role: "alert" },
-          "无法统计专用技能 · " + st.dedicated_skills_error,
+          t("page.countError") + st.dedicated_skills_error,
         ),
       h("br"),
       hostText(t, "skills.hint", hostSurfaceOf()),

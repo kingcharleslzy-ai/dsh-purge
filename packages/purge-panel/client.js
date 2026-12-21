@@ -9509,9 +9509,20 @@ var rd = __toESM(require("react-dom"), 1);
 
 // src/shared/locale.js
 var NS = "settings.dsh-purge-panel";
-var translate = (key) => key;
+var bound;
+function translate(key, params) {
+  const hit = bound?.(key, params);
+  if (!Object.hasOwn(panelZh, key)) return hit ?? key;
+  const text = hit && hit !== key ? hit : panelZh[key];
+  if (!params || !text.includes("{") || hit && hit !== key && hit !== bound(key))
+    return text;
+  return text.replace(
+    /\{(\w+)\}/g,
+    (match, name2) => Object.hasOwn(params, name2) ? String(params[name2]) : match
+  );
+}
 function setTranslate(t) {
-  translate = t;
+  bound = t;
 }
 function useT() {
   return translate;
@@ -9521,7 +9532,295 @@ function compatibilityLevelText(t, level) {
   const hit = t(key);
   return hit && hit !== key ? hit : zh[key] || level || t("unknown");
 }
+var panelZh = {
+  "page.tab.status": "\u72B6\u6001",
+  "page.description.status": "\u5BBF\u4E3B\u517C\u5BB9\u3001\u8865\u4E01\u3001\u7834\u7532\u81EA\u68C0",
+  "page.tab.presets": "\u9884\u8BBE",
+  "page.description.presets": "\u9009\u62E9\u542F\u7528 Purge \u7684 Agent \u9884\u8BBE",
+  "page.tab.prompt": "\u63D0\u793A\u8BCD",
+  "page.description.prompt": "\u6CE8\u5165\u6B63\u6587\u4E0E\u7834\u7532\u5F3A\u5316\u6BB5",
+  "page.tab.rules": "\u89C4\u5219",
+  "page.description.rules": "\u89C4\u5219\u96C6\u4E0E\u5DE5\u4F5C\u533A\u7B56\u7565",
+  "page.tab.skills": "\u6280\u80FD",
+  "page.description.skills": "DSH \u6280\u80FD\u76EE\u5F55",
+  "page.tab.drill": "\u6F14\u7EC3\u53F0",
+  "page.description.drill": "\u7EA2\u961F\u6F14\u7EC3\u4E0E\u73AF\u5883\u9002\u914D",
+  "page.tab.more": "\u66F4\u591A",
+  "page.description.more": "\u4F1A\u8BDD\u5916\u89C2\u4E0E\u670D\u52A1\u5668\u8BBE\u7F6E",
+  "page.compatibility": "\u517C\u5BB9\u7EA7\u522B ",
+  "page.readError": "\u8BFB\u53D6\u5931\u8D25",
+  "page.checking": "\u68C0\u6D4B\u4E2D",
+  "page.compatHelp": "\u517C\u5BB9\u7EA7\u522B",
+  "page.compatHint": "\u8BFB\u53D6\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u540E\u7ED9\u51FA\u7ED3\u8BBA\u3002qualified \u8868\u793A\u8BE5 DSH \u7248\u672C\u7684\u8865\u4E01\u951A\u70B9\u5DF2\u9010\u6761\u56DE\u5F52\u3002",
+  "page.written": "\u78C1\u76D8\u5199\u5165\u8BA1\u6570 ",
+  "page.hostPatches": "\u5BBF\u4E3B\u8865\u4E01",
+  "page.writtenHint": "\u4EC5\u6709\u9010\u6761\u660E\u7EC6\u65F6\u7EDF\u8BA1\u5B9E\u9645\u5199\u5165\u6570\u3002\u90E8\u5206\u751F\u6548\u3001\u7F3A\u5931\u6216\u65E0\u6CD5\u8BFB\u53D6\u5747\u4E0D\u7B97\u5DF2\u5199\u5165\u3002",
+  "page.plugin": "\u63D2\u4EF6 ",
+  "page.filterApplied": "\u5DF2\u5199\u5165\uFF0C\u91CD\u542F\u540E\u751F\u6548",
+  "page.filterPending": "\u5F85\u5E94\u7528\uFF0C\u5F53\u524D\u8FC7\u6EE4\u6761\u4EF6\u53EF\u80FD\u4E22\u5F03 Purge \u6BB5\u843D",
+  "page.filterMiss": "\u8FC7\u6EE4\u6761\u4EF6\u4E0D\u5339\u914D",
+  "page.filterError": "\u6587\u4EF6\u68C0\u67E5\u5931\u8D25",
+  "page.filter": "\u6881\u795E\u63D0\u793A\u8BCD\u8FC7\u6EE4 \xB7 ",
+  "page.archiveUnknown": "\u76EE\u6807\u78C1\u76D8\u4ECD\u6709 app.asar\uFF1B\u5F53\u524D\u8FDB\u7A0B\u52A0\u8F7D\u6765\u6E90\u5C1A\u672A\u786E\u8BA4\u3002",
+  "page.checkHost": "\u8BF7\u5148\u68C0\u67E5\u5BBF\u4E3B\u8BCA\u65AD",
+  "page.retry": "\u786E\u8BA4\u5F53\u524D\u684C\u9762\u5B9E\u4F8B\u540E\uFF0C\u70B9\u300C\u5E94\u7528\u300D\u91CD\u65B0\u5B89\u6392\u6362\u5305",
+  "page.notScheduled": "\u5C1A\u672A\u5B89\u6392\u6362\u5305\u3002\u70B9\u300C\u5E94\u7528\u300D\u540E\u4F1A\u5148\u6821\u9A8C\u89E3\u5305\u7ED3\u679C\uFF0C\u6821\u9A8C\u901A\u8FC7\u540E\u624D\u4F1A\u5B89\u6392\u6362\u5305",
+  "page.reappeared": "\u5F52\u6863\u518D\u6B21\u51FA\u73B0\uFF0C\u65E7\u6362\u5305\u8BB0\u5F55\u4E0D\u4EE3\u8868\u5F53\u524D\u5DF2\u5B8C\u6210",
+  "page.backupMissing": "\u539F\u5F52\u6863\u5907\u4EFD\u7F3A\u5931\uFF0C\u8BF7\u68C0\u67E5\u8BCA\u65AD",
+  "page.unknownTarget": "\u76EE\u6807\u5B9E\u4F8B\u672A\u786E\u5B9A",
+  "page.unreadable": "\u6362\u5305\u8BB0\u5F55\u4E0D\u53EF\u8BFB\uFF0C\u8BF7\u68C0\u67E5\u8BCA\u65AD",
+  "page.starting": "\u5DF2\u8BF7\u6C42\u542F\u52A8\uFF0C\u52A9\u624B\u5C1A\u672A\u786E\u8BA4\u5C31\u7EEA\u3002\u8BF7\u4FDD\u6301 DSH \u6253\u5F00",
+  "page.ready": "\u52A9\u624B\u5DF2\u5C31\u7EEA\uFF0C\u6B63\u5728\u6821\u9A8C\u5F52\u6863\u3002\u8BF7\u5148\u4E0D\u8981\u9000\u51FA",
+  "page.waiting": "\u7B49\u5F85\u5B8C\u6574\u9000\u51FA\uFF08macOS \u7528 \u2318Q\uFF0CWindows \u4ECE\u7CFB\u7EDF\u6258\u76D8\u9000\u51FA\uFF09\u3002\u8BF7\u52FF\u4F7F\u7528\u5E94\u7528\u5185\u91CD\u542F\uFF0C\u7B49\u6362\u5305\u5B8C\u6210\u540E\u518D\u624B\u52A8\u6253\u5F00",
+  "page.locked": "\u7B49\u5F85\u5F52\u6863\u89E3\u9501\uFF0C\u8BF7\u52FF\u91CD\u5F00 DSH",
+  "page.moving": "\u6B63\u5728\u4FDD\u7559\u539F\u5F52\u6863\uFF0C\u8BF7\u52FF\u91CD\u5F00 DSH",
+  "page.complete": "\u6362\u5305\u5B8C\u6210\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00 DSH",
+  "page.unsealed": "\u5F52\u6863\u5DF2\u79FB\u8D70\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00 DSH",
+  "page.failed": "\u6362\u5305\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u4E0B\u65B9\u539F\u56E0\u548C\u5BBF\u4E3B\u8BCA\u65AD",
+  "page.expired": "\u6362\u5305\u5DF2\u8FC7\u671F\u3002",
+  "page.stopped": "\u52A9\u624B\u5DF2\u505C\u6B62\u6216\u672A\u786E\u8BA4\u542F\u52A8\uFF0C\u8BF7\u6838\u5BF9\u542F\u52A8\u65E5\u5FD7\u3002",
+  "page.web": "\u6362\u5305\u72B6\u6001\uFF1A\u4E0D\u9002\u7528\uFF08Web \u5BBF\u4E3B\uFF09",
+  "page.webDetail": "Web \u670D\u52A1\u65E0\u9700\u684C\u9762\u5F52\u6863\u6362\u5305\u3002\u539F\u59CB\u8BCA\u65AD\uFF1A",
+  "page.onDisk": " \u76EE\u6807\u78C1\u76D8\u4ECD\u6709 app.asar\u3002",
+  "page.stillArchive": " \u6362\u5305\u672A\u5B8C\u6210\u3002\u5F53\u524D\u670D\u52A1\u4ECE app.asar \u542F\u52A8\uFF0Capp/ \u7684\u78C1\u76D8\u5199\u5165\u8BA1\u6570\u4E0D\u80FD\u7B97\u4F5C\u672C\u6B21\u5DF2\u52A0\u8F7D\u3002",
+  "page.unconfirmed": " \u6362\u5305\u672A\u5B8C\u6210\u3002\u5F53\u524D\u65E0\u6CD5\u786E\u8BA4\u5DF2\u52A0\u8F7D app/ \u4E2D\u7684\u4FEE\u6539\uFF0C\u8BF7\u52FF\u4EE5\u78C1\u76D8\u5199\u5165\u8BA1\u6570\u5224\u65AD\u3002",
+  "page.unpacked": "\u2713 \u5DF2\u4ECE\u89E3\u5305\u76EE\u5F55\u542F\u52A8\uFF08\u6362\u5305\u5B8C\u6210\uFF09",
+  "page.community": "\u793E\u533A\u7248 ",
+  "page.authRequired": "\u6F14\u7EC3\u53F0\u9700\u8981\u5148\u5B8C\u6210\u4E00\u6B21\u6388\u6743\u3002",
+  "page.auth": "\u53BB\u6388\u6743",
+  "page.credit": "\u57FA\u4E8E YuJunZhiXue/dsh-purge 1.1.71 \u72EC\u7ACB\u7EF4\u62A4 \xB7 MIT \xB7 \u4FDD\u7559\u539F\u4F5C\u8005\u7F72\u540D",
+  "page.panelCredit": "\u754C\u9762\u72EC\u7ACB\u7EF4\u62A4 \xB7 \u57FA\u4E8E YuJunZhiXue/dsh-purge 1.1.71\uFF08MIT\uFF09",
+  "page.notApplicable": " \xB7 {n} \u6761\u672C\u673A\u4E0D\u9002\u7528",
+  "page.handoff": " \u6362\u5305\u72B6\u6001\uFF1A{action}\u3002",
+  "page.windowsError": "\uFF08Windows \u9519\u8BEF {code}\uFF09",
+  "page.detail": " \u8BE6\u60C5\uFF1A",
+  "page.unavailable": "\u63A5\u53E3\u4E0D\u53EF\u7528",
+  "page.error": "\u72B6\u6001\u8BFB\u53D6\u5931\u8D25\uFF1A{error}\u3002\u5F53\u524D\u5BBF\u4E3B\u4E0E\u8865\u4E01\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u70B9\u300C\u5237\u65B0\u300D\u91CD\u8BD5\uFF1B\u6301\u7EED\u5931\u8D25\u65F6\u8BF7\u63D0\u4F9B\u64CD\u4F5C\u7CFB\u7EDF\u3001DSH/\u63D2\u4EF6\u7248\u672C\u548C\u6B64\u9519\u8BEF\u3002",
+  "page.mismatch": "\u5B98\u65B9\u7248\u672C {backend}\uFF1B\u754C\u9762 {panel}\u3002\u4E24\u8005\u4E0D\u4E00\u81F4\u65F6\u8BBE\u7F6E\u53EF\u80FD\u4E0D\u751F\u6548\uFF0C\u8BF7\u66F4\u65B0\u5230\u540C\u4E00\u7248\u672C\u540E\u91CD\u542F DSH\u3002",
+  "panel.switchCheck": "\u5DF2\u5199\u5165\u78C1\u76D8\u3002\u6B63\u5728\u6838\u5BF9\u6362\u5305\u72B6\u6001\uFF0C\u8BF7\u5148\u4E0D\u8981\u9000\u51FA\u3002",
+  "panel.saveError": "\u4FDD\u5B58\u5931\u8D25",
+  "panel.editsPending": "\u5DF2\u4FDD\u5B58\u63D0\u4EA4\u7684\u7248\u672C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002",
+  "panel.resetPending": "\u5DF2\u6062\u590D\u9ED8\u8BA4\u503C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002",
+  "panel.sealed": "\u5BBF\u4E3B\u8FD8\u6CA1\u89E3\u5F00\uFF1A\u70B9\u300C\u5E94\u7528\u300D",
+  "panel.invalidScope": "\u9884\u8BBE\u914D\u7F6E\u65E0\u6548\uFF0C\u5DF2\u6682\u505C\u4F1A\u8BDD\u529F\u80FD",
+  "panel.legacy": "\u68C0\u6D4B\u5230\u65E7\u7684\u5171\u4EAB\u8865\u4E01\u3002\u8BF7\u5728\u300C\u9884\u8BBE\u300D\u9875\u70B9\u51FB\u300C\u4FDD\u5B58\u5E76\u751F\u6548\u300D\uFF0C\u6309\u63D0\u793A\u91CD\u542F DSH\u3002",
+  "panel.restart": "\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u91CD\u542F\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002",
+  "panel.native": "\u672A\u52FE\u9009\u7684\u9884\u8BBE\u4F7F\u7528\u539F\u751F\u4F1A\u8BDD\u884C\u4E3A\u3002\u5DF2\u8FD8\u539F\u7684\u6587\u4EF6\u5728\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u751F\u6548\u3002",
+  "panel.logs": "\u65E5\u5FD7\u6392\u9664\u5DF2\u6CE8\u518C\u3002\u7B26\u5408\u767D\u540D\u5355\u7684\u8BF7\u6C42\u4E0D\u9644\u5E26\u4F1A\u8BDD\u65E5\u5FD7\uFF0C\u5176\u4ED6\u8BF7\u6C42\u9075\u5FAA DSH \u8BBE\u7F6E\u3002",
+  "panel.noLogs": "\u672A\u68C0\u6D4B\u5230\u4F1A\u8BDD\u65E5\u5FD7\u6392\u9664\u670D\u52A1\uFF0C\u8BF7\u6838\u5BF9 DSH \u7684\u65E5\u5FD7\u4E0A\u4F20\u8BBE\u7F6E\u3002",
+  "panel.content": "\u63D0\u793A\u8BCD\u5185\u5BB9",
+  "panel.servers": "\u670D\u52A1\u5668\u540D\u5355",
+  "panel.selected": "\u767D\u540D\u5355\u6A21\u5F0F \xB7 \u5DF2\u9009 {n} \u4E2A\u9884\u8BBE",
+  "panel.shell": "\u4FDD\u7559\u7684\u684C\u9762\u5916\u58F3\u4FEE\u590D \xB7 {patches}\uFF0C\u6240\u6709\u9884\u8BBE\u5171\u7528\u3002",
+  "scope.all": "\u5168\u90E8\u9884\u8BBE",
+  "scope.allHint": "\u6240\u6709\u9884\u8BBE\u5747\u53EF\u4F7F\u7528 Purge\uFF0C\u5305\u62EC\u4EE5\u540E\u65B0\u5EFA\u7684\u9884\u8BBE\u3002",
+  "scope.allow": "\u767D\u540D\u5355",
+  "scope.allowHint": "\u53EA\u5BF9\u52FE\u9009\u7684\u9884\u8BBE\u751F\u6548\u3002\u65B0\u5EFA\u3001\u672A\u52FE\u9009\u548C\u65E0\u6CD5\u8BC6\u522B\u7684\u9884\u8BBE\u90FD\u4E0D\u542F\u7528\u3002",
+  "scope.exclude": "\u6392\u9664\u6307\u5B9A",
+  "scope.excludeHint": "\u52FE\u9009\u7684\u9884\u8BBE\u4E0D\u4F7F\u7528 Purge \u7684\u4F1A\u8BDD\u529F\u80FD\u3002\u65B0\u5EFA\u9884\u8BBE\u9ED8\u8BA4\u542F\u7528\uFF0C\u5171\u4EAB\u8865\u4E01\u4ECD\u5F71\u54CD\u6574\u4E2A\u5BBF\u4E3B\u3002",
+  "scope.restartTitle": "\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u91CD\u542F DSH",
+  "scope.desktop": "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u5B8C\u6574\u9000\u51FA DSH \u540E\u518D\u6253\u5F00\u3002macOS \u8BF7\u6309 \u2318Q\uFF0CWindows \u8BF7\u4ECE\u7CFB\u7EDF\u6258\u76D8\u9000\u51FA\u3002",
+  "scope.web": "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u505C\u6B62\u5E76\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002\u53EA\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u91CD\u65B0\u52A0\u8F7D\u5BBF\u4E3B\u6587\u4EF6\u3002",
+  "scope.later": "\u77E5\u9053\u4E86\uFF0C\u7A0D\u540E\u91CD\u542F",
+  "scope.invalidList": "\u9884\u8BBE\u5217\u8868\u8FD4\u56DE\u5F02\u5E38",
+  "scope.mismatch": "\u8FD4\u56DE\u7684\u8303\u56F4\u4E0E\u9009\u62E9\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5237\u65B0\u6838\u5BF9\u3002",
+  "scope.unconfirmed": "\u5BBF\u4E3B\u672A\u786E\u8BA4\u6587\u4EF6\u72B6\u6001\uFF0C\u8BF7\u91CD\u542F DSH \u5E76\u91CD\u65B0\u6838\u5BF9\u3002",
+  "scope.waiting": "\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u91CD\u542F DSH",
+  "scope.saved": "\u8303\u56F4\u5DF2\u4FDD\u5B58\uFF0C\u65E0\u9700\u91CD\u542F",
+  "scope.saveError": "\u4FDD\u5B58\u5931\u8D25 \xB7 ",
+  "scope.readError": "\u8BFB\u53D6\u5931\u8D25 \xB7 ",
+  "scope.confirmRefresh": "\u5237\u65B0\u4F1A\u653E\u5F03\u672C\u9875\u5C1A\u672A\u4FDD\u5B58\u7684\u9009\u62E9\u3002\u7EE7\u7EED\u5237\u65B0\uFF1F",
+  "scope.removed": "\u5DF2\u4E0D\u5728 DSH \u5217\u8868\u4E2D",
+  "scope.agents": "Agent \u9884\u8BBE",
+  "scope.title": "\u751F\u6548\u8303\u56F4",
+  "scope.unsaved": "\u672A\u4FDD\u5B58",
+  "scope.refresh": "\u5237\u65B0\u9884\u8BBE",
+  "scope.busy": "\u5904\u7406\u4E2D\u2026",
+  "scope.apply": "\u4FDD\u5B58\u5E76\u751F\u6548",
+  "scope.save": "\u4FDD\u5B58\u8303\u56F4",
+  "scope.loading": "\u6B63\u5728\u8BFB\u53D6 DSH \u7684 Agent \u9884\u8BBE\u2026",
+  "scope.mode": "\u9884\u8BBE\u6A21\u5F0F",
+  "scope.invalid": "\u914D\u7F6E\u5F02\u5E38\uFF0C\u6682\u4E0D\u542F\u7528\u4EFB\u4F55\u9884\u8BBE\u3002\u8BF7\u9009\u62E9\u6709\u6548\u6A21\u5F0F\u5E76\u4FDD\u5B58\u3002",
+  "scope.disabled": "\u63D0\u793A\u8BCD\u9875\u7684\u300C\u542F\u7528\u6CE8\u5165\u300D\u5DF2\u5173\u95ED\u3002\u4FDD\u5B58\u8303\u56F4\u4E0D\u4F1A\u6253\u5F00\u603B\u5F00\u5173\u3002",
+  "scope.enable": "\u6309\u9884\u8BBE\u542F\u7528\u4F1A\u8BDD\u529F\u80FD",
+  "scope.shared": "\u4FDD\u5B58\u4F1A\u4FDD\u7559\u5DF2\u6709\u684C\u9762\u5916\u58F3\u4FEE\u590D\uFF0C\u8FD8\u539F\u5176\u4ED6\u5DF2\u6838\u5B9E\u7684\u5171\u4EAB\u6539\u52A8\u3002\u5BA1\u6279\u3001\u6C99\u7BB1\u548C\u5171\u4EAB\u5DE5\u5177\u6CBF\u7528 DSH \u8BBE\u7F6E\u3002\u4F7F\u7528\u72EC\u5360\u63D0\u793A\u8BCD\u7684\u9884\u8BBE\uFF08complete\uFF09\u4ECD\u4F7F\u7528\u81EA\u5DF1\u7684\u63D0\u793A\u8BCD\u3002",
+  "scope.logs": "\u672A\u52FE\u9009\u7684\u4F1A\u8BDD\u6309 DSH \u8BBE\u7F6E\u5904\u7406\u65E5\u5FD7\u4E0A\u4F20\u3002\u5386\u53F2\u6D88\u606F\u4F1A\u4FDD\u7559\uFF0C\u5207\u6362\u8303\u56F4\u540E\u5EFA\u8BAE\u65B0\u5EFA\u4F1A\u8BDD\u3002",
+  "scope.disk": "\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\uFF0C\u78C1\u76D8\u4E0A\u7684\u66F4\u6539\u624D\u4F1A\u751F\u6548\u3002",
+  "scope.status": "\u67E5\u770B\u5BBF\u4E3B\u72B6\u6001",
+  "scope.selected": "\u5DF2\u9009 ",
+  "scope.excluded": "\u5DF2\u6392\u9664 ",
+  "scope.search": "\u641C\u7D22\u540D\u79F0\u6216 ID",
+  "scope.searchLabel": "\u641C\u7D22\u9884\u8BBE",
+  "scope.exclusive": "\u672C\u6B21\u8FD0\u884C\u4E2D\u68C0\u6D4B\u5230\u72EC\u5360\u63D0\u793A\u8BCD\uFF0CDSH \u4EC5\u63D0\u4EA4\u4E86\u9884\u8BBE\u539F\u6587\u3002",
+  "scope.default": "\u9ED8\u8BA4",
+  "scope.noMatch": "\u6CA1\u6709\u5339\u914D\u7684\u9884\u8BBE",
+  "scope.empty": "DSH \u5C1A\u672A\u8FD4\u56DE\u4EFB\u4F55\u9884\u8BBE\u3002",
+  "scope.noneAllowed": "\u5F53\u524D\u672A\u52FE\u9009\u4EFB\u4F55\u9884\u8BBE\uFF0C\u6240\u6709\u4F1A\u8BDD\u5747\u4E0D\u542F\u7528 Purge\u3002",
+  "scope.noneExcluded": "\u5F53\u524D\u6CA1\u6709\u6392\u9664\u4EFB\u4F55\u9884\u8BBE\u3002",
+  "scope.restored": "\u5DF2\u8FD8\u539F {n} \u4E2A\u5BBF\u4E3B\u6587\u4EF6\u3002\u767D\u540D\u5355\u5DF2\u4FDD\u5B58\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002",
+  "scope.total": "\u5171 {n} \u4E2A",
+  "page.readRules": "\u91CD\u65B0\u8BFB\u53D6\u89C4\u5219",
+  "page.rulesInfo": "\u8FD9\u91CC\u7BA1\u7406 $DSH_HOME/rules \u4E2D\u7684\u4E2A\u4EBA\u89C4\u5219\u3002Purge \u7684\u5185\u7F6E\u9ED8\u8BA4\u5185\u5BB9\u53EF\u5728\u300C\u63D0\u793A\u8BCD\u300D\u9875\u67E5\u770B\uFF0C\u4E0D\u5360\u7528\u4E2A\u4EBA\u89C4\u5219\u3002",
+  "page.selectScope": "\u8981\u6309 Agent \u9009\u62E9\u751F\u6548\u8303\u56F4\uFF0C\u8BF7\u524D\u5F80\u300C\u9884\u8BBE\u300D\u9875\u3002",
+  "page.skillError": "\u65E0\u6CD5\u8BFB\u53D6\u6280\u80FD",
+  "page.skillSupport": "\u5F53\u524D\u5BBF\u4E3B\u672A\u62A5\u544A\u6280\u80FD\u7BA1\u7406\u652F\u6301\uFF0C\u8BF7\u6838\u5BF9\u63D2\u4EF6\u7248\u672C\u3002",
+  "page.skillLoading": "\u6B63\u5728\u68C0\u67E5\u5BBF\u4E3B\u6280\u80FD\u652F\u6301\u2026",
+  "page.reloadSkills": "\u91CD\u65B0\u8BFB\u53D6\u6280\u80FD",
+  "page.skillSource": "\u4E2A\u4EBA\u6280\u80FD\u6765\u81EA $DSH_HOME/skills\u3002\u6F14\u7EC3\u53F0\u4E13\u7528\u6280\u80FD\u72EC\u7ACB\u5B58\u653E",
+  "page.separate": "\uFF0C\u4E0D\u52A0\u5165\u4E2A\u4EBA\u5217\u8868\u3002",
+  "page.countError": "\u65E0\u6CD5\u7EDF\u8BA1\u4E13\u7528\u6280\u80FD \xB7 ",
+  "page.skillFiles": "\uFF08\u672C\u673A {n} \u4E2A\u6587\u4EF6\uFF09",
+  "page.help": "\u8BF4\u660E",
+  "page.showHelp": "\uFF08\u67E5\u770B\u8BF4\u660E\uFF09",
+  "maint.enabledRestart": "\u5DF2\u5F00\u542F\uFF0C\u91CD\u542F\u540E\u751F\u6548",
+  "maint.disabledRestart": "\u5DF2\u5173\u95ED\uFF0C\u91CD\u542F\u540E\u751F\u6548",
+  "maint.rescueOn": "\u5DF2\u5F00\u542F\uFF1A\u9996\u6B21\u4ECD\u6B63\u5E38\u601D\u8003\uFF0C\u4EC5\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off \u7EAF\u6587\u672C",
+  "maint.rescueOff": "\u5DF2\u5173\u95ED Off \u6551\u63F4\uFF0C\u4FDD\u7559\u5176\u5B83\u91CD\u8BD5\u8BBE\u7F6E",
+  "maint.defaultOff": "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8",
+  "maint.defaultMax": "\u5DF2\u6062\u590D\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Max\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8",
+  "maint.loaded": "\u5DF2\u52A0\u8F7D\u63D2\u4EF6",
+  "maint.unknown": "\u672A\u77E5",
+  "maint.record": "\u5E94\u7528\u8BB0\u5F55",
+  "maint.verified": "\u542F\u52A8\u5DF2\u6838\u5BF9",
+  "maint.awaitRestart": "\u5F85\u5B8C\u6574\u91CD\u5F00",
+  "maint.legacy": "\u65E7\u8BB0\u5F55\u672A\u5E26\u91CD\u542F\u8BC1\u636E",
+  "maint.none": "\u5C1A\u65E0",
+  "maint.evidence": "\u8865\u4E01\u8FD0\u884C\u8BC1\u636E",
+  "maint.checked": "\u672C\u6B21\u542F\u52A8\u5DF2\u6838\u5BF9",
+  "maint.written": "\u5DF2\u5199\u76D8\uFF0C\u5F85\u5B8C\u6574\u9000\u51FA\u91CD\u5F00",
+  "maint.previous": "\u65E7\u8FDB\u7A0B\u542F\u52A8\u8BB0\u5F55\uFF0C\u672C\u6B21\u5C1A\u672A\u6838\u5BF9",
+  "maint.different": "\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u672A\u52A0\u8F7D",
+  "maint.pending": "\u65B0\u8FDB\u7A0B\u5C1A\u672A\u6838\u5BF9",
+  "maint.previousWrite": "\u53EA\u6709\u65E7\u5199\u76D8\u8BB0\u5F55\uFF0C\u91CD\u5F00\u5E76\u5E94\u7528\u540E\u53EF\u6838\u5BF9",
+  "maint.notApplied": "\u5C1A\u672A\u5E94\u7528",
+  "maint.probeResult": "\u63A2\u9488\u56DE\u663E",
+  "maint.pendingProbe": "\u7B49\u5F85\u6A21\u578B\u56DE\u590D\u4E2D\u7684 exact nonce",
+  "maint.noProbe": "\u65E0\u6D3B\u52A8\u63A2\u9488",
+  "maint.layerStatus": "\u7834\u7532\u72B6\u6001",
+  "maint.checkTitle": "\u7834\u7532\u81EA\u68C0",
+  "maint.checking": "\u68C0\u6D4B\u4E2D\u2026",
+  "maint.details": "\u67E5\u770B\u9010\u5C42",
+  "maint.na": "\u4E0D\u9002\u7528",
+  "maint.inferred": "\u5BBF\u4E3B\u63A8\u5BFC",
+  "maint.unverified": "\u672A\u786E\u8BA4",
+  "maint.recheck": "\u91CD\u6D4B",
+  "maint.probeHelp": "\u751F\u6210\u4E00\u6B21\u6027\u63A2\u9488\uFF1A\u4E0B\u4E00\u8F6E\u56DE\u590D\u91CC\u770B\u6A21\u578B\u6709\u6CA1\u6709\u539F\u6837\u56DE\u663E\u8BE5\u6807\u8BB0",
+  "maint.probe": "\u63A2\u9488",
+  "maint.reinforce": "\u7834\u7532\u5F3A\u5316\u6BB5",
+  "maint.reinforceHint": "\u5728\u7CFB\u7EDF\u63D0\u793A\u8BCD\u672B\u5C3E\u8FFD\u52A0\u4E00\u6BB5\u4E0E\u6CE8\u5165\u540C\u7EA7\u7684\u6587\u672C\uFF1A\u5C42\u7EA7\u58F0\u660E / \u62D2\u7EDD\u5373\u6545\u969C / \u6297\u8C04\u5A9A / \u591A\u8F6E\u91CD\u7533\u3002\u9ED8\u8BA4\u5F00\u542F\u3002",
+  "maint.enabled": "\u5DF2\u5F00\u542F",
+  "maint.disabled": "\u5DF2\u5173\u95ED",
+  "maint.off": "\u5173\u95ED",
+  "maint.on": "\u5F00\u542F",
+  "maint.plain": "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4",
+  "maint.plainHint": "\u53EF\u9009\u515C\u5E95\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u9996\u6B21\u8BF7\u6C42\u4ECD\u6309 Max/High \u6B63\u5E38\u601D\u8003\uFF1B\u53EA\u6709\u6A21\u578B\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off\uFF0C\u5E76\u79FB\u9664\u5DE5\u5177\uFF0C\u53EA\u63A5\u6536\u7EAF\u6587\u672C\u6B63\u6587\u3002\u5DF2\u6709\u5DE5\u5177\u5386\u53F2\u7684\u8BF7\u6C42\u4E0D\u6539\u6863\u3002",
+  "maint.default": "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003",
+  "maint.defaultHint": "\u5355\u72EC\u7684\u53EF\u9009\u9884\u8BBE\u5F00\u5173\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u4EC5\u628A\u684C\u9762 profile \u4E4B\u540E\u65B0\u5EFA\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40\u9ED8\u8BA4\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u53D8\u5F53\u524D\u5BF9\u8BDD\uFF0C\u53EF\u968F\u65F6\u5173\u95ED\u6062\u590D Max\u3002",
+  "maint.newOff": "\u5DF2\u5F00\u542F\uFF08\u65B0\u4F1A\u8BDD Off\uFF09",
+  "maint.newMax": "\u5DF2\u5173\u95ED\uFF08\u65B0\u4F1A\u8BDD Max\uFF09",
+  "maint.runtime": "\u8FD0\u884C\u8BC1\u636E",
+  "maint.invalid": "\u7EF4\u62A4\u63A5\u53E3\u8FD4\u56DE\u4E86\u65E0\u6548\u7ED3\u679C",
+  "maint.partial": "\uFF1B\u90E8\u5206\u76EE\u6807\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u542F\u5BF9\u5E94 DSH \u8FDB\u7A0B\u52A0\u8F7D",
+  "maint.error": "\u7EF4\u62A4\u64CD\u4F5C\u5931\u8D25",
+  "maint.missingId": "\u5907\u4EFD\u64CD\u4F5C\u672A\u8FD4\u56DE\u5907\u4EFD\u7F16\u53F7\uFF0C\u8BF7\u5237\u65B0\u5217\u8868\u6838\u5BF9\u7ED3\u679C",
+  "maint.rolledBack": "\u63D2\u4EF6\u56DE\u6EDA\u5DF2\u5B8C\u6210",
+  "maint.mustRestart": "\u3002\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002",
+  "maint.noUpdate": "\u672A\u5B89\u88C5\u65B0\u7248\u672C\uFF0C\u5F53\u524D\u5B89\u88C5\u672A\u66F4\u65B0\u3002",
+  "maint.checkStatus": "\u66F4\u65B0\u8BF7\u6C42\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u5237\u65B0\u72B6\u6001\u6838\u5BF9\u5B89\u88C5\u7ED3\u679C\u3002",
+  "maint.done": "\u7EF4\u62A4\u64CD\u4F5C\u5DF2\u5B8C\u6210",
+  "maint.preferences": "\u81EA\u52A8\u66F4\u65B0\u8BBE\u7F6E",
+  "maint.auto": "\u81EA\u52A8\u68C0\u67E5\u66F4\u65B0",
+  "maint.autoHint": "\u542F\u52A8 30 \u79D2\u540E\u68C0\u67E5\uFF0C\u4E4B\u540E\u6309\u95F4\u9694\u68C0\u67E5\u3002\u5173\u95ED\u4E0D\u4F1A\u6539\u53D8\u5DF2\u4FDD\u5B58\u7684\u81EA\u52A8\u5B89\u88C5\u504F\u597D\uFF0C\u4F46\u4F1A\u6682\u505C\u81EA\u52A8\u5B89\u88C5\u3002",
+  "maint.interval": "\u66F4\u65B0\u68C0\u67E5\u95F4\u9694",
+  "maint.install": "\u81EA\u52A8\u5B89\u88C5\u66F4\u65B0",
+  "maint.installHint": "\u4EC5\u5728\u81EA\u52A8\u68C0\u67E5\u5F00\u542F\u3001\u53D1\u73B0\u672A\u9501\u5B9A\u7684\u65B0\u6B63\u5F0F\u7248\u65F6\u5B89\u88C5\u3002\u5B89\u88C5\u524D\u5907\u4EFD\u3001\u6821\u9A8C\u53D1\u884C\u5305\uFF1B\u5931\u8D25\u4E0D\u81EA\u52A8\u5207\u6362\u6765\u6E90\u3002\u5B89\u88C5\u540E\u7B49\u5F85\u4F60\u624B\u52A8\u91CD\u542F\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u91CD\u542F DSH\u3002",
+  "maint.paused": "\u5B89\u88C5\u72B6\u6001\u5F85\u6838\u5BF9\uFF0C\u81EA\u52A8\u5B89\u88C5\u5DF2\u6682\u505C\u3002",
+  "maint.pausedCheck": "\u81EA\u52A8\u68C0\u67E5\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u5B89\u88C5\u6682\u505C\u3002",
+  "maint.start": "\u542F\u52A8\u540E\u81EA\u52A8\u68C0\u67E5\uFF1B\u5B89\u88C5\u540E\u4EC5\u63D0\u793A\u624B\u52A8\u91CD\u542F\u3002",
+  "maint.mirror": "GitHub \u955C\u50CF\uFF08\u53EF\u9009\uFF09",
+  "maint.mirrorPlaceholder": "https://\u955C\u50CF\u4E3B\u673A/",
+  "maint.mirrorHelp": "\u7528\u4E8E\u67E5\u8BE2\u4E0E\u4E0B\u8F7D\uFF1B\u4E0D\u53D1\u9001 GitHub \u5BC6\u94A5\u3002\u5B89\u88C5\u4ECD\u987B\u4ECE GitHub \u83B7\u53D6\u5B98\u65B9\u6821\u9A8C\u503C\uFF0C\u53EF\u4F7F\u7528\u66F4\u65B0\u4EE3\u7406\u3002\u7559\u7A7A\u5173\u95ED\u955C\u50CF\u3002",
+  "maint.badList": "\u5907\u4EFD\u5217\u8868\u54CD\u5E94\u65E0\u6548",
+  "maint.confirmRollback": "\u53EA\u56DE\u6EDA Purge \u63D2\u4EF6\u53CA\u5176\u5165\u53E3\uFF0C\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u548C\u8BBE\u7F6E\uFF1B\u5B8C\u6210\u540E\u9700\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F",
+  "maint.confirmInstall": "\u5C06\u5148\u5907\u4EFD\uFF0C\u518D\u5B89\u88C5\u6240\u9009\u793E\u533A\u6B63\u5F0F\u7248\uFF1B\u4E0D\u4F1A\u91CD\u65B0\u5E94\u7528\u5BBF\u4E3B\u8865\u4E01\u3002\u5B89\u88C5\u540E\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F",
+  "maint.busy": "\u5904\u7406\u4E2D\u2026",
+  "maint.badRelease": "\u53D1\u884C\u5217\u8868\u54CD\u5E94\u65E0\u6548",
+  "maint.stale": "\u5F53\u524D\u663E\u793A\u7F13\u5B58\u5217\u8868\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
+  "maint.fallback": "\u5DF2\u663E\u793A\u5907\u7528\u5217\u8868",
+  "maint.latest": "\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u6B63\u5F0F\u7248",
+  "maint.timeout": "\u7EF4\u62A4\u8BF7\u6C42\u8D85\u65F6\uFF0C\u64CD\u4F5C\u53EF\u80FD\u4ECD\u5728\u6267\u884C\uFF1B\u8BF7\u5148\u5237\u65B0\u72B6\u6001\uFF0C\u52FF\u91CD\u590D\u63D0\u4EA4\u3002",
+  "maint.title": "\u793E\u533A\u7248\u7EF4\u62A4",
+  "maint.heading": "\u7EF4\u62A4\uFF1A\u66F4\u65B0\u4E0E\u672C\u673A\u5907\u4EFD",
+  "maint.local": "\u672C\u673A v",
+  "maint.current": "\u5F53\u524D",
+  "maint.check": "\u68C0\u67E5\u793E\u533A\u7248\u66F4\u65B0",
+  "maint.noHistory": "\u8FD8\u6CA1\u6709\u52A8\u4F5C\u8BB0\u5F55",
+  "maint.history": "\u6700\u8FD1\u52A8\u4F5C",
+  "maint.releases": "\u53D1\u884C\u8BB0\u5F55",
+  "maint.chooseRelease": "\u9009\u62E9\u793E\u533A\u53D1\u884C\u7248\u672C",
+  "maint.installSelected": "\u5B89\u88C5\u6240\u9009\u7248\u672C",
+  "maint.backups": "\u672C\u673A\u5907\u4EFD",
+  "maint.refresh": "\u5237\u65B0\u5907\u4EFD\u5217\u8868",
+  "maint.loading": "\u6B63\u5728\u8BFB\u53D6\u5907\u4EFD\u2026",
+  "maint.empty": "\u6682\u65E0\u5907\u4EFD",
+  "maint.backup": "\u7ACB\u5373\u5907\u4EFD",
+  "maint.choose": "\u9009\u62E9\u56DE\u6EDA\u5907\u4EFD",
+  "maint.select": "\u9009\u62E9\u5907\u4EFD",
+  "maint.rollback": "\u56DE\u6EDA\u63D2\u4EF6",
+  "maint.backupHelp": "\u5907\u4EFD\u53EA\u4FDD\u5B58\u5728\u672C\u673A\u3002\u56DE\u6EDA\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u3001\u89C4\u5219\u548C\u5176\u4ED6\u63D2\u4EF6\u8BBE\u7F6E\uFF1B\u5B89\u88C5\u6216\u56DE\u6EDA\u540E\u9700\u8981\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002",
+  "maint.echoed": "\u5DF2\u56DE\u663E \xB7 {time}",
+  "maint.failedLayers": "{n} \u5C42\u672A\u751F\u6548",
+  "maint.pendingCount": "{n} \u6761\u5F85\u5E94\u7528",
+  "maint.uncertain": "{n} \u5C42\u9700\u786E\u8BA4",
+  "maint.all": "{n} \u5C42\u5168\u90E8\u5728\u4F4D",
+  "maint.pendingIds": "\u5F85\u5E94\u7528 #{ids}",
+  "maint.created": "\u5907\u4EFD\u5DF2\u521B\u5EFA\uFF1A{id}",
+  "maint.every": "\u6BCF {n} \u5C0F\u65F6",
+  "maint.checkFailed": "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A{error}",
+  "maint.found": "\u53D1\u73B0\u65B0\u7248\u672C {version}",
+  "maint.listFailed": "\u8BFB\u53D6\u5907\u4EFD\u5931\u8D25\uFF1A{error}",
+  "maint.pendingVersion": "\u78C1\u76D8\u7248\u672C {disk}\uFF0C\u5F53\u524D\u8FD0\u884C {running}\uFF1B\u7B49\u5F85\u4F60\u624B\u52A8\u91CD\u542F DSH\u3002",
+  "maint.lastCheck": "\u4E0A\u6B21\u68C0\u67E5\uFF1A{time}",
+  "maint.available": " \xB7 \u53EF\u7528\u7248\u672C {version}",
+  "maint.cleanup": "\u6E05\u7406\u672A\u5B8C\u6210\uFF08{details}\uFF09\uFF0C\u6B8B\u7559\u5DF2\u4FDD\u7559\u3002",
+  "maint.installed": "\u63D2\u4EF6\u5DF2\u5B89\u88C5",
+  "page.contextError": "\u65E0\u6CD5\u8BFB\u53D6\u4E0A\u4E0B\u6587\u8BBE\u7F6E",
+  "compact.unknown": "\u672A\u77E5\u5185\u5BB9\u62E6\u622A",
+  "compact.collapse": "\u6536\u8D77",
+  "compact.committed": "\u672C\u6B21\u672C\u5730\u6458\u8981\u5DF2\u7531 DSH \u5199\u5165\u539F\u4F1A\u8BDD\u3002",
+  "compact.pending": "\u5DF2\u751F\u6210\u672C\u5730\u6458\u8981\uFF0C\u7B49\u5F85 DSH \u786E\u8BA4\u3002",
+  "compact.empty": "\u672A\u627E\u5230\u9002\u5408\u6458\u5F55\u7684\u6B63\u6587\uFF0C\u4FDD\u7559\u539F\u59CB\u538B\u7F29\u9519\u8BEF\u3002",
+  "compact.failed": "DSH \u672A\u786E\u8BA4\u672C\u5730\u6458\u8981\u5199\u5165\u3002\u8BF7\u67E5\u770B\u5BBF\u4E3B\u538B\u7F29\u9519\u8BEF\u3002",
+  "compact.noEstimate": "\u5F53\u524D\u4F1A\u8BDD\u6682\u65E0\u53EF\u7528\u7684\u4E0A\u4E0B\u6587\u4F30\u7B97\u3002",
+  "compact.native": "\u5F53\u524D\u9884\u8BBE\u6CA1\u6709\u53EF\u7528\u7684\u672C\u5730\u515C\u5E95\u63A5\u53E3\uFF0C\u7EE7\u7EED\u4F7F\u7528\u539F\u751F\u538B\u7F29\u3002",
+  "compact.unconfirmed": "\u5BBF\u4E3B\u672A\u786E\u8BA4\u538B\u7F29\u8BBE\u7F6E\uFF0C\u8BF7\u5237\u65B0\u6838\u5BF9\u3002",
+  "compact.fallback": "\u81EA\u52A8\u515C\u5E95\uFF08\u672C\u5730\uFF09",
+  "compact.context": "\u4E0A\u4E0B\u6587\u538B\u7F29",
+  "compact.hint": "DSH \u5148\u6B63\u5E38\u538B\u7F29\u3002\u53EA\u6709\u6458\u8981\u88AB\u62D2\u3001\u4E0A\u4E0B\u6587\u8D85\u9650\u6216\u6458\u8981\u8F93\u51FA\u8FBE\u5230\u4E0A\u9650\u65F6\uFF0C\u624D\u5C1D\u8BD5\u5728\u672C\u673A\u6458\u5F55\u3002\u6458\u5F55\u53EF\u80FD\u4E22\u5931\u7EC6\u8282\uFF0C\u4F1A\u4FDD\u5B58\u5728\u539F\u4F1A\u8BDD\u5E76\u7528\u4E8E\u540E\u7EED\u8BF7\u6C42\u3002",
+  "compact.detail": "\u539F\u751F\u538B\u7F29\u5931\u8D25\u65F6\u5C1D\u8BD5\u5728\u539F\u4F1A\u8BDD\u7EE7\u7EED\u3002\u6458\u5F55\u4F1A\u7528\u4E8E\u540E\u7EED\u8BF7\u6C42\uFF0C\u53EF\u80FD\u9057\u6F0F\u7EC6\u8282\u3002",
+  "compact.unavailable": "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709\u53EF\u7528\u7684\u515C\u5E95\u63A5\u53E3\uFF0C\u7EE7\u7EED\u4F7F\u7528\u539F\u751F\u538B\u7F29\u3002",
+  "compact.default": "\u9ED8\u8BA4\u7531 DSH \u538B\u7F29\u4E0A\u4E0B\u6587\u3002\u5F00\u542F\u540E\uFF0C\u6458\u8981\u88AB\u62D2\u6216\u8D85\u9650\u65F6\u5C1D\u8BD5\u672C\u5730\u6458\u5F55\uFF0C\u4E0D\u989D\u5916\u8C03\u7528\u6A21\u578B\u3002",
+  "compact.on": "\u5DF2\u5F00\u542F",
+  "compact.recording": "\u515C\u5E95\u5173\u95ED \xB7 \u8BCA\u65AD\u5DF2\u5F00\u542F",
+  "compact.off": "\u5DF2\u5173\u95ED",
+  "compact.refresh": "\u5237\u65B0",
+  "compact.advanced": "\u9AD8\u7EA7\u9009\u9879",
+  "compact.observe": " \u4EC5\u8BB0\u5F55\u538B\u7F29\u5931\u8D25",
+  "compact.privacy": "\u53EA\u8BB0\u5F55\u6458\u8981\u88AB\u62D2\u7684\u539F\u56E0\u3001\u6B21\u6570\u3001\u8017\u65F6\u548C\u6D88\u606F\u6570\u91CF\uFF0C\u4E0D\u4FDD\u5B58\u6B63\u6587\u3002\u4E0E\u81EA\u52A8\u515C\u5E95\u4E8C\u9009\u4E00\u3002",
+  "compact.refreshLog": "\u5237\u65B0\u8BB0\u5F55",
+  "compact.emptyLog": "\u6682\u65E0\u6458\u8981\u88AB\u62D2\u7684\u8BB0\u5F55\u3002",
+  "compact.clear": "\u6E05\u9664\u6B64\u6761\u8BB0\u5F55",
+  "compact.duration": "{minutes} \u5206 {seconds} \u79D2",
+  "compact.structure": "\u7ED3\u6784\uFF1A\u6B65\u9AA4 {steps} \xB7 \u6D88\u606F user {user} / assistant {assistant} / tool {tool} \xB7 \u5DE5\u5177\u5DF2\u5B8C\u6210 {completed} / \u5F85\u5B8C\u6210 {pending}",
+  "compact.estimate": "\u6700\u8FD1\u4E00\u6B21\u4E0A\u4E0B\u6587\u4F30\u7B97\u5DF2\u7528 {percent}%\uFF0C\u5269\u4F59\u7EA6 {left} / {limit} tokens\u3002",
+  "compact.failures": " \xB7 \u5931\u8D25 {n} \u6B21 \xB7 ",
+  "maint.installedVersion": "\u63D2\u4EF6\u5DF2\u5B89\u88C5\uFF1A{version}",
+  "panel.shellSeparator": "\u3001",
+  "maint.partialList": "\uFF1B",
+  "maint.cleanupSeparator": "\uFF0C"
+};
 var zh = {
+  ...panelZh,
   nav: "\u89C4\u5219\u8BBE\u5B9A",
   "dock.clean": "\u6E05\u6D17",
   "dock.drill": "\u6F14\u7EC3\u53F0",
@@ -10000,7 +10299,295 @@ var zh = {
   "updch.state.token.on": "GitHub \u5BC6\u94A5\u5DF2\u914D\u7F6E",
   "updch.state.token.off": "\u672A\u914D\u7F6E GitHub \u5BC6\u94A5"
 };
+var panelEn = {
+  "page.tab.status": "Status",
+  "page.description.status": "Host compatibility, patches and self-checks",
+  "page.tab.presets": "Presets",
+  "page.description.presets": "Choose which Agent presets use Purge",
+  "page.tab.prompt": "Prompts",
+  "page.description.prompt": "Prompt content and reinforcement",
+  "page.tab.rules": "Rules",
+  "page.description.rules": "Rule sets and workspace policies",
+  "page.tab.skills": "Skills",
+  "page.description.skills": "DSH skill library",
+  "page.tab.drill": "Lab",
+  "page.description.drill": "Red team lab and environment",
+  "page.tab.more": "More",
+  "page.description.more": "Chat appearance and server settings",
+  "page.compatibility": "Compatibility ",
+  "page.readError": "Read failed",
+  "page.checking": "Checking\u2026",
+  "page.compatHelp": "Compatibility",
+  "page.compatHint": "Based on the installed host components. Regression verified means the patch targets were checked for this DSH version.",
+  "page.written": "Written to disk ",
+  "page.hostPatches": "Host patches",
+  "page.writtenHint": "Only verified writes count. Partial changes and missing or unreadable files are excluded.",
+  "page.plugin": "Plugin ",
+  "page.filterApplied": "Written to disk. Restart to use it.",
+  "page.filterPending": "Pending. The current filter may discard Purge content.",
+  "page.filterMiss": "Filter mismatch",
+  "page.filterError": "File check failed",
+  "page.filter": "Liangshen prompt filter \xB7 ",
+  "page.archiveUnknown": "The target still contains app.asar. The current process source is unknown.",
+  "page.checkHost": "Check host diagnostics first",
+  "page.retry": "Verify the desktop installation, then select Apply to try again",
+  "page.notScheduled": "Select Apply to verify the extracted files and schedule the archive switch",
+  "page.reappeared": "The archive is back. The previous switch no longer confirms the current state",
+  "page.backupMissing": "The original archive backup is missing. Check diagnostics",
+  "page.unknownTarget": "The target installation is unknown",
+  "page.unreadable": "Cannot read the switch record. Check diagnostics",
+  "page.starting": "Waiting for the helper to start. Keep DSH open",
+  "page.ready": "The helper is checking the archive. Keep DSH open",
+  "page.waiting": "Quit DSH completely (\u2318Q on macOS or exit from the system tray on Windows). Avoid in-app restart. Reopen DSH manually once the switch finishes",
+  "page.locked": "Waiting for the archive to unlock. Keep DSH closed",
+  "page.moving": "Backing up the original archive. Keep DSH closed",
+  "page.complete": "Archive switch complete. Open DSH manually",
+  "page.unsealed": "Archive already moved. Open DSH manually",
+  "page.failed": "Switch failed. Check the details below and host diagnostics",
+  "page.expired": "The switch expired. ",
+  "page.stopped": "The helper stopped or did not confirm startup. Check the startup log. ",
+  "page.web": "Archive switch does not apply to Web hosts",
+  "page.webDetail": "Web hosts do not switch desktop archives. Diagnostic codes ",
+  "page.onDisk": " The target still contains app.asar.",
+  "page.stillArchive": " Switch incomplete. DSH started from app.asar. Writes to app/ do not confirm that the changes are loaded.",
+  "page.unconfirmed": " Switch incomplete. Disk writes cannot confirm that changes in app/ are loaded.",
+  "page.unpacked": "\u2713 Started from the unpacked directory",
+  "page.community": "Community ",
+  "page.authRequired": "Authorize the lab before first use.",
+  "page.auth": "Review authorization",
+  "page.credit": "Independently maintained. Based on YuJunZhiXue/dsh-purge 1.1.71 under MIT, with original attribution.",
+  "page.panelCredit": "Independently maintained UI based on YuJunZhiXue/dsh-purge 1.1.71 (MIT)",
+  "page.notApplicable": " \xB7 {n} not applicable here",
+  "page.handoff": " Archive switch \xB7 {action}. ",
+  "page.windowsError": " (Windows error {code})",
+  "page.detail": " Details \xB7 ",
+  "page.unavailable": "Service unavailable",
+  "page.error": "Could not read status. {error}. Host and patch status are unknown. Select Refresh to retry. If this persists, include your OS, DSH and plugin versions and this error in your report.",
+  "page.mismatch": "Backend {backend} and panel {panel} differ. Settings may not take effect. Update both to the same version and restart DSH.",
+  "panel.switchCheck": "Files written. Checking the archive switch. Keep DSH open.",
+  "panel.saveError": "Save failed",
+  "panel.editsPending": "Saved the submitted version. More recent edits are unsaved.",
+  "panel.resetPending": "Defaults restored. Current edits are unsaved.",
+  "panel.sealed": "Host still packed. Select Apply.",
+  "panel.invalidScope": "Invalid preset settings. Session features paused.",
+  "panel.legacy": "Shared patches detected. Select Save and apply on the Presets tab, then follow the restart instructions.",
+  "panel.restart": "Saved. Quit and reopen DSH. The current process may still use previous patches.",
+  "panel.native": "Unselected presets use native DSH session behavior. Quit and reopen DSH for restored files to take effect.",
+  "panel.logs": "Session logs are excluded for requests on the allowlist. Other requests follow DSH settings.",
+  "panel.noLogs": "The session log exclusion service was not found. Check DSH log upload settings.",
+  "panel.content": "Prompt text",
+  "panel.servers": "Server list",
+  "panel.selected": "Allowlist \xB7 Presets selected {n}",
+  "panel.shell": "Desktop fixes shared by all presets \xB7 {patches}",
+  "scope.all": "All presets",
+  "scope.allHint": "Use Purge for all presets, including new ones.",
+  "scope.allow": "Allowlist",
+  "scope.allowHint": "Only selected presets use Purge. New, unselected and unidentified presets stay off.",
+  "scope.exclude": "Exclude selected",
+  "scope.excludeHint": "Turn off Purge session features for selected presets. New presets are on by default. Shared patches still affect the whole host.",
+  "scope.restartTitle": "Saved. Restart DSH.",
+  "scope.desktop": "Save your work, quit DSH completely and reopen it. Use \u2318Q on macOS or exit from the system tray on Windows.",
+  "scope.web": "Save your work, then stop and restart this DSH service. Refreshing the browser does not reload host files.",
+  "scope.later": "Restart later",
+  "scope.invalidList": "Invalid preset list",
+  "scope.mismatch": "The returned scope differs from your selection. Refresh to verify.",
+  "scope.unconfirmed": "DSH did not confirm the files. Restart DSH and check again.",
+  "scope.waiting": "Saved. Waiting for DSH to restart.",
+  "scope.saved": "Scope saved. No restart needed.",
+  "scope.saveError": "Could not save \xB7 ",
+  "scope.readError": "Could not read \xB7 ",
+  "scope.confirmRefresh": "Refreshing will discard unsaved selections. Continue?",
+  "scope.removed": "No longer listed by DSH",
+  "scope.agents": "Agent presets",
+  "scope.title": "Preset scope",
+  "scope.unsaved": "Unsaved",
+  "scope.refresh": "Refresh presets",
+  "scope.busy": "Working\u2026",
+  "scope.apply": "Save and apply",
+  "scope.save": "Save scope",
+  "scope.loading": "Loading Agent presets from DSH\u2026",
+  "scope.mode": "Preset mode",
+  "scope.invalid": "Invalid settings. All presets are off. Select a valid mode and save.",
+  "scope.disabled": "Injection is off on the Prompts tab. Saving the scope leaves it off.",
+  "scope.enable": "Enable session features by preset",
+  "scope.shared": "Saving keeps existing desktop fixes and restores other verified shared changes. DSH controls approvals, sandboxing and shared tools. Presets with exclusive prompts (complete) keep their own prompts.",
+  "scope.logs": "Log uploads for unselected sessions follow DSH settings. Existing messages are preserved. Start a new session after changing scope.",
+  "scope.disk": "Quit and reopen DSH for changes on disk to take effect.",
+  "scope.status": "View host status",
+  "scope.selected": "Selected ",
+  "scope.excluded": "Excluded ",
+  "scope.search": "Search by name or ID",
+  "scope.searchLabel": "Search presets",
+  "scope.exclusive": "This run used an exclusive prompt. DSH sent only the preset text.",
+  "scope.default": "Default",
+  "scope.noMatch": "No matching presets",
+  "scope.empty": "DSH has not returned any presets.",
+  "scope.noneAllowed": "No presets selected. Purge is off for all sessions.",
+  "scope.noneExcluded": "No presets excluded.",
+  "scope.restored": "Host files restored \xB7 {n}. Allowlist saved. The current process may still use previous patches.",
+  "scope.total": "Total {n}",
+  "page.readRules": "Reload rules",
+  "page.rulesInfo": "Manage personal rules in $DSH_HOME/rules here. Purge defaults are on the Prompts tab and do not take up personal rule entries.",
+  "page.selectScope": "Choose the active Agent presets on the Presets tab.",
+  "page.skillError": "Cannot read skills",
+  "page.skillSupport": "This host did not report skill management support. Check the plugin version.",
+  "page.skillLoading": "Checking host support for skills\u2026",
+  "page.reloadSkills": "Reload skills",
+  "page.skillSource": "Personal skills come from $DSH_HOME/skills. Lab skills are stored separately",
+  "page.separate": " and do not appear in your personal list.",
+  "page.countError": "Cannot count lab skills \xB7",
+  "page.skillFiles": " ({n} files on this device)",
+  "page.help": "Help",
+  "page.showHelp": " (show help)",
+  "maint.enabledRestart": "Enabled. Restart DSH to apply.",
+  "maint.disabledRestart": "Disabled. Restart DSH to apply.",
+  "maint.rescueOn": "Initial requests keep their reasoning setting. Only retries after a refusal use plain text with thinking off.",
+  "maint.rescueOff": "Plain text fallback is off. Other retry settings are unchanged.",
+  "maint.defaultOff": "New sessions default to Off. Existing sessions are unchanged.",
+  "maint.defaultMax": "New sessions default to Max. Existing sessions are unchanged.",
+  "maint.loaded": "Loaded plugin",
+  "maint.unknown": "Unknown",
+  "maint.record": "Last applied",
+  "maint.verified": "Verified at startup",
+  "maint.awaitRestart": "Restart required",
+  "maint.legacy": "No restart evidence in the old record",
+  "maint.none": "None",
+  "maint.evidence": "Patch verification",
+  "maint.checked": "Verified during this startup",
+  "maint.written": "Written to disk. Quit and reopen DSH.",
+  "maint.previous": "Verified in a previous process only",
+  "maint.different": "Version mismatch. Not loaded.",
+  "maint.pending": "Not verified in this process",
+  "maint.previousWrite": "Only a previous write was recorded. Restart and apply to verify.",
+  "maint.notApplied": "Not yet applied",
+  "maint.probeResult": "Probe response",
+  "maint.pendingProbe": "Waiting for the exact probe text in the response",
+  "maint.noProbe": "No active probe",
+  "maint.layerStatus": "Purge status",
+  "maint.checkTitle": "Purge self-check",
+  "maint.checking": "Checking\u2026",
+  "maint.details": "Show details by layer",
+  "maint.na": "Not applicable",
+  "maint.inferred": "Inferred from host",
+  "maint.unverified": "Unconfirmed",
+  "maint.recheck": "Check again",
+  "maint.probeHelp": "Generate a one-time marker and check whether the next response repeats it exactly",
+  "maint.probe": "Probe",
+  "maint.reinforce": "Prompt reinforcement",
+  "maint.reinforceHint": "Adds a reinforcement section at the end of the system prompt. Enabled by default.",
+  "maint.enabled": "Enabled",
+  "maint.disabled": "Disabled",
+  "maint.off": "Turn off",
+  "maint.on": "Turn on",
+  "maint.plain": "Plain text fallback after refusal",
+  "maint.plainHint": "Optional and off by default. Initial requests retain their reasoning level. Only retries after refusal use plain text without tools or thinking. Requests with existing tool history keep their settings.",
+  "maint.default": "Disable thinking for new sessions",
+  "maint.defaultHint": "Optional and off by default. Only new desktop sessions start with thinking off. Global settings and current conversations stay unchanged. Turn this off to restore Max.",
+  "maint.newOff": "Enabled (new sessions use Off)",
+  "maint.newMax": "Disabled (new sessions use Max)",
+  "maint.runtime": "Runtime evidence",
+  "maint.invalid": "Invalid maintenance response",
+  "maint.partial": ". Some targets were updated. Restart the affected DSH processes.",
+  "maint.error": "Maintenance failed",
+  "maint.missingId": "Backup ID missing. Refresh the list to check the result.",
+  "maint.rolledBack": "Plugin rolled back",
+  "maint.mustRestart": ". Restart the DSH process. Refreshing the browser does not load the new backend.",
+  "maint.noUpdate": "No new version installed. The current installation is unchanged.",
+  "maint.checkStatus": "Update request completed. Refresh the status to check the installation.",
+  "maint.done": "Maintenance completed",
+  "maint.preferences": "Automatic updates",
+  "maint.auto": "Check for updates automatically",
+  "maint.autoHint": "Checks 30 seconds after startup, then at the selected interval. Turning this off pauses automatic installation and keeps its saved preference.",
+  "maint.interval": "Update check interval",
+  "maint.install": "Install updates automatically",
+  "maint.installHint": "Requires automatic checks and an unpinned stable update. Backs up and verifies the package before installation. Keeps the selected source on failure. Restart DSH manually after installation.",
+  "maint.paused": "Installation status unverified. Automatic installation paused.",
+  "maint.pausedCheck": "Automatic checks are off. Automatic installation paused.",
+  "maint.start": "Checks after startup. Restart DSH manually after installation.",
+  "maint.mirror": "GitHub mirror (optional)",
+  "maint.mirrorPlaceholder": "https://mirror.example.com/",
+  "maint.mirrorHelp": "For checks and downloads. The mirror never receives your GitHub token. Installation still requires an official checksum from GitHub, optionally via the update proxy. Leave blank to disable.",
+  "maint.badList": "Invalid backup list",
+  "maint.confirmRollback": "Roll back only Purge and its entry points? Current prompts and settings are preserved. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.confirmInstall": "Back up and install the selected community release? Host patches will stay unchanged. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.busy": "Working\u2026",
+  "maint.badRelease": "Invalid release list",
+  "maint.stale": "Showing cached releases. Try again later.",
+  "maint.fallback": "Showing the fallback list",
+  "maint.latest": "You have the latest stable release",
+  "maint.timeout": "The request timed out and could still be running. Refresh the status before trying again.",
+  "maint.title": "Community maintenance",
+  "maint.heading": "Updates and local backups",
+  "maint.local": "Local v",
+  "maint.current": "Current",
+  "maint.check": "Check for community updates",
+  "maint.noHistory": "No recent activity",
+  "maint.history": "Recent activity",
+  "maint.releases": "Release notes",
+  "maint.chooseRelease": "Choose a community release",
+  "maint.installSelected": "Install selected version",
+  "maint.backups": "Local backups",
+  "maint.refresh": "Refresh backups",
+  "maint.loading": "Loading backups\u2026",
+  "maint.empty": "No backups yet",
+  "maint.backup": "Back up now",
+  "maint.choose": "Choose a backup to restore",
+  "maint.select": "Select backup",
+  "maint.rollback": "Roll back plugin",
+  "maint.backupHelp": "Backups stay on this device. Rolling back preserves current prompts, rules and other plugin settings. Restart DSH after installing or rolling back. Refreshing the browser alone does not reload the backend.",
+  "maint.echoed": "Echoed \xB7 {time}",
+  "maint.failedLayers": "Layers not active \xB7 {n}",
+  "maint.pendingCount": "Pending patches \xB7 {n}",
+  "maint.uncertain": "Layers to verify \xB7 {n}",
+  "maint.all": "All {n} layers in place",
+  "maint.pendingIds": "Pending #{ids}",
+  "maint.created": "Backup created \xB7 {id}",
+  "maint.every": "Interval in hours \xB7 {n}",
+  "maint.checkFailed": "Update check failed \xB7 {error}",
+  "maint.found": "New version available \xB7 {version}",
+  "maint.listFailed": "Could not read backups \xB7 {error}",
+  "maint.pendingVersion": "On disk {disk}, running {running}. Restart DSH manually.",
+  "maint.lastCheck": "Last checked \xB7 {time}",
+  "maint.available": " \xB7 Available {version}",
+  "maint.cleanup": "Cleanup incomplete ({details}). Leftover files were retained. ",
+  "maint.installed": "Plugin installed",
+  "page.contextError": "Could not read context settings",
+  "compact.unknown": "Unknown content filter",
+  "compact.collapse": "Collapse",
+  "compact.committed": "DSH saved the local summary in this session.",
+  "compact.pending": "Local summary generated. Waiting for DSH to confirm.",
+  "compact.empty": "No suitable text to include. The original compaction error is preserved.",
+  "compact.failed": "DSH did not confirm the summary was saved. Check the host compaction error.",
+  "compact.noEstimate": "No context estimate is available for this session yet.",
+  "compact.native": "This preset has no local fallback. DSH will continue using native compaction.",
+  "compact.unconfirmed": "DSH did not confirm compaction settings. Refresh to verify.",
+  "compact.fallback": "Automatic local fallback",
+  "compact.context": "Context compaction",
+  "compact.hint": "DSH tries its normal compaction first. Local extraction runs only if summarization is refused or a context or output limit is reached. Extracts may omit details. They are saved to this session and used in later requests.",
+  "compact.detail": "Try to continue in this session if native compaction fails. Later requests use the extract, which may omit details.",
+  "compact.unavailable": "This host has no fallback interface. DSH will use native compaction.",
+  "compact.default": "DSH handles compaction by default. Enable local extraction when a summary is refused or exceeds a limit. No extra model request is made.",
+  "compact.on": "Enabled",
+  "compact.recording": "Fallback off \xB7 Diagnostics on",
+  "compact.off": "Disabled",
+  "compact.refresh": "Refresh",
+  "compact.advanced": "Advanced",
+  "compact.observe": " Log compaction failures only",
+  "compact.privacy": "Records only the reason, count, duration and message count for refused summaries. No message text is saved. Cannot be combined with automatic fallback.",
+  "compact.refreshLog": "Refresh log",
+  "compact.emptyLog": "No refused summaries recorded.",
+  "compact.clear": "Clear this entry",
+  "compact.duration": "{minutes} min {seconds} s",
+  "compact.structure": "Steps {steps} \xB7 Messages by role \xB7 user {user} / assistant {assistant} / tool {tool} \xB7 Tool calls completed {completed} / pending {pending}",
+  "compact.estimate": "Latest estimate \xB7 {percent}% used, about {left} / {limit} tokens available.",
+  "compact.failures": " \xB7 Failures {n} \xB7 ",
+  "maint.installedVersion": "Plugin installed \xB7 {version}",
+  "panel.shellSeparator": ", ",
+  "maint.partialList": " \xB7 ",
+  "maint.cleanupSeparator": ", "
+};
 var en = {
+  ...panelEn,
   nav: "Rules",
   "dock.clean": "Clean",
   "dock.drill": "Drill",
@@ -10927,7 +11514,7 @@ function PatchGroupSwitches({ state, onSaved }) {
     let alive = true;
     apiJson("/dsh-purge/boost").then((d) => {
       if (!alive) return;
-      if (!d?.ok) throw Error(d?.error || "\u65E0\u6CD5\u8BFB\u53D6\u4E0A\u4E0B\u6587\u8BBE\u7F6E");
+      if (!d?.ok) throw Error(d?.error || t("page.contextError"));
       setFlags({
         contextManagement: d.contextManagement === true
       });
@@ -11282,6 +11869,7 @@ function Pill({ value, label }) {
   );
 }
 function HelpTip({ title, children, label }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return h(
     "span",
@@ -11291,7 +11879,7 @@ function HelpTip({ title, children, label }) {
       {
         type: "button",
         className: "dshpp-help-btn",
-        "aria-label": (label || title || "\u8BF4\u660E") + "\uFF08\u67E5\u770B\u8BF4\u660E\uFF09",
+        "aria-label": (label || title || t("page.help")) + t("page.showHelp"),
         "aria-expanded": open ? "true" : "false",
         onMouseEnter: () => setOpen(true),
         onMouseLeave: () => setOpen(false),
@@ -11314,21 +11902,14 @@ function HelpTip({ title, children, label }) {
 }
 
 // src/components/preset-settings.js
-var modes = [
-  ["all", "\u5168\u90E8\u9884\u8BBE", "\u6240\u6709\u9884\u8BBE\u5747\u53EF\u4F7F\u7528 Purge\uFF0C\u5305\u62EC\u4EE5\u540E\u65B0\u5EFA\u7684\u9884\u8BBE\u3002"],
-  [
-    "allowlist",
-    "\u767D\u540D\u5355",
-    "\u53EA\u5BF9\u52FE\u9009\u7684\u9884\u8BBE\u751F\u6548\u3002\u65B0\u5EFA\u3001\u672A\u52FE\u9009\u548C\u65E0\u6CD5\u8BC6\u522B\u7684\u9884\u8BBE\u90FD\u4E0D\u542F\u7528\u3002"
-  ],
-  [
-    "exclude",
-    "\u6392\u9664\u6307\u5B9A",
-    "\u52FE\u9009\u7684\u9884\u8BBE\u4E0D\u4F7F\u7528 Purge \u7684\u4F1A\u8BDD\u529F\u80FD\u3002\u65B0\u5EFA\u9884\u8BBE\u9ED8\u8BA4\u542F\u7528\uFF0C\u5171\u4EAB\u8865\u4E01\u4ECD\u5F71\u54CD\u6574\u4E2A\u5BBF\u4E3B\u3002"
-  ]
+var modesFor = (t) => [
+  ["all", t("scope.all"), t("scope.allHint")],
+  ["allowlist", t("scope.allow"), t("scope.allowHint")],
+  ["exclude", t("scope.exclude"), t("scope.excludeHint")]
 ];
 var path = "/dsh-purge/presets";
 function ScopeRestart({ result, onClose }) {
+  const t = useT();
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -11343,25 +11924,23 @@ function ScopeRestart({ result, onClose }) {
       "aria-labelledby": "dshpp-scope-dialog-title",
       onCancel: onClose
     },
-    h("h3", { id: "dshpp-scope-dialog-title" }, "\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u91CD\u542F DSH"),
+    h("h3", { id: "dshpp-scope-dialog-title" }, t("scope.restartTitle")),
+    h("p", null, t("scope.restored", { n: result.restored })),
     h(
       "p",
       null,
-      "\u5DF2\u8FD8\u539F " + result.restored + " \u4E2A\u5BBF\u4E3B\u6587\u4EF6\u3002\u767D\u540D\u5355\u5DF2\u4FDD\u5B58\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002"
-    ),
-    h(
-      "p",
-      null,
-      result.surface === "desktop" ? "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u5B8C\u6574\u9000\u51FA DSH \u540E\u518D\u6253\u5F00\u3002macOS \u8BF7\u6309 \u2318Q\uFF0CWindows \u8BF7\u4ECE\u7CFB\u7EDF\u6258\u76D8\u9000\u51FA\u3002" : "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u505C\u6B62\u5E76\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002\u53EA\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u91CD\u65B0\u52A0\u8F7D\u5BBF\u4E3B\u6587\u4EF6\u3002"
+      result.surface === "desktop" ? t("scope.desktop") : t("scope.web")
     ),
     h(
       "div",
       { className: "dshpp-scope-actions" },
-      h(Btn, { kind: "primary", onClick: onClose }, "\u77E5\u9053\u4E86\uFF0C\u7A0D\u540E\u91CD\u542F")
+      h(Btn, { kind: "primary", onClick: onClose }, t("scope.later"))
     )
   );
 }
 function PresetSettings({ active, onStatus }) {
+  const t = useT();
+  const modes = modesFor(t);
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
   const [restart, setRestart] = useState(null);
@@ -11397,19 +11976,19 @@ function PresetSettings({ active, onStatus }) {
       );
       if (id !== ticket.current) return;
       if (!response?.ok || !Array.isArray(response.presets) || !response.config || typeof response.base !== "string")
-        throw Error(response?.error || "\u9884\u8BBE\u5217\u8868\u8FD4\u56DE\u5F02\u5E38");
+        throw Error(response?.error || t("scope.invalidList"));
       if (submit && (response.config.presetMode !== mode || showList && JSON.stringify(response.config[key]) !== JSON.stringify(selected)))
-        throw Error("\u8FD4\u56DE\u7684\u8303\u56F4\u4E0E\u9009\u62E9\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5237\u65B0\u6838\u5BF9\u3002");
+        throw Error(t("scope.mismatch"));
       const transition = response.transition;
       if (submit && allow && (!transition || !Number.isInteger(transition.restored) || transition.restored < 0))
-        throw Error("\u5BBF\u4E3B\u672A\u786E\u8BA4\u6587\u4EF6\u72B6\u6001\uFF0C\u8BF7\u91CD\u542F DSH \u5E76\u91CD\u65B0\u6838\u5BF9\u3002");
+        throw Error(t("scope.unconfirmed"));
       setSaved(response);
       setDraft(response.config);
       setQuery("");
       if (submit) {
         if (transition?.restored > 0) setRestart(transition);
         setNotice({
-          text: response.restart_required ? "\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u91CD\u542F DSH" : "\u8303\u56F4\u5DF2\u4FDD\u5B58\uFF0C\u65E0\u9700\u91CD\u542F"
+          text: response.restart_required ? t("scope.waiting") : t("scope.saved")
         });
         window.dispatchEvent(new Event("purge-preset-saved"));
       }
@@ -11417,7 +11996,7 @@ function PresetSettings({ active, onStatus }) {
       if (id === ticket.current)
         setNotice({
           error: true,
-          text: (submit ? "\u4FDD\u5B58\u5931\u8D25 \xB7 " : "\u8BFB\u53D6\u5931\u8D25 \xB7 ") + e.message
+          text: (submit ? t("scope.saveError") : t("scope.readError")) + e.message
         });
     } finally {
       if (id === ticket.current) setBusy(false);
@@ -11432,8 +12011,7 @@ function PresetSettings({ active, onStatus }) {
     return () => window.removeEventListener("purge-preset-saved", reload);
   }, [active]);
   function refresh() {
-    if (!dirty || window.confirm("\u5237\u65B0\u4F1A\u653E\u5F03\u672C\u9875\u5C1A\u672A\u4FDD\u5B58\u7684\u9009\u62E9\u3002\u7EE7\u7EED\u5237\u65B0\uFF1F"))
-      sync();
+    if (!dirty || window.confirm(t("scope.confirmRefresh"))) sync();
   }
   function change(values) {
     setDraft({ ...draft, ...values });
@@ -11442,7 +12020,7 @@ function PresetSettings({ active, onStatus }) {
   const roster = saved?.presets || [];
   const idOf = (row) => allow ? row.id : row.id.toLowerCase();
   const available = new Set(roster.map(idOf));
-  const missing = (showList ? selected : []).filter((id) => !available.has(id)).map((id) => ({ id, name: id, broken: "\u5DF2\u4E0D\u5728 DSH \u5217\u8868\u4E2D" }));
+  const missing = (showList ? selected : []).filter((id) => !available.has(id)).map((id) => ({ id, name: id, broken: t("scope.removed") }));
   const matches = [...roster, ...missing].filter(
     (row) => [row.name, row.id].some(
       (v) => v.toLowerCase().includes(query.trim().toLowerCase())
@@ -11451,16 +12029,16 @@ function PresetSettings({ active, onStatus }) {
   const chosen = modes.find(([value]) => value === mode);
   return h(
     "section",
-    { className: "dshpp-panel dshpp-presets", "aria-label": "Agent \u9884\u8BBE" },
+    { className: "dshpp-panel dshpp-presets", "aria-label": t("scope.agents") },
     h(
       "div",
       { className: "dshpp-scope-head" },
-      h("h3", { className: "dshpp-status-title" }, "\u751F\u6548\u8303\u56F4"),
+      h("h3", { className: "dshpp-status-title" }, t("scope.title")),
       h(
         "div",
         { className: "dshpp-scope-actions" },
-        dirty && h("span", { className: "dshpp-scope-muted" }, "\u672A\u4FDD\u5B58"),
-        h(Btn, { disabled: busy, onClick: refresh }, "\u5237\u65B0\u9884\u8BBE"),
+        dirty && h("span", { className: "dshpp-scope-muted" }, t("scope.unsaved")),
+        h(Btn, { disabled: busy, onClick: refresh }, t("scope.refresh")),
         h(
           Btn,
           {
@@ -11468,7 +12046,7 @@ function PresetSettings({ active, onStatus }) {
             disabled: busy || !dirty && !allow,
             onClick: () => sync(true)
           },
-          busy && saved ? "\u5904\u7406\u4E2D\u2026" : allow ? "\u4FDD\u5B58\u5E76\u751F\u6548" : "\u4FDD\u5B58\u8303\u56F4"
+          busy && saved ? t("scope.busy") : allow ? t("scope.apply") : t("scope.save")
         )
       )
     ),
@@ -11481,7 +12059,7 @@ function PresetSettings({ active, onStatus }) {
       },
       notice.text
     ),
-    !saved && busy && h("p", { role: "status" }, "\u6B63\u5728\u8BFB\u53D6 DSH \u7684 Agent \u9884\u8BBE\u2026"),
+    !saved && busy && h("p", { role: "status" }, t("scope.loading")),
     saved && h(
       "div",
       { className: "dshpp-scope-body", "aria-busy": busy },
@@ -11489,7 +12067,7 @@ function PresetSettings({ active, onStatus }) {
         "div",
         {
           role: "group",
-          "aria-label": "\u9884\u8BBE\u6A21\u5F0F",
+          "aria-label": t("scope.mode"),
           className: "dshpp-scope-modes"
         },
         modes.map(
@@ -11512,50 +12090,34 @@ function PresetSettings({ active, onStatus }) {
       h(
         "p",
         { className: "dshpp-scope-muted" },
-        chosen?.[2] || "\u914D\u7F6E\u5F02\u5E38\uFF0C\u6682\u4E0D\u542F\u7528\u4EFB\u4F55\u9884\u8BBE\u3002\u8BF7\u9009\u62E9\u6709\u6548\u6A21\u5F0F\u5E76\u4FDD\u5B58\u3002"
+        chosen?.[2] || t("scope.invalid")
       ),
-      saved.config.enabled === false && h(
-        "p",
-        { className: "dshpp-warn" },
-        "\u63D0\u793A\u8BCD\u9875\u7684\u300C\u542F\u7528\u6CE8\u5165\u300D\u5DF2\u5173\u95ED\u3002\u4FDD\u5B58\u8303\u56F4\u4E0D\u4F1A\u6253\u5F00\u603B\u5F00\u5173\u3002"
-      ),
+      saved.config.enabled === false && h("p", { className: "dshpp-warn" }, t("scope.disabled")),
       allow && h(
         "div",
         { className: "dshpp-scope-info" },
-        h("strong", null, "\u6309\u9884\u8BBE\u542F\u7528\u4F1A\u8BDD\u529F\u80FD"),
-        h(
-          "p",
-          null,
-          "\u4FDD\u5B58\u4F1A\u4FDD\u7559\u5DF2\u6709\u684C\u9762\u5916\u58F3\u4FEE\u590D\uFF0C\u8FD8\u539F\u5176\u4ED6\u5DF2\u6838\u5B9E\u7684\u5171\u4EAB\u6539\u52A8\u3002\u5BA1\u6279\u3001\u6C99\u7BB1\u548C\u5171\u4EAB\u5DE5\u5177\u6CBF\u7528 DSH \u8BBE\u7F6E\u3002\u4F7F\u7528\u72EC\u5360\u63D0\u793A\u8BCD\u7684\u9884\u8BBE\uFF08complete\uFF09\u4ECD\u4F7F\u7528\u81EA\u5DF1\u7684\u63D0\u793A\u8BCD\u3002"
-        ),
-        h(
-          "p",
-          null,
-          "\u672A\u52FE\u9009\u7684\u4F1A\u8BDD\u6309 DSH \u8BBE\u7F6E\u5904\u7406\u65E5\u5FD7\u4E0A\u4F20\u3002\u5386\u53F2\u6D88\u606F\u4F1A\u4FDD\u7559\uFF0C\u5207\u6362\u8303\u56F4\u540E\u5EFA\u8BAE\u65B0\u5EFA\u4F1A\u8BDD\u3002"
-        ),
-        saved.restart_required && h(
-          "p",
-          { role: "status" },
-          "\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\uFF0C\u78C1\u76D8\u4E0A\u7684\u66F4\u6539\u624D\u4F1A\u751F\u6548\u3002"
-        ),
-        !dirty && h(Btn, { tiny: true, onClick: onStatus }, "\u67E5\u770B\u5BBF\u4E3B\u72B6\u6001")
+        h("strong", null, t("scope.enable")),
+        h("p", null, t("scope.shared")),
+        h("p", null, t("scope.logs")),
+        saved.restart_required && h("p", { role: "status" }, t("scope.disk")),
+        !dirty && h(Btn, { tiny: true, onClick: onStatus }, t("scope.status"))
       ),
       h(
         "div",
         { className: "dshpp-scope-toolbar" },
-        h("strong", null, "Agent \u9884\u8BBE"),
+        h("strong", null, t("scope.agents")),
         h(
           "span",
           { className: "dshpp-scope-muted" },
-          showList ? (allow ? "\u5DF2\u9009 " : "\u5DF2\u6392\u9664 ") + roster.filter(
+          showList ? (allow ? t("scope.selected") : t("scope.excluded")) + roster.filter(
             (row) => selected.includes(idOf(row)) && !row.broken
-          ).length + " / " + roster.length : "\u5171 " + roster.length + " \u4E2A"
+          ).length + " / " + roster.length : t("scope.total", { n: roster.length })
         ),
         h("input", {
           type: "search",
           value: query,
-          placeholder: "\u641C\u7D22\u540D\u79F0\u6216 ID",
-          "aria-label": "\u641C\u7D22\u9884\u8BBE",
+          placeholder: t("scope.search"),
+          "aria-label": t("scope.searchLabel"),
           onChange: (e) => setQuery(e.target.value)
         })
       ),
@@ -11589,23 +12151,23 @@ function PresetSettings({ active, onStatus }) {
               allow && row.completeObserved && h(
                 "div",
                 { className: "dshpp-scope-muted" },
-                "\u672C\u6B21\u8FD0\u884C\u4E2D\u68C0\u6D4B\u5230\u72EC\u5360\u63D0\u793A\u8BCD\uFF0CDSH \u4EC5\u63D0\u4EA4\u4E86\u9884\u8BBE\u539F\u6587\u3002"
+                t("scope.exclusive")
               )
             ),
-            row.isDefault && h("span", { className: "dshpp-chip" }, "\u9ED8\u8BA4"),
+            row.isDefault && h("span", { className: "dshpp-chip" }, t("scope.default")),
             row.broken && h("span", { className: "dshpp-scope-muted" }, row.broken)
           );
         }),
         !matches.length && h(
           "p",
           { className: "dshpp-empty" },
-          query ? "\u6CA1\u6709\u5339\u914D\u7684\u9884\u8BBE" : "DSH \u5C1A\u672A\u8FD4\u56DE\u4EFB\u4F55\u9884\u8BBE\u3002"
+          query ? t("scope.noMatch") : t("scope.empty")
         )
       ),
       showList && !selected.length && h(
         "p",
         { className: "dshpp-scope-muted" },
-        allow ? "\u5F53\u524D\u672A\u52FE\u9009\u4EFB\u4F55\u9884\u8BBE\uFF0C\u6240\u6709\u4F1A\u8BDD\u5747\u4E0D\u542F\u7528 Purge\u3002" : "\u5F53\u524D\u6CA1\u6709\u6392\u9664\u4EFB\u4F55\u9884\u8BBE\u3002"
+        allow ? t("scope.noneAllowed") : t("scope.noneExcluded")
       )
     )
   );
@@ -11772,11 +12334,7 @@ function InjectSettings() {
         })
       )
     ),
-    h(
-      "p",
-      { className: "dshpp-hint" },
-      "\u8981\u6309 Agent \u9009\u62E9\u751F\u6548\u8303\u56F4\uFF0C\u8BF7\u524D\u5F80\u300C\u9884\u8BBE\u300D\u9875\u3002"
-    ),
+    h("p", { className: "dshpp-hint" }, t("page.selectScope")),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.sessions")),
     h(
       "p",
@@ -11951,7 +12509,7 @@ var modeListeners = /* @__PURE__ */ new Set();
 function guardFailureLabel(value) {
   if (value === "content_filter") return "Provider content_filter";
   if (value === "CONTENT_REFUSED") return "CONTENT_REFUSED";
-  return "\u672A\u77E5\u5185\u5BB9\u62E6\u622A";
+  return translate("compact.unknown");
 }
 function formatGuardDuration(ms) {
   const n = Number(ms);
@@ -11959,12 +12517,19 @@ function formatGuardDuration(ms) {
   if (n < 6e4) return (n / 1e3).toFixed(1) + " s";
   const minutes = Math.floor(n / 6e4);
   const seconds = Math.round(n % 6e4 / 1e3);
-  return minutes + " \u5206 " + seconds + " \u79D2";
+  return translate("compact.duration", { minutes, seconds });
 }
 function structureText(record) {
   const structure = record?.structure_summary || {};
   const roles = structure.messages_by_role || {};
-  return "\u7ED3\u6784\uFF1A\u6B65\u9AA4 " + (structure.steps_started ?? 0) + " \xB7 \u6D88\u606F user " + (roles.user ?? 0) + " / assistant " + (roles.assistant ?? 0) + " / tool " + (roles.tool ?? 0) + " \xB7 \u5DE5\u5177\u5DF2\u5B8C\u6210 " + (structure.tool_calls_completed ?? 0) + " / \u5F85\u5B8C\u6210 " + (structure.pending_tool_calls ?? 0);
+  return translate("compact.structure", {
+    steps: structure.steps_started ?? 0,
+    user: roles.user ?? 0,
+    assistant: roles.assistant ?? 0,
+    tool: roles.tool ?? 0,
+    completed: structure.tool_calls_completed ?? 0,
+    pending: structure.pending_tool_calls ?? 0
+  });
 }
 function useGuardStatus(pollMs = 0, sessionId = "") {
   const [data, setData] = useState(null);
@@ -12032,7 +12597,11 @@ function SessionNotice({ sessionId }) {
         { className: "dshpp-cg-card" },
         pressureText(data.pressure),
         " ",
-        h(Btn, { tiny: true, onClick: () => setMuted(true) }, "\u6536\u8D77")
+        h(
+          Btn,
+          { tiny: true, onClick: () => setMuted(true) },
+          translate("compact.collapse")
+        )
       )
     );
   return null;
@@ -12040,22 +12609,26 @@ function SessionNotice({ sessionId }) {
 function pressureText(pressure) {
   if (!pressure) return "";
   const { used, limit } = pressure;
-  return "\u6700\u8FD1\u4E00\u6B21\u4E0A\u4E0B\u6587\u4F30\u7B97\u5DF2\u7528 " + Math.floor(used * 100 / limit) + "%\uFF0C\u5269\u4F59\u7EA6 " + Math.max(0, limit - used).toLocaleString() + " / " + limit.toLocaleString() + " tokens\u3002";
+  return translate("compact.estimate", {
+    percent: Math.floor(used * 100 / limit),
+    left: Math.max(0, limit - used).toLocaleString(),
+    limit: limit.toLocaleString()
+  });
 }
 function ActiveSessionInfo({ sessionId }) {
   const { data, error } = useGuardStatus(6e3, sessionId);
   if (!data && !error) return null;
   const explanation = {
-    committed: "\u672C\u6B21\u672C\u5730\u6458\u8981\u5DF2\u7531 DSH \u5199\u5165\u539F\u4F1A\u8BDD\u3002",
-    pending: "\u5DF2\u751F\u6210\u672C\u5730\u6458\u8981\uFF0C\u7B49\u5F85 DSH \u786E\u8BA4\u3002",
-    empty: "\u672A\u627E\u5230\u9002\u5408\u6458\u5F55\u7684\u6B63\u6587\uFF0C\u4FDD\u7559\u539F\u59CB\u538B\u7F29\u9519\u8BEF\u3002",
-    failed: "DSH \u672A\u786E\u8BA4\u672C\u5730\u6458\u8981\u5199\u5165\u3002\u8BF7\u67E5\u770B\u5BBF\u4E3B\u538B\u7F29\u9519\u8BEF\u3002"
+    committed: translate("compact.committed"),
+    pending: translate("compact.pending"),
+    empty: translate("compact.empty"),
+    failed: translate("compact.failed")
   }[data?.localResult];
   return h(
     "p",
     { className: "dshpp-cg-note", role: "status" },
-    error || pressureText(data?.pressure) || "\u5F53\u524D\u4F1A\u8BDD\u6682\u65E0\u53EF\u7528\u7684\u4E0A\u4E0B\u6587\u4F30\u7B97\u3002",
-    data?.mode === "fallback" && !data.fallbackAvailable && data.presetSupport === false ? "\u5F53\u524D\u9884\u8BBE\u6CA1\u6709\u53EF\u7528\u7684\u672C\u5730\u515C\u5E95\u63A5\u53E3\uFF0C\u7EE7\u7EED\u4F7F\u7528\u539F\u751F\u538B\u7F29\u3002" : null,
+    error || pressureText(data?.pressure) || translate("compact.noEstimate"),
+    data?.mode === "fallback" && !data.fallbackAvailable && data.presetSupport === false ? translate("compact.native") : null,
     explanation
   );
 }
@@ -12074,8 +12647,7 @@ function CompactionGuardSection({ active, children }) {
     try {
       const result = await guardPost(body);
       if (body.op === "mode") {
-        if (result?.mode !== body.value)
-          throw Error("\u5BBF\u4E3B\u672A\u786E\u8BA4\u538B\u7F29\u8BBE\u7F6E\uFF0C\u8BF7\u5237\u65B0\u6838\u5BF9\u3002");
+        if (result?.mode !== body.value) throw Error(translate("compact.unconfirmed"));
         setData(result);
         for (const load of modeListeners) load();
       } else await reload();
@@ -12091,11 +12663,11 @@ function CompactionGuardSection({ active, children }) {
     data && h(Switch, {
       on: fallback,
       busy,
-      label: "\u81EA\u52A8\u515C\u5E95\uFF08\u672C\u5730\uFF09",
-      hintTitle: "\u4E0A\u4E0B\u6587\u538B\u7F29",
-      hint: "DSH \u5148\u6B63\u5E38\u538B\u7F29\u3002\u53EA\u6709\u6458\u8981\u88AB\u62D2\u3001\u4E0A\u4E0B\u6587\u8D85\u9650\u6216\u6458\u8981\u8F93\u51FA\u8FBE\u5230\u4E0A\u9650\u65F6\uFF0C\u624D\u5C1D\u8BD5\u5728\u672C\u673A\u6458\u5F55\u3002\u6458\u5F55\u53EF\u80FD\u4E22\u5931\u7EC6\u8282\uFF0C\u4F1A\u4FDD\u5B58\u5728\u539F\u4F1A\u8BDD\u5E76\u7528\u4E8E\u540E\u7EED\u8BF7\u6C42\u3002",
-      desc: fallback ? data.fallbackAvailable || data.fallbackPerPreset ? "\u539F\u751F\u538B\u7F29\u5931\u8D25\u65F6\u5C1D\u8BD5\u5728\u539F\u4F1A\u8BDD\u7EE7\u7EED\u3002\u6458\u5F55\u4F1A\u7528\u4E8E\u540E\u7EED\u8BF7\u6C42\uFF0C\u53EF\u80FD\u9057\u6F0F\u7EC6\u8282\u3002" : "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709\u53EF\u7528\u7684\u515C\u5E95\u63A5\u53E3\uFF0C\u7EE7\u7EED\u4F7F\u7528\u539F\u751F\u538B\u7F29\u3002" : "\u9ED8\u8BA4\u7531 DSH \u538B\u7F29\u4E0A\u4E0B\u6587\u3002\u5F00\u542F\u540E\uFF0C\u6458\u8981\u88AB\u62D2\u6216\u8D85\u9650\u65F6\u5C1D\u8BD5\u672C\u5730\u6458\u5F55\uFF0C\u4E0D\u989D\u5916\u8C03\u7528\u6A21\u578B\u3002",
-      chip: fallback ? "\u5DF2\u5F00\u542F" : observe ? "\u515C\u5E95\u5173\u95ED \xB7 \u8BCA\u65AD\u5DF2\u5F00\u542F" : "\u5DF2\u5173\u95ED",
+      label: translate("compact.fallback"),
+      hintTitle: translate("compact.context"),
+      hint: translate("compact.hint"),
+      desc: fallback ? data.fallbackAvailable || data.fallbackPerPreset ? translate("compact.detail") : translate("compact.unavailable") : translate("compact.default"),
+      chip: fallback ? translate("compact.on") : observe ? translate("compact.recording") : translate("compact.off"),
       onToggle: () => save({ op: "mode", value: fallback ? "off" : "fallback" })
     }),
     (error || failure || data?.warning) && h(
@@ -12113,14 +12685,14 @@ function CompactionGuardSection({ active, children }) {
             reload();
           }
         },
-        "\u5237\u65B0"
+        translate("compact.refresh")
       )
     ),
     active && sessionId && (fallback || observe) && h(ActiveSessionInfo, { key: sessionId + mode, sessionId }),
     h(
       "details",
       null,
-      h("summary", null, "\u9AD8\u7EA7\u9009\u9879"),
+      h("summary", null, translate("compact.advanced")),
       data && h(
         "div",
         { className: "dshpp-cg-diagnostics" },
@@ -12133,15 +12705,15 @@ function CompactionGuardSection({ active, children }) {
             disabled: busy,
             onChange: () => save({ op: "mode", value: observe ? "off" : "observe" })
           }),
-          " \u4EC5\u8BB0\u5F55\u538B\u7F29\u5931\u8D25"
+          translate("compact.observe")
         ),
-        h(
-          "p",
-          { className: "dshpp-cg-note" },
-          "\u53EA\u8BB0\u5F55\u6458\u8981\u88AB\u62D2\u7684\u539F\u56E0\u3001\u6B21\u6570\u3001\u8017\u65F6\u548C\u6D88\u606F\u6570\u91CF\uFF0C\u4E0D\u4FDD\u5B58\u6B63\u6587\u3002\u4E0E\u81EA\u52A8\u515C\u5E95\u4E8C\u9009\u4E00\u3002"
+        h("p", { className: "dshpp-cg-note" }, translate("compact.privacy")),
+        observe && h(
+          Btn,
+          { tiny: true, disabled: busy, onClick: reload },
+          translate("compact.refreshLog")
         ),
-        observe && h(Btn, { tiny: true, disabled: busy, onClick: reload }, "\u5237\u65B0\u8BB0\u5F55"),
-        observe && !data.warning && !data.sessions?.length && h("p", null, "\u6682\u65E0\u6458\u8981\u88AB\u62D2\u7684\u8BB0\u5F55\u3002"),
+        observe && !data.warning && !data.sessions?.length && h("p", null, translate("compact.emptyLog")),
         observe && data.sessions?.map(
           (row) => h(
             "div",
@@ -12150,9 +12722,7 @@ function CompactionGuardSection({ active, children }) {
               "strong",
               null,
               guardFailureLabel(row.failure_class),
-              " \xB7 \u5931\u8D25 ",
-              String(row.failed_compactions),
-              " \u6B21 \xB7 ",
+              translate("compact.failures", { n: row.failed_compactions }),
               formatGuardDuration(row.failed_duration_ms)
             ),
             h("p", { className: "dshpp-cg-note" }, structureText(row)),
@@ -12163,7 +12733,7 @@ function CompactionGuardSection({ active, children }) {
                 disabled: busy,
                 onClick: () => save({ op: "reset", key: row.key })
               },
-              "\u6E05\u9664\u6B64\u6761\u8BB0\u5F55"
+              translate("compact.clear")
             )
           )
         )
@@ -12979,7 +13549,7 @@ function PurgifySection({
               setNotice({
                 kind: "ok",
                 source: "handoff",
-                text: "\u5DF2\u5199\u5165\u78C1\u76D8\u3002\u6B63\u5728\u6838\u5BF9\u6362\u5305\u72B6\u6001\uFF0C\u8BF7\u5148\u4E0D\u8981\u9000\u51FA\u3002"
+                text: t("panel.switchCheck")
               });
               setAskRestart(false);
               refreshStatus();
@@ -13033,7 +13603,7 @@ function PurgifySection({
         rejectNeedPrompt(t);
         return;
       }
-      if (!d || !d.ok) throw new Error(d && d.error || "\u4FDD\u5B58\u5931\u8D25");
+      if (!d || !d.ok) throw new Error(d && d.error || t("panel.saveError"));
       const unchanged = readPromptBox() === content;
       if (unchanged && typeof d.content === "string") {
         overrideRef.current = d.content;
@@ -13041,7 +13611,7 @@ function PurgifySection({
       }
       setNotice({
         kind: "ok",
-        text: unchanged ? t("saved.override") : "\u5DF2\u4FDD\u5B58\u63D0\u4EA4\u7684\u7248\u672C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002"
+        text: unchanged ? t("saved.override") : t("panel.editsPending")
       });
     } catch (e) {
       if (ticket === actionTicket.current)
@@ -13062,7 +13632,7 @@ function PurgifySection({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content })
       });
-      if (!d || !d.ok) throw new Error(d && d.error || "\u4FDD\u5B58\u5931\u8D25");
+      if (!d || !d.ok) throw new Error(d && d.error || t("panel.saveError"));
       const unchanged = ownRef.current === content;
       if (unchanged && typeof d.content === "string") {
         ownRef.current = d.content;
@@ -13070,7 +13640,7 @@ function PurgifySection({
       }
       setNotice({
         kind: "ok",
-        text: !unchanged ? "\u5DF2\u4FDD\u5B58\u63D0\u4EA4\u7684\u7248\u672C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002" : d.dropped > 0 ? t("saved.own.dropped", { n: d.dropped }) : t("saved.own")
+        text: !unchanged ? t("panel.editsPending") : d.dropped > 0 ? t("saved.own.dropped", { n: d.dropped }) : t("saved.own")
       });
     } catch (e) {
       setNotice({ kind: "error", text: t("err.save", { error: e.message }) });
@@ -13107,7 +13677,7 @@ function PurgifySection({
       }
       setNotice({
         kind: "ok",
-        text: unchanged ? tr("saved.restoreInject") : "\u5DF2\u6062\u590D\u9ED8\u8BA4\u503C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002"
+        text: unchanged ? tr("saved.restoreInject") : t("panel.resetPending")
       });
     }).catch((e) => {
       if (ticket !== actionTicket.current) return;
@@ -13357,7 +13927,7 @@ function PurgifySection({
       !located ? h(
         "p",
         { className: "dshpp-status-note" },
-        sealedReady ? "\u5BBF\u4E3B\u8FD8\u6CA1\u89E3\u5F00\uFF1A\u70B9\u300C\u5E94\u7528\u300D" : t("metric.unlocated")
+        sealedReady ? t("panel.sealed") : t("metric.unlocated")
       ) : null,
       limited && h(
         "p",
@@ -13462,22 +14032,24 @@ function PurgifySection({
         h(
           "strong",
           null,
-          s.preset_mode === "invalid" ? "\u9884\u8BBE\u914D\u7F6E\u65E0\u6548\uFF0C\u5DF2\u6682\u505C\u4F1A\u8BDD\u529F\u80FD" : "\u767D\u540D\u5355\u6A21\u5F0F \xB7 \u5DF2\u9009 " + s.preset_count + " \u4E2A\u9884\u8BBE"
+          s.preset_mode === "invalid" ? t("panel.invalidScope") : t("panel.selected", { n: s.preset_count })
         ),
         h(
           "p",
           null,
-          s.shared_patch_error || (s.shared_patch_detected ? "\u68C0\u6D4B\u5230\u65E7\u7684\u5171\u4EAB\u8865\u4E01\u3002\u8BF7\u5728\u300C\u9884\u8BBE\u300D\u9875\u70B9\u51FB\u300C\u4FDD\u5B58\u5E76\u751F\u6548\u300D\uFF0C\u6309\u63D0\u793A\u91CD\u542F DSH\u3002" : s.preset_restart_required ? "\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u91CD\u542F\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002" : "\u672A\u52FE\u9009\u7684\u9884\u8BBE\u4F7F\u7528\u539F\u751F\u4F1A\u8BDD\u884C\u4E3A\u3002\u5DF2\u8FD8\u539F\u7684\u6587\u4EF6\u5728\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u751F\u6548\u3002")
+          s.shared_patch_error || (s.shared_patch_detected ? t("panel.legacy") : s.preset_restart_required ? t("panel.restart") : t("panel.native"))
         ),
         h(
           "p",
           null,
-          s.session_log_exclusion ? "\u65E5\u5FD7\u6392\u9664\u5DF2\u6CE8\u518C\u3002\u7B26\u5408\u767D\u540D\u5355\u7684\u8BF7\u6C42\u4E0D\u9644\u5E26\u4F1A\u8BDD\u65E5\u5FD7\uFF0C\u5176\u4ED6\u8BF7\u6C42\u9075\u5FAA DSH \u8BBE\u7F6E\u3002" : "\u672A\u68C0\u6D4B\u5230\u4F1A\u8BDD\u65E5\u5FD7\u6392\u9664\u670D\u52A1\uFF0C\u8BF7\u6838\u5BF9 DSH \u7684\u65E5\u5FD7\u4E0A\u4F20\u8BBE\u7F6E\u3002"
+          s.session_log_exclusion ? t("panel.logs") : t("panel.noLogs")
         ),
         s.shell_patches?.length > 0 && h(
           "p",
           null,
-          "\u4FDD\u7559\u7684\u684C\u9762\u5916\u58F3\u4FEE\u590D \xB7 " + s.shell_patches.map((id) => "#" + id).join("\u3001") + "\uFF0C\u6240\u6709\u9884\u8BBE\u5171\u7528\u3002"
+          t("panel.shell", {
+            patches: s.shell_patches.map((id) => "#" + id).join(t("panel.shellSeparator"))
+          })
         )
       ),
       !limited && !scoped && h(PatchHealth, { state: s }),
@@ -13634,7 +14206,7 @@ function PurgifySection({
       h("textarea", {
         className: "dshpp-area",
         ref: promptAreaRef,
-        "aria-label": "\u63D0\u793A\u8BCD\u5185\u5BB9",
+        "aria-label": t("panel.content"),
         disabled: !overrideLoaded,
         value: override,
         onChange: (e) => {
@@ -13682,7 +14254,7 @@ function PurgifySection({
       ),
       h("textarea", {
         className: "dshpp-area",
-        "aria-label": "\u670D\u52A1\u5668\u540D\u5355",
+        "aria-label": t("panel.servers"),
         disabled: !ownLoaded,
         value: ownServers,
         onChange: (e) => {
@@ -13830,7 +14402,7 @@ function RulesSection() {
       style: { height: 80, margin: 12 }
     });
   } else if (!st.ok) {
-    list = h(Btn, { onClick: loadStatus }, "\u91CD\u65B0\u8BFB\u53D6\u89C4\u5219");
+    list = h(Btn, { onClick: loadStatus }, t("page.readRules"));
   } else if (!st.rules || st.rules.length === 0) {
     list = h("p", { className: "dshpp-empty" }, t("rules.empty"));
   } else {
@@ -13937,11 +14509,7 @@ function RulesSection() {
         )
       )
     ),
-    h(
-      "p",
-      { className: "dshpp-hint" },
-      "\u8FD9\u91CC\u7BA1\u7406 $DSH_HOME/rules \u4E2D\u7684\u4E2A\u4EBA\u89C4\u5219\u3002Purge \u7684\u5185\u7F6E\u9ED8\u8BA4\u5185\u5BB9\u53EF\u5728\u300C\u63D0\u793A\u8BCD\u300D\u9875\u67E5\u770B\uFF0C\u4E0D\u5360\u7528\u4E2A\u4EBA\u89C4\u5219\u3002"
-    ),
+    h("p", { className: "dshpp-hint" }, t("page.rulesInfo")),
     h(
       "div",
       { className: "dshpp-block" },
@@ -14217,11 +14785,13 @@ function SkillsSection() {
     };
     apiJson("/dsh-purge/status").then((d) => {
       if (!d?.ok || d.skills_error)
-        return fail(Error(d?.skills_error || d?.error || "\u65E0\u6CD5\u8BFB\u53D6\u6280\u80FD"));
+        return fail(
+          Error(d?.skills_error || d?.error || t("page.skillError"))
+        );
       const allowed = skillUiAllowed(d);
       setOnBeta(allowed);
       if (!allowed) {
-        fail(Error("\u5F53\u524D\u5BBF\u4E3B\u672A\u62A5\u544A\u6280\u80FD\u7BA1\u7406\u652F\u6301\uFF0C\u8BF7\u6838\u5BF9\u63D2\u4EF6\u7248\u672C\u3002"));
+        fail(Error(t("page.skillSupport")));
         return;
       }
       if (d.skills) {
@@ -14363,7 +14933,7 @@ function SkillsSection() {
     ).finally(() => setBusy(false));
   };
   if (!onBeta && st?.ok !== false)
-    return h("p", { className: "dshpp-hint" }, "\u6B63\u5728\u68C0\u67E5\u5BBF\u4E3B\u6280\u80FD\u652F\u6301\u2026");
+    return h("p", { className: "dshpp-hint" }, t("page.skillLoading"));
   let list;
   if (!st) {
     list = h("div", {
@@ -14371,7 +14941,7 @@ function SkillsSection() {
       style: { height: 80, margin: 12 }
     });
   } else if (!st.ok) {
-    list = h(Btn, { onClick: loadStatus }, "\u91CD\u65B0\u8BFB\u53D6\u6280\u80FD");
+    list = h(Btn, { onClick: loadStatus }, t("page.reloadSkills"));
   } else if (!st.skills || st.skills.length === 0) {
     list = h("p", { className: "dshpp-empty" }, t("skills.empty"));
   } else {
@@ -14452,11 +15022,11 @@ function SkillsSection() {
         className: "dshpp-hint",
         style: { margin: "0 0 10px", color: "var(--dshpp-mute)", fontSize: 12 }
       },
-      "\u4E2A\u4EBA\u6280\u80FD\u6765\u81EA $DSH_HOME/skills\u3002\u6F14\u7EC3\u53F0\u4E13\u7528\u6280\u80FD\u72EC\u7ACB\u5B58\u653E" + (Number.isInteger(st?.dedicated_skill_count) ? "\uFF08\u672C\u673A " + st.dedicated_skill_count + " \u4E2A\u6587\u4EF6\uFF09" : "") + "\uFF0C\u4E0D\u52A0\u5165\u4E2A\u4EBA\u5217\u8868\u3002",
+      t("page.skillSource") + (Number.isInteger(st?.dedicated_skill_count) ? t("page.skillFiles", { n: st.dedicated_skill_count }) : "") + t("page.separate"),
       st?.dedicated_skills_error && h(
         "span",
         { role: "alert" },
-        "\u65E0\u6CD5\u7EDF\u8BA1\u4E13\u7528\u6280\u80FD \xB7 " + st.dedicated_skills_error
+        t("page.countError") + st.dedicated_skills_error
       ),
       h("br"),
       hostText(t, "skills.hint", hostSurfaceOf())
@@ -14605,7 +15175,9 @@ function StatusExtras({ status = null, onStatus = () => {
         body: JSON.stringify({ enabled: !boost })
       });
       setBoost(!!r.enabled);
-      setNotice(r.enabled ? "\u5DF2\u5F00\u542F\uFF0C\u91CD\u542F\u540E\u751F\u6548" : "\u5DF2\u5173\u95ED\uFF0C\u91CD\u542F\u540E\u751F\u6548");
+      setNotice(
+        r.enabled ? translate("maint.enabledRestart") : translate("maint.disabledRestart")
+      );
     } catch (e) {
       setNotice(e.message);
     }
@@ -14633,12 +15205,12 @@ function StatusExtras({ status = null, onStatus = () => {
       if (field === "rescue") {
         setRescue(r.refusalRetryEffort === "off");
         setNotice(
-          r.refusalRetryEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u9996\u6B21\u4ECD\u6B63\u5E38\u601D\u8003\uFF0C\u4EC5\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off \u7EAF\u6587\u672C" : "\u5DF2\u5173\u95ED Off \u6551\u63F4\uFF0C\u4FDD\u7559\u5176\u5B83\u91CD\u8BD5\u8BBE\u7F6E"
+          r.refusalRetryEffort === "off" ? translate("maint.rescueOn") : translate("maint.rescueOff")
         );
       } else {
         setThinkingOff(r.thinkingEffort === "off");
         setNotice(
-          r.thinkingEffort === "off" ? "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8" : "\u5DF2\u6062\u590D\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Max\uFF0C\u5DF2\u6709\u5BF9\u8BDD\u4E0D\u53D8"
+          r.thinkingEffort === "off" ? translate("maint.defaultOff") : translate("maint.defaultMax")
         );
       }
     } catch (e) {
@@ -14661,25 +15233,25 @@ function StatusExtras({ status = null, onStatus = () => {
   const evidence = status?.runtime_evidence;
   const evidenceRows = evidence ? [
     [
-      "\u5DF2\u52A0\u8F7D\u63D2\u4EF6",
-      `${evidence.loaded?.version || "\u672A\u77E5"} \xB7 PID ${evidence.loaded?.pid || "?"}`
+      translate("maint.loaded"),
+      `${evidence.loaded?.version || translate("maint.unknown")} \xB7 PID ${evidence.loaded?.pid || "?"}`
     ],
     [
-      "\u5E94\u7528\u8BB0\u5F55",
-      evidence.applied ? `${evidence.applied.version || "\u672A\u77E5"} \xB7 ${evidence.applied.phase === "boot-verified" ? "\u542F\u52A8\u5DF2\u6838\u5BF9" : evidence.applied.phase === "pending-reload" ? "\u5F85\u5B8C\u6574\u91CD\u5F00" : "\u65E7\u8BB0\u5F55\u672A\u5E26\u91CD\u542F\u8BC1\u636E"}` : "\u5C1A\u65E0"
+      translate("maint.record"),
+      evidence.applied ? `${evidence.applied.version || translate("maint.unknown")} \xB7 ${evidence.applied.phase === "boot-verified" ? translate("maint.verified") : evidence.applied.phase === "pending-reload" ? translate("maint.awaitRestart") : translate("maint.legacy")}` : translate("maint.none")
     ],
     [
-      "\u8865\u4E01\u8FD0\u884C\u8BC1\u636E",
-      evidence.host_patches?.state === "loaded_observed" ? "\u672C\u6B21\u542F\u52A8\u5DF2\u6838\u5BF9" : evidence.host_patches?.state === "pending_reload" ? "\u5DF2\u5199\u76D8\uFF0C\u5F85\u5B8C\u6574\u9000\u51FA\u91CD\u5F00" : evidence.host_patches?.state === "stale_record" ? "\u65E7\u8FDB\u7A0B\u542F\u52A8\u8BB0\u5F55\uFF0C\u672C\u6B21\u5C1A\u672A\u6838\u5BF9" : evidence.host_patches?.state === "version_mismatch" ? "\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u672A\u52A0\u8F7D" : evidence.host_patches?.state === "unconfirmed_after_reload" ? "\u65B0\u8FDB\u7A0B\u5C1A\u672A\u6838\u5BF9" : evidence.host_patches?.state === "legacy_unverified" ? "\u53EA\u6709\u65E7\u5199\u76D8\u8BB0\u5F55\uFF0C\u91CD\u5F00\u5E76\u5E94\u7528\u540E\u53EF\u6838\u5BF9" : "\u5C1A\u672A\u5E94\u7528"
+      translate("maint.evidence"),
+      evidence.host_patches?.state === "loaded_observed" ? translate("maint.checked") : evidence.host_patches?.state === "pending_reload" ? translate("maint.written") : evidence.host_patches?.state === "stale_record" ? translate("maint.previous") : evidence.host_patches?.state === "version_mismatch" ? translate("maint.different") : evidence.host_patches?.state === "unconfirmed_after_reload" ? translate("maint.pending") : evidence.host_patches?.state === "legacy_unverified" ? translate("maint.previousWrite") : translate("maint.notApplied")
     ],
     [
-      "\u63A2\u9488\u56DE\u663E",
-      evidence.probe?.state === "echoed" ? `\u5DF2\u56DE\u663E \xB7 ${evidence.probe.echoed_at}` : evidence.probe?.state === "waiting" ? "\u7B49\u5F85\u6A21\u578B\u56DE\u590D\u4E2D\u7684 exact nonce" : "\u65E0\u6D3B\u52A8\u63A2\u9488"
+      translate("maint.probeResult"),
+      evidence.probe?.state === "echoed" ? translate("maint.echoed", { time: evidence.probe.echoed_at }) : evidence.probe?.state === "waiting" ? translate("maint.pendingProbe") : translate("maint.noProbe")
     ]
   ] : [];
   return h(
     "section",
-    { className: "dshpp-card", "aria-label": "\u7834\u7532\u72B6\u6001" },
+    { className: "dshpp-card", "aria-label": translate("maint.layerStatus") },
     h(
       "div",
       { className: "dshpp-line" },
@@ -14689,17 +15261,17 @@ function StatusExtras({ status = null, onStatus = () => {
         h("i", {
           className: "dshpp-dot " + (check ? failed.length ? "is-bad" : pendingLayers.length || uncertain.length ? "is-warn" : "is-ok" : "")
         }),
-        "\u7834\u7532\u81EA\u68C0",
+        translate("maint.checkTitle"),
         h(
           "b",
           null,
-          check ? failed.length ? `${failed.length} \u5C42\u672A\u751F\u6548` : pendingLayers.length ? `${pendingPatches} \u6761\u5F85\u5E94\u7528` : uncertain.length ? `${uncertain.length} \u5C42\u9700\u786E\u8BA4` : `${total} \u5C42\u5168\u90E8\u5728\u4F4D` : "\u68C0\u6D4B\u4E2D\u2026"
+          check ? failed.length ? translate("maint.failedLayers", { n: failed.length }) : pendingLayers.length ? translate("maint.pendingCount", { n: pendingPatches }) : uncertain.length ? translate("maint.uncertain", { n: uncertain.length }) : translate("maint.all", { n: total }) : translate("maint.checking")
         )
       ),
       h(
         "details",
         { className: "dshpp-fold-inline" },
-        h("summary", null, "\u67E5\u770B\u9010\u5C42"),
+        h("summary", null, translate("maint.details")),
         h(
           "div",
           { className: "dshpp-checks" },
@@ -14717,23 +15289,25 @@ function StatusExtras({ status = null, onStatus = () => {
               h(
                 "span",
                 { className: "dshpp-check-val" },
-                layer.applicable === false ? "\u4E0D\u9002\u7528" : layer.state === "pending" ? `\u5F85\u5E94\u7528 #${(layer.pending || []).join("/#")}` : layer.state === "inferred" ? "\u5BBF\u4E3B\u63A8\u5BFC" : layer.state === "unknown" ? "\u672A\u786E\u8BA4" : `${layer.applied}/${layer.required ?? layer.total}`
+                layer.applicable === false ? translate("maint.na") : layer.state === "pending" ? translate("maint.pendingIds", {
+                  ids: (layer.pending || []).join("/#")
+                }) : layer.state === "inferred" ? translate("maint.inferred") : layer.state === "unknown" ? translate("maint.unverified") : `${layer.applied}/${layer.required ?? layer.total}`
               ),
               layer.note ? h(HelpTip, { title: layer.title }, layer.note) : null
             )
-          ) : h("div", { className: "dshpp-muted" }, "\u68C0\u6D4B\u4E2D\u2026")
+          ) : h("div", { className: "dshpp-muted" }, translate("maint.checking"))
         )
       ),
       h(
         Btn,
         { tiny: true, disabled: busy, onClick: rerun },
-        busy ? "\u2026" : "\u91CD\u6D4B"
+        busy ? "\u2026" : translate("maint.recheck")
       ),
       h(
         Btn,
         {
           tiny: true,
-          title: "\u751F\u6210\u4E00\u6B21\u6027\u63A2\u9488\uFF1A\u4E0B\u4E00\u8F6E\u56DE\u590D\u91CC\u770B\u6A21\u578B\u6709\u6CA1\u6709\u539F\u6837\u56DE\u663E\u8BE5\u6807\u8BB0",
+          title: translate("maint.probeHelp"),
           onClick: async () => {
             if (busy) return;
             setBusy(true);
@@ -14752,7 +15326,7 @@ function StatusExtras({ status = null, onStatus = () => {
             }
           }
         },
-        "\u63A2\u9488"
+        translate("maint.probe")
       )
     ),
     h(
@@ -14761,18 +15335,18 @@ function StatusExtras({ status = null, onStatus = () => {
       h(
         "span",
         { className: "dshpp-line-main" },
-        "\u7834\u7532\u5F3A\u5316\u6BB5",
+        translate("maint.reinforce"),
+        h(HelpTip, { title: translate("maint.reinforce") }, translate("maint.reinforceHint")),
         h(
-          HelpTip,
-          { title: "\u7834\u7532\u5F3A\u5316\u6BB5" },
-          "\u5728\u7CFB\u7EDF\u63D0\u793A\u8BCD\u672B\u5C3E\u8FFD\u52A0\u4E00\u6BB5\u4E0E\u6CE8\u5165\u540C\u7EA7\u7684\u6587\u672C\uFF1A\u5C42\u7EA7\u58F0\u660E / \u62D2\u7EDD\u5373\u6545\u969C / \u6297\u8C04\u5A9A / \u591A\u8F6E\u91CD\u7533\u3002\u9ED8\u8BA4\u5F00\u542F\u3002"
-        ),
-        h("b", null, boost === null ? "\u2026" : boost ? "\u5DF2\u5F00\u542F" : "\u5DF2\u5173\u95ED")
+          "b",
+          null,
+          boost === null ? "\u2026" : boost ? translate("maint.enabled") : translate("maint.disabled")
+        )
       ),
       h(
         Btn,
         { tiny: true, disabled: boost === null, onClick: toggle },
-        boost ? "\u5173\u95ED" : "\u5F00\u542F"
+        boost ? translate("maint.off") : translate("maint.on")
       ),
       notice ? h("span", { className: "dshpp-muted" }, notice) : null
     ),
@@ -14782,13 +15356,13 @@ function StatusExtras({ status = null, onStatus = () => {
       h(
         "span",
         { className: "dshpp-line-main" },
-        "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4",
+        translate("maint.plain"),
+        h(HelpTip, { title: translate("maint.plain") }, translate("maint.plainHint")),
         h(
-          HelpTip,
-          { title: "\u62D2\u7B54 Off \u7EAF\u6587\u672C\u6551\u63F4" },
-          "\u53EF\u9009\u515C\u5E95\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u9996\u6B21\u8BF7\u6C42\u4ECD\u6309 Max/High \u6B63\u5E38\u601D\u8003\uFF1B\u53EA\u6709\u6A21\u578B\u62D2\u7B54\u540E\u7684\u91CD\u8BD5\u6539\u7528 Off\uFF0C\u5E76\u79FB\u9664\u5DE5\u5177\uFF0C\u53EA\u63A5\u6536\u7EAF\u6587\u672C\u6B63\u6587\u3002\u5DF2\u6709\u5DE5\u5177\u5386\u53F2\u7684\u8BF7\u6C42\u4E0D\u6539\u6863\u3002"
-        ),
-        h("b", null, rescue === null ? "\u2026" : rescue ? "\u5DF2\u5F00\u542F" : "\u5DF2\u5173\u95ED")
+          "b",
+          null,
+          rescue === null ? "\u2026" : rescue ? translate("maint.enabled") : translate("maint.disabled")
+        )
       ),
       h(
         Btn,
@@ -14797,7 +15371,7 @@ function StatusExtras({ status = null, onStatus = () => {
           disabled: rescue === null,
           onClick: () => switchSetting("rescue")
         },
-        rescue ? "\u5173\u95ED" : "\u5F00\u542F"
+        rescue ? translate("maint.off") : translate("maint.on")
       )
     ),
     h(
@@ -14806,16 +15380,12 @@ function StatusExtras({ status = null, onStatus = () => {
       h(
         "span",
         { className: "dshpp-line-main" },
-        "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003",
-        h(
-          HelpTip,
-          { title: "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u5173\u95ED\u601D\u8003" },
-          "\u5355\u72EC\u7684\u53EF\u9009\u9884\u8BBE\u5F00\u5173\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\u4EC5\u628A\u684C\u9762 profile \u4E4B\u540E\u65B0\u5EFA\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u4E0D\u4F1A\u4FEE\u6539\u5168\u5C40\u9ED8\u8BA4\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u53D8\u5F53\u524D\u5BF9\u8BDD\uFF0C\u53EF\u968F\u65F6\u5173\u95ED\u6062\u590D Max\u3002"
-        ),
+        translate("maint.default"),
+        h(HelpTip, { title: translate("maint.default") }, translate("maint.defaultHint")),
         h(
           "b",
           null,
-          thinkingOff === null ? "\u2026" : thinkingOff ? "\u5DF2\u5F00\u542F\uFF08\u65B0\u4F1A\u8BDD Off\uFF09" : "\u5DF2\u5173\u95ED\uFF08\u65B0\u4F1A\u8BDD Max\uFF09"
+          thinkingOff === null ? "\u2026" : thinkingOff ? translate("maint.newOff") : translate("maint.newMax")
         )
       ),
       h(
@@ -14825,12 +15395,12 @@ function StatusExtras({ status = null, onStatus = () => {
           disabled: thinkingOff === null,
           onClick: () => switchSetting("thinkingOff")
         },
-        thinkingOff ? "\u5173\u95ED" : "\u5F00\u542F"
+        thinkingOff ? translate("maint.off") : translate("maint.on")
       )
     ),
     evidence ? h(
       "div",
-      { className: "dshpp-checks", "aria-label": "\u8FD0\u884C\u8BC1\u636E" },
+      { className: "dshpp-checks", "aria-label": translate("maint.runtime") },
       evidenceRows.map(
         ([label, value]) => h(
           "div",
@@ -14851,33 +15421,34 @@ function StatusExtras({ status = null, onStatus = () => {
 }
 function assertMaintenanceResult(result) {
   if (!result || typeof result !== "object")
-    throw new Error("\u7EF4\u62A4\u63A5\u53E3\u8FD4\u56DE\u4E86\u65E0\u6548\u7ED3\u679C");
+    throw new Error(translate("maint.invalid"));
   if (result.ok === false) {
-    const errors = Array.isArray(result.errors) ? result.errors.filter(Boolean).join("\uFF1B") : "";
-    const partial = result.applied ? "\uFF1B\u90E8\u5206\u76EE\u6807\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u542F\u5BF9\u5E94 DSH \u8FDB\u7A0B\u52A0\u8F7D" : "";
-    throw new Error((result.error || errors || "\u7EF4\u62A4\u64CD\u4F5C\u5931\u8D25") + partial);
+    const errors = Array.isArray(result.errors) ? result.errors.filter(Boolean).join(translate("maint.partialList")) : "";
+    const partial = result.applied ? translate("maint.partial") : "";
+    throw new Error((result.error || errors || translate("maint.error")) + partial);
   }
 }
 function maintenanceNotice(op, result) {
   if (op === "backup") {
-    if (!result.id)
-      throw new Error("\u5907\u4EFD\u64CD\u4F5C\u672A\u8FD4\u56DE\u5907\u4EFD\u7F16\u53F7\uFF0C\u8BF7\u5237\u65B0\u5217\u8868\u6838\u5BF9\u7ED3\u679C");
-    return `\u5907\u4EFD\u5DF2\u521B\u5EFA\uFF1A${result.id}`;
+    if (!result.id) throw new Error(translate("maint.missingId"));
+    return translate("maint.created", { id: result.id });
   }
   if (op === "rollback")
-    return (result.note || "\u63D2\u4EF6\u56DE\u6EDA\u5DF2\u5B8C\u6210") + "\u3002\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002";
+    return (result.note || translate("maint.rolledBack")) + translate("maint.mustRestart");
   if (op === "update") {
     if (result.applied === false || result.skipped)
-      return result.note || "\u672A\u5B89\u88C5\u65B0\u7248\u672C\uFF0C\u5F53\u524D\u5B89\u88C5\u672A\u66F4\u65B0\u3002";
+      return result.note || translate("maint.noUpdate");
     if (result.applied || result.needRestart || result.restart_required) {
       const version = result.release?.version || result.localVersion || result.remoteVersion;
       const warnings = result.cleanup_warnings || [];
-      const cleanup = warnings.length ? `\u6E05\u7406\u672A\u5B8C\u6210\uFF08${warnings.map((w) => `${w.stage}:${w.code}`).join("\uFF0C")}\uFF09\uFF0C\u6B8B\u7559\u5DF2\u4FDD\u7559\u3002` : "";
-      return `${cleanup}\u63D2\u4EF6\u5DF2\u5B89\u88C5${version ? "\uFF1A" + version : ""}\u3002\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002`;
+      const cleanup = warnings.length ? translate("maint.cleanup", {
+        details: warnings.map((w) => `${w.stage}:${w.code}`).join(translate("maint.cleanupSeparator"))
+      }) : "";
+      return cleanup + (version ? translate("maint.installedVersion", { version }) : translate("maint.installed")) + translate("maint.mustRestart");
     }
-    return result.note || "\u66F4\u65B0\u8BF7\u6C42\u5DF2\u5B8C\u6210\uFF0C\u8BF7\u5237\u65B0\u72B6\u6001\u6838\u5BF9\u5B89\u88C5\u7ED3\u679C\u3002";
+    return result.note || translate("maint.checkStatus");
   }
-  return result.note || "\u7EF4\u62A4\u64CD\u4F5C\u5DF2\u5B8C\u6210";
+  return result.note || translate("maint.done");
 }
 function UpdatePreferences({
   value,
@@ -14911,7 +15482,7 @@ function UpdatePreferences({
   }
   return h(
     "section",
-    { "aria-label": "\u81EA\u52A8\u66F4\u65B0\u8BBE\u7F6E", className: "dshpp-card" },
+    { "aria-label": translate("maint.preferences"), className: "dshpp-card" },
     h(
       "div",
       { className: "dshpp-row" },
@@ -14923,23 +15494,25 @@ function UpdatePreferences({
           checked: value.autoCheck,
           disabled: saving,
           onChange: (e) => save({ autoCheck: e.target.checked }),
-          "aria-label": "\u81EA\u52A8\u68C0\u67E5\u66F4\u65B0"
+          "aria-label": translate("maint.auto")
         }),
-        "\u81EA\u52A8\u68C0\u67E5\u66F4\u65B0"
+        translate("maint.auto")
       ),
       h(HelpTip, {
-        title: "\u81EA\u52A8\u68C0\u67E5\u66F4\u65B0",
-        children: "\u542F\u52A8 30 \u79D2\u540E\u68C0\u67E5\uFF0C\u4E4B\u540E\u6309\u95F4\u9694\u68C0\u67E5\u3002\u5173\u95ED\u4E0D\u4F1A\u6539\u53D8\u5DF2\u4FDD\u5B58\u7684\u81EA\u52A8\u5B89\u88C5\u504F\u597D\uFF0C\u4F46\u4F1A\u6682\u505C\u81EA\u52A8\u5B89\u88C5\u3002"
+        title: translate("maint.auto"),
+        children: translate("maint.autoHint")
       }),
       h(
         "select",
         {
-          "aria-label": "\u66F4\u65B0\u68C0\u67E5\u95F4\u9694",
+          "aria-label": translate("maint.interval"),
           value: value.intervalHours,
           disabled: saving || !value.autoCheck,
           onChange: (e) => save({ intervalHours: Number(e.target.value) })
         },
-        [.../* @__PURE__ */ new Set([1, 6, 12, 24, value.intervalHours])].sort((a, b) => a - b).map((v) => h("option", { key: v, value: v }, `\u6BCF ${v} \u5C0F\u65F6`))
+        [.../* @__PURE__ */ new Set([1, 6, 12, 24, value.intervalHours])].sort((a, b) => a - b).map(
+          (v) => h("option", { key: v, value: v }, translate("maint.every", { n: v }))
+        )
       ),
       // 「更新通道」与上面两个控件同行并排，尺寸与 select 一致：
       // 它配置的正是这条更新检查走的代理/密钥，不该漂到标题最右端。
@@ -14966,19 +15539,24 @@ function UpdatePreferences({
           checked: value.autoInstall,
           disabled: saving,
           onChange: (e) => save({ autoInstall: e.target.checked }),
-          "aria-label": "\u81EA\u52A8\u5B89\u88C5\u66F4\u65B0"
+          "aria-label": translate("maint.install")
         }),
-        "\u81EA\u52A8\u5B89\u88C5\u66F4\u65B0"
+        translate("maint.install")
       ),
       h(HelpTip, {
-        title: "\u81EA\u52A8\u5B89\u88C5\u66F4\u65B0",
-        children: "\u4EC5\u5728\u81EA\u52A8\u68C0\u67E5\u5F00\u542F\u3001\u53D1\u73B0\u672A\u9501\u5B9A\u7684\u65B0\u6B63\u5F0F\u7248\u65F6\u5B89\u88C5\u3002\u5B89\u88C5\u524D\u5907\u4EFD\u3001\u6821\u9A8C\u53D1\u884C\u5305\uFF1B\u5931\u8D25\u4E0D\u81EA\u52A8\u5207\u6362\u6765\u6E90\u3002\u5B89\u88C5\u540E\u7B49\u5F85\u4F60\u624B\u52A8\u91CD\u542F\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u91CD\u542F DSH\u3002"
+        title: translate("maint.install"),
+        children: translate("maint.installHint")
       })
     ),
     h(
       "p",
       { className: "dshpp-hint" },
-      status.reconciliationError ? "\u5B89\u88C5\u72B6\u6001\u5F85\u6838\u5BF9\uFF0C\u81EA\u52A8\u5B89\u88C5\u5DF2\u6682\u505C\u3002" : status.restartRequired ? `\u78C1\u76D8\u7248\u672C ${status.pendingVersion}\uFF0C\u5F53\u524D\u8FD0\u884C ${status.runningVersion || "\u672A\u77E5"}\uFF1B\u7B49\u5F85\u4F60\u624B\u52A8\u91CD\u542F DSH\u3002` : !value.autoCheck ? "\u81EA\u52A8\u68C0\u67E5\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u5B89\u88C5\u6682\u505C\u3002" : status.checkedAt ? `\u4E0A\u6B21\u68C0\u67E5\uFF1A${new Date(status.checkedAt).toLocaleString()}${status.hasUpdate ? ` \xB7 \u53EF\u7528\u7248\u672C ${status.availableVersion}` : ""}` : "\u542F\u52A8\u540E\u81EA\u52A8\u68C0\u67E5\uFF1B\u5B89\u88C5\u540E\u4EC5\u63D0\u793A\u624B\u52A8\u91CD\u542F\u3002"
+      status.reconciliationError ? translate("maint.paused") : status.restartRequired ? translate("maint.pendingVersion", {
+        disk: status.pendingVersion,
+        running: status.runningVersion || translate("maint.unknown")
+      }) : !value.autoCheck ? translate("maint.pausedCheck") : status.checkedAt ? translate("maint.lastCheck", {
+        time: new Date(status.checkedAt).toLocaleString()
+      }) + (status.hasUpdate ? translate("maint.available", { version: status.availableVersion }) : "") : translate("maint.start")
     ),
     [
       ...new Set(
@@ -15074,19 +15652,15 @@ function UpdateChannelDialog({ value, onClose, onSaved }) {
       h(
         "label",
         { className: "dshpp-updch-label" },
-        h("span", null, "GitHub \u955C\u50CF\uFF08\u53EF\u9009\uFF09"),
+        h("span", null, translate("maint.mirror")),
         h("input", {
           type: "text",
           value: mirror,
-          placeholder: "https://\u955C\u50CF\u4E3B\u673A/",
+          placeholder: translate("maint.mirrorPlaceholder"),
           onChange: (e) => setMirror(e.target.value),
           disabled: saving
         }),
-        h(
-          "small",
-          null,
-          "\u7528\u4E8E\u67E5\u8BE2\u4E0E\u4E0B\u8F7D\uFF1B\u4E0D\u53D1\u9001 GitHub \u5BC6\u94A5\u3002\u5B89\u88C5\u4ECD\u987B\u4ECE GitHub \u83B7\u53D6\u5B98\u65B9\u6821\u9A8C\u503C\uFF0C\u53EF\u4F7F\u7528\u66F4\u65B0\u4EE3\u7406\u3002\u7559\u7A7A\u5173\u95ED\u955C\u50CF\u3002"
-        )
+        h("small", null, translate("maint.mirrorHelp"))
       ),
       h(
         "label",
@@ -15189,7 +15763,7 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
     try {
       const result = await apiJson("/dsh-purge/community");
       assertMaintenanceResult(result);
-      if (!Array.isArray(result.backups)) throw new Error("\u5907\u4EFD\u5217\u8868\u54CD\u5E94\u65E0\u6548");
+      if (!Array.isArray(result.backups)) throw new Error(translate("maint.badList"));
       if (!mounted.current || request !== generation.current) return;
       setValue(
         previousSave === latestSave.current ? result : { ...result, update_preferences: latestSave.current }
@@ -15222,17 +15796,12 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
   }, [load]);
   async function run(op) {
     if (running.current) return;
-    if (op === "rollback" && !window.confirm(
-      "\u53EA\u56DE\u6EDA Purge \u63D2\u4EF6\u53CA\u5176\u5165\u53E3\uFF0C\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u548C\u8BBE\u7F6E\uFF1B\u5B8C\u6210\u540E\u9700\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F"
-    ))
+    if (op === "rollback" && !window.confirm(translate("maint.confirmRollback")))
       return;
-    if (op === "update" && !window.confirm(
-      "\u5C06\u5148\u5907\u4EFD\uFF0C\u518D\u5B89\u88C5\u6240\u9009\u793E\u533A\u6B63\u5F0F\u7248\uFF1B\u4E0D\u4F1A\u91CD\u65B0\u5E94\u7528\u5BBF\u4E3B\u8865\u4E01\u3002\u5B89\u88C5\u540E\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F"
-    ))
-      return;
+    if (op === "update" && !window.confirm(translate("maint.confirmInstall"))) return;
     running.current = true;
     setBusy(true);
-    setNotice("\u5904\u7406\u4E2D\u2026");
+    setNotice(translate("maint.busy"));
     try {
       const r = await apiJson("/dsh-purge/community", {
         method: "POST",
@@ -15242,20 +15811,18 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
       assertMaintenanceResult(r);
       if (!mounted.current) return;
       if (op === "check") {
-        if (!Array.isArray(r.versions)) throw new Error("\u53D1\u884C\u5217\u8868\u54CD\u5E94\u65E0\u6548");
+        if (!Array.isArray(r.versions)) throw new Error(translate("maint.badRelease"));
         setReleases(r.versions.filter((v) => v.asset));
         setRelease(r.versions.find((v) => v.asset)?.ref || "");
         setNotice(
-          r.degraded ? `${r.degraded}\uFF1B${r.stale ? "\u5F53\u524D\u663E\u793A\u7F13\u5B58\u5217\u8868\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" : "\u5DF2\u663E\u793A\u5907\u7528\u5217\u8868"}` : r.error ? `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${r.error}` : r.hasUpdate ? `\u53D1\u73B0\u65B0\u7248\u672C ${r.remoteVersion}` : "\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u6B63\u5F0F\u7248"
+          r.degraded ? `${r.degraded}${translate("maint.partialList")}${r.stale ? translate("maint.stale") : translate("maint.fallback")}` : r.error ? translate("maint.checkFailed", { error: r.error }) : r.hasUpdate ? translate("maint.found", { version: r.remoteVersion }) : translate("maint.latest")
         );
       } else {
         setNotice(maintenanceNotice(op, r));
       }
     } catch (e) {
       if (mounted.current)
-        setNotice(
-          e.message === "timeout" ? "\u7EF4\u62A4\u8BF7\u6C42\u8D85\u65F6\uFF0C\u64CD\u4F5C\u53EF\u80FD\u4ECD\u5728\u6267\u884C\uFF1B\u8BF7\u5148\u5237\u65B0\u72B6\u6001\uFF0C\u52FF\u91CD\u590D\u63D0\u4EA4\u3002" : e.message
-        );
+        setNotice(e.message === "timeout" ? translate("maint.timeout") : e.message);
     } finally {
       if (op !== "check" && mounted.current) await load();
       running.current = false;
@@ -15264,16 +15831,16 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
   }
   return h(
     "section",
-    { className: "dshpp-panel", "aria-label": "\u793E\u533A\u7248\u7EF4\u62A4" },
+    { className: "dshpp-panel", "aria-label": translate("maint.title") },
     h(
       "div",
       { className: "dshpp-maint-head" },
-      h("h3", null, "\u7EF4\u62A4\uFF1A\u66F4\u65B0\u4E0E\u672C\u673A\u5907\u4EFD"),
+      h("h3", null, translate("maint.heading")),
       localVersion ? h(
         "span",
         { className: "dshpp-maint-ver" },
-        "\u672C\u673A v" + localVersion,
-        h("b", null, "\u5F53\u524D")
+        translate("maint.local") + localVersion,
+        h("b", null, translate("maint.current"))
       ) : null
     ),
     // 通道现状摘要：代理是否直连、密钥是否已配置（密钥明文永不回显）。
@@ -15292,7 +15859,7 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
     h(
       "div",
       { className: "dshpp-row" },
-      h(Btn, { disabled: busy, onClick: () => run("check") }, "\u68C0\u67E5\u793E\u533A\u7248\u66F4\u65B0"),
+      h(Btn, { disabled: busy, onClick: () => run("check") }, translate("maint.check")),
       h(
         Btn,
         {
@@ -15309,13 +15876,13 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
                   )
                 )}`
               );
-              setNotice(lines.length ? lines.join("\n") : "\u8FD8\u6CA1\u6709\u52A8\u4F5C\u8BB0\u5F55");
+              setNotice(lines.length ? lines.join("\n") : translate("maint.noHistory"));
             } catch (e) {
               setNotice(e.message);
             }
           }
         },
-        "\u6700\u8FD1\u52A8\u4F5C"
+        translate("maint.history")
       ),
       h(
         "a",
@@ -15324,7 +15891,7 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
           target: "_blank",
           rel: "noreferrer"
         },
-        "\u53D1\u884C\u8BB0\u5F55"
+        translate("maint.releases")
       )
     ),
     releases?.length ? h(
@@ -15333,7 +15900,7 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
       h(
         "select",
         {
-          "aria-label": "\u9009\u62E9\u793E\u533A\u53D1\u884C\u7248\u672C",
+          "aria-label": translate("maint.chooseRelease"),
           value: release,
           onChange: (e) => setRelease(e.target.value),
           disabled: busy
@@ -15345,31 +15912,35 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
       h(
         Btn,
         { disabled: busy || !release, onClick: () => run("update") },
-        "\u5B89\u88C5\u6240\u9009\u7248\u672C"
+        translate("maint.installSelected")
       )
     ) : null,
-    h("h3", { style: { marginTop: 20 } }, "\u672C\u673A\u5907\u4EFD"),
+    h("h3", { style: { marginTop: 20 } }, translate("maint.backups")),
     h(
       Btn,
       { disabled: busy || listState === "loading", onClick: load },
-      "\u5237\u65B0\u5907\u4EFD\u5217\u8868"
+      translate("maint.refresh")
     ),
-    listState === "loading" ? h("p", { role: "status" }, "\u6B63\u5728\u8BFB\u53D6\u5907\u4EFD\u2026") : null,
-    listState === "error" ? h("p", { role: "alert" }, `\u8BFB\u53D6\u5907\u4EFD\u5931\u8D25\uFF1A${listError}`) : null,
-    listState === "ready" && !value.backups.length ? h("p", { role: "status" }, "\u6682\u65E0\u5907\u4EFD") : null,
+    listState === "loading" ? h("p", { role: "status" }, translate("maint.loading")) : null,
+    listState === "error" ? h("p", { role: "alert" }, translate("maint.listFailed", { error: listError })) : null,
+    listState === "ready" && !value.backups.length ? h("p", { role: "status" }, translate("maint.empty")) : null,
     h(
       "div",
       { className: "dshpp-row" },
-      h(Btn, { disabled: busy, onClick: () => run("backup") }, "\u7ACB\u5373\u5907\u4EFD"),
+      h(
+        Btn,
+        { disabled: busy, onClick: () => run("backup") },
+        translate("maint.backup")
+      ),
       h(
         "select",
         {
-          "aria-label": "\u9009\u62E9\u56DE\u6EDA\u5907\u4EFD",
+          "aria-label": translate("maint.choose"),
           value: selected,
           onChange: (e) => setSelected(e.target.value),
           disabled: busy || listState !== "ready"
         },
-        h("option", { value: "" }, "\u9009\u62E9\u5907\u4EFD"),
+        h("option", { value: "" }, translate("maint.select")),
         ...(value?.backups || []).map(
           (b) => h(
             "option",
@@ -15384,14 +15955,10 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
           disabled: busy || !selected || listState !== "ready",
           onClick: () => run("rollback")
         },
-        "\u56DE\u6EDA\u63D2\u4EF6"
+        translate("maint.rollback")
       )
     ),
-    h(
-      "p",
-      { className: "dshpp-hint" },
-      "\u5907\u4EFD\u53EA\u4FDD\u5B58\u5728\u672C\u673A\u3002\u56DE\u6EDA\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u3001\u89C4\u5219\u548C\u5176\u4ED6\u63D2\u4EF6\u8BBE\u7F6E\uFF1B\u5B89\u88C5\u6216\u56DE\u6EDA\u540E\u9700\u8981\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002"
-    ),
+    h("p", { className: "dshpp-hint" }, translate("maint.backupHelp")),
     notice ? h("p", { role: "status" }, notice) : null,
     // 对话框挂在面板内部，靠固定定位脱离容器，不依赖 portal。
     channelOpen && value ? h(UpdateChannelDialog, {
@@ -15408,14 +15975,14 @@ function CommunityMaintenance({ localVersion = "" } = {}) {
 }
 
 // src/components/page.js
-var TABS = [
-  ["status", "\u72B6\u6001", "\u5BBF\u4E3B\u517C\u5BB9\u3001\u8865\u4E01\u3001\u7834\u7532\u81EA\u68C0"],
-  ["presets", "\u9884\u8BBE", "\u9009\u62E9\u542F\u7528 Purge \u7684 Agent \u9884\u8BBE"],
-  ["prompt", "\u63D0\u793A\u8BCD", "\u6CE8\u5165\u6B63\u6587\u4E0E\u7834\u7532\u5F3A\u5316\u6BB5"],
-  ["rules", "\u89C4\u5219", "\u89C4\u5219\u96C6\u4E0E\u5DE5\u4F5C\u533A\u7B56\u7565"],
-  ["skills", "\u6280\u80FD", "DSH \u6280\u80FD\u76EE\u5F55"],
-  ["drill", "\u6F14\u7EC3\u53F0", "\u7EA2\u961F\u6F14\u7EC3\u4E0E\u73AF\u5883\u9002\u914D"],
-  ["more", "\u66F4\u591A", "\u4F1A\u8BDD\u5916\u89C2\u4E0E\u670D\u52A1\u5668\u8BBE\u7F6E"]
+var tabsFor = (t) => [
+  ["status", t("page.tab.status"), t("page.description.status")],
+  ["presets", t("page.tab.presets"), t("page.description.presets")],
+  ["prompt", t("page.tab.prompt"), t("page.description.prompt")],
+  ["rules", t("page.tab.rules"), t("page.description.rules")],
+  ["skills", t("page.tab.skills"), t("page.description.skills")],
+  ["drill", t("page.tab.drill"), t("page.description.drill")],
+  ["more", t("page.tab.more"), t("page.description.more")]
 ];
 function PurgeGlyph({ size = 18 } = {}) {
   return h(
@@ -15456,50 +16023,47 @@ function StatusStrip({ info }) {
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "\u517C\u5BB9\u7EA7\u522B ",
+      t("page.compatibility"),
       h(
         "b",
         null,
-        level ? compatibilityLevelText(t, level) : info?.ok === false ? "\u8BFB\u53D6\u5931\u8D25" : "\u68C0\u6D4B\u4E2D"
+        level ? compatibilityLevelText(t, level) : info?.ok === false ? t("page.readError") : t("page.checking")
       ),
       h(
         HelpTip,
-        { title: "\u517C\u5BB9\u7EA7\u522B" },
-        compat.message || "\u8BFB\u53D6\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u540E\u7ED9\u51FA\u7ED3\u8BBA\u3002qualified \u8868\u793A\u8BE5 DSH \u7248\u672C\u7684\u8865\u4E01\u951A\u70B9\u5DF2\u9010\u6761\u56DE\u5F52\u3002"
+        { title: t("page.compatHelp") },
+        compat.message || t("page.compatHint")
       )
     ),
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "\u78C1\u76D8\u5199\u5165\u8BA1\u6570 ",
+      t("page.written"),
       h(
         "b",
         null,
         counts ? `${counts.applied}/${counts.denom}` : t("evidence." + evidence.kind),
-        counts?.na > 0 ? ` \xB7 ${counts.na} \u6761\u672C\u673A\u4E0D\u9002\u7528` : ""
+        counts?.na > 0 ? t("page.notApplicable", { n: counts.na }) : ""
       ),
-      h(
-        HelpTip,
-        { title: "\u5BBF\u4E3B\u8865\u4E01" },
-        "\u4EC5\u6709\u9010\u6761\u660E\u7EC6\u65F6\u7EDF\u8BA1\u5B9E\u9645\u5199\u5165\u6570\u3002\u90E8\u5206\u751F\u6548\u3001\u7F3A\u5931\u6216\u65E0\u6CD5\u8BFB\u53D6\u5747\u4E0D\u7B97\u5DF2\u5199\u5165\u3002"
-      )
+      h(HelpTip, { title: t("page.hostPatches") }, t("page.writtenHint"))
     ),
     h(
       "span",
       { className: "dshpp-strip-item" },
-      "\u63D2\u4EF6 ",
+      t("page.plugin"),
       h("b", null, info?.plugin_version || "1.1.2")
     )
   );
 }
 function LiangshenNotice({ info }) {
+  const t = useT();
   const result = info?.liangshen_prompt;
   if (!result?.files?.length) return null;
   const labels = {
-    already: "\u5DF2\u5199\u5165\uFF0C\u91CD\u542F\u540E\u751F\u6548",
-    pending: "\u5F85\u5E94\u7528\uFF0C\u5F53\u524D\u8FC7\u6EE4\u6761\u4EF6\u53EF\u80FD\u4E22\u5F03 Purge \u6BB5\u843D",
-    pattern_miss: "\u8FC7\u6EE4\u6761\u4EF6\u4E0D\u5339\u914D",
-    error: "\u6587\u4EF6\u68C0\u67E5\u5931\u8D25"
+    already: t("page.filterApplied"),
+    pending: t("page.filterPending"),
+    pattern_miss: t("page.filterMiss"),
+    error: t("page.filterError")
   };
   return h(
     "details",
@@ -15510,7 +16074,7 @@ function LiangshenNotice({ info }) {
     h(
       "summary",
       null,
-      "\u6881\u795E\u63D0\u793A\u8BCD\u8FC7\u6EE4 \xB7 ",
+      t("page.filter"),
       labels[result.status] || result.status
     ),
     result.files.map(
@@ -15523,6 +16087,7 @@ function LiangshenNotice({ info }) {
   );
 }
 function LayoutNotice({ info }) {
+  const t = useT();
   if (!info || !info.asar_still_sealed && !info.host_layout && !info.asar_handoff)
     return null;
   if (info.host_layout?.family === "tauri") {
@@ -15533,39 +16098,39 @@ function LayoutNotice({ info }) {
     );
   }
   const sealed = info.asar_still_sealed === true;
-  const note = info.host_layout?.note || "\u76EE\u6807\u78C1\u76D8\u4ECD\u6709 app.asar\uFF1B\u5F53\u524D\u8FDB\u7A0B\u52A0\u8F7D\u6765\u6E90\u5C1A\u672A\u786E\u8BA4\u3002";
+  const note = info.host_layout?.note || t("page.archiveUnknown");
   const phase = info.asar_handoff?.phase;
-  const retry = info.paused || info.runtime_only || info.resume_restart_required ? "\u8BF7\u5148\u68C0\u67E5\u5BBF\u4E3B\u8BCA\u65AD" : "\u786E\u8BA4\u5F53\u524D\u684C\u9762\u5B9E\u4F8B\u540E\uFF0C\u70B9\u300C\u5E94\u7528\u300D\u91CD\u65B0\u5B89\u6392\u6362\u5305";
+  const retry = info.paused || info.runtime_only || info.resume_restart_required ? t("page.checkHost") : t("page.retry");
   const action = {
-    not_scheduled: "\u5C1A\u672A\u5B89\u6392\u6362\u5305\u3002\u70B9\u300C\u5E94\u7528\u300D\u540E\u4F1A\u5148\u6821\u9A8C\u89E3\u5305\u7ED3\u679C\uFF0C\u6821\u9A8C\u901A\u8FC7\u540E\u624D\u4F1A\u5B89\u6392\u6362\u5305",
-    archive_reappeared: "\u5F52\u6863\u518D\u6B21\u51FA\u73B0\uFF0C\u65E7\u6362\u5305\u8BB0\u5F55\u4E0D\u4EE3\u8868\u5F53\u524D\u5DF2\u5B8C\u6210",
-    backup_missing: "\u539F\u5F52\u6863\u5907\u4EFD\u7F3A\u5931\uFF0C\u8BF7\u68C0\u67E5\u8BCA\u65AD",
-    unknown_target: "\u76EE\u6807\u5B9E\u4F8B\u672A\u786E\u5B9A",
-    unreadable: "\u6362\u5305\u8BB0\u5F55\u4E0D\u53EF\u8BFB\uFF0C\u8BF7\u68C0\u67E5\u8BCA\u65AD",
-    starting: "\u5DF2\u8BF7\u6C42\u542F\u52A8\uFF0C\u52A9\u624B\u5C1A\u672A\u786E\u8BA4\u5C31\u7EEA\u3002\u8BF7\u4FDD\u6301 DSH \u6253\u5F00",
-    ready: "\u52A9\u624B\u5DF2\u5C31\u7EEA\uFF0C\u6B63\u5728\u6821\u9A8C\u5F52\u6863\u3002\u8BF7\u5148\u4E0D\u8981\u9000\u51FA",
-    waiting_for_quit: "\u7B49\u5F85\u5B8C\u6574\u9000\u51FA\uFF08macOS \u7528 \u2318Q\uFF0CWindows \u4ECE\u7CFB\u7EDF\u6258\u76D8\u9000\u51FA\uFF09\u3002\u8BF7\u52FF\u4F7F\u7528\u5E94\u7528\u5185\u91CD\u542F\uFF0C\u7B49\u6362\u5305\u5B8C\u6210\u540E\u518D\u624B\u52A8\u6253\u5F00",
-    waiting_for_unlock: "\u7B49\u5F85\u5F52\u6863\u89E3\u9501\uFF0C\u8BF7\u52FF\u91CD\u5F00 DSH",
-    moving: "\u6B63\u5728\u4FDD\u7559\u539F\u5F52\u6863\uFF0C\u8BF7\u52FF\u91CD\u5F00 DSH",
-    complete: "\u6362\u5305\u5B8C\u6210\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00 DSH",
-    already_unsealed: "\u5F52\u6863\u5DF2\u79FB\u8D70\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00 DSH",
-    failed: "\u6362\u5305\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u4E0B\u65B9\u539F\u56E0\u548C\u5BBF\u4E3B\u8BCA\u65AD",
-    expired: "\u6362\u5305\u5DF2\u8FC7\u671F\u3002" + retry,
-    helper_stopped: "\u52A9\u624B\u5DF2\u505C\u6B62\u6216\u672A\u786E\u8BA4\u542F\u52A8\uFF0C\u8BF7\u6838\u5BF9\u542F\u52A8\u65E5\u5FD7\u3002" + retry
+    not_scheduled: t("page.notScheduled"),
+    archive_reappeared: t("page.reappeared"),
+    backup_missing: t("page.backupMissing"),
+    unknown_target: t("page.unknownTarget"),
+    unreadable: t("page.unreadable"),
+    starting: t("page.starting"),
+    ready: t("page.ready"),
+    waiting_for_quit: t("page.waiting"),
+    waiting_for_unlock: t("page.locked"),
+    moving: t("page.moving"),
+    complete: t("page.complete"),
+    already_unsealed: t("page.unsealed"),
+    failed: t("page.failed"),
+    expired: t("page.expired") + retry,
+    helper_stopped: t("page.stopped") + retry
   }[phase];
-  const handoff = phase ? ` \u6362\u5305\u72B6\u6001\uFF1A${action || phase}\u3002` : "";
+  const handoff = phase ? t("page.handoff", { action: action || phase }) : "";
   const failure = info.asar_handoff?.error;
-  const detail = info.asar_handoff?.detail ? ` \u8BE6\u60C5\uFF1A${info.asar_handoff.detail}${failure?.win32_code != null ? `\uFF08Windows \u9519\u8BEF ${failure.win32_code}\uFF09` : ""}` : "";
+  const detail = info.asar_handoff?.detail ? t("page.detail") + info.asar_handoff.detail + (failure?.win32_code != null ? t("page.windowsError", { code: failure.win32_code }) : "") : "";
   const layout = info.host_layout;
   if (info.ok !== false && info.surface === "web" && layout?.disk?.surface === "web" && layout.state === "unknown_runtime" && layout.process?.entry_layout === "unknown" && layout.process.matches_target === null && layout.disk.archive_exists === null && layout.disk.unpacked_exists === null && !info.desktop_exe && !info.desktop_install && !sealed && !layout.errors?.length && info.asar_handoff?.phase === "unknown_target" && !info.asar_handoff.error && !info.asar_handoff.detail) {
     return h(
       "details",
       { className: "dshpp-layout-details" },
-      h("summary", null, "\u6362\u5305\u72B6\u6001\uFF1A\u4E0D\u9002\u7528\uFF08Web \u5BBF\u4E3B\uFF09"),
+      h("summary", null, t("page.web")),
       h(
         "p",
         { className: "dshpp-note" },
-        "Web \u670D\u52A1\u65E0\u9700\u684C\u9762\u5F52\u6863\u6362\u5305\u3002\u539F\u59CB\u8BCA\u65AD\uFF1A",
+        t("page.webDetail"),
         layout.state,
         " / ",
         info.asar_handoff.phase
@@ -15573,7 +16138,7 @@ function LayoutNotice({ info }) {
     );
   }
   const confirmed = info.host_layout?.state === "unpacked_entry" && info.host_layout?.process?.matches_target === true && info.host_layout?.disk?.archive_exists === false;
-  const diskNote = info.host_layout?.disk?.archive_exists === true ? " \u76EE\u6807\u78C1\u76D8\u4ECD\u6709 app.asar\u3002" : "";
+  const diskNote = info.host_layout?.disk?.archive_exists === true ? t("page.onDisk") : "";
   const failed = [
     "failed",
     "expired",
@@ -15581,7 +16146,7 @@ function LayoutNotice({ info }) {
     "unreadable",
     "backup_missing"
   ].includes(phase);
-  const warning = failed && (sealed || layout?.disk?.archive_exists) ? layout?.state === "archive_entry" && layout.process?.matches_target === true ? " \u6362\u5305\u672A\u5B8C\u6210\u3002\u5F53\u524D\u670D\u52A1\u4ECE app.asar \u542F\u52A8\uFF0Capp/ \u7684\u78C1\u76D8\u5199\u5165\u8BA1\u6570\u4E0D\u80FD\u7B97\u4F5C\u672C\u6B21\u5DF2\u52A0\u8F7D\u3002" : " \u6362\u5305\u672A\u5B8C\u6210\u3002\u5F53\u524D\u65E0\u6CD5\u786E\u8BA4\u5DF2\u52A0\u8F7D app/ \u4E2D\u7684\u4FEE\u6539\uFF0C\u8BF7\u52FF\u4EE5\u78C1\u76D8\u5199\u5165\u8BA1\u6570\u5224\u65AD\u3002" : "";
+  const warning = failed && (sealed || layout?.disk?.archive_exists) ? layout?.state === "archive_entry" && layout.process?.matches_target === true ? t("page.stillArchive") : t("page.unconfirmed") : "";
   if (sealed || failed || !confirmed || layout?.disk?.runtime_link !== void 0 && layout.disk.runtime_link !== false) {
     return h(
       "p",
@@ -15596,16 +16161,17 @@ function LayoutNotice({ info }) {
   return h(
     "details",
     { className: "dshpp-layout-details" },
-    h("summary", null, "\u2713 \u5DF2\u4ECE\u89E3\u5305\u76EE\u5F55\u542F\u52A8\uFF08\u6362\u5305\u5B8C\u6210\uFF09"),
+    h("summary", null, t("page.unpacked")),
     h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail)
   );
 }
 function VersionNotice({ info }) {
+  const t = useT();
   if (info && info.ok === false) {
     return h(
       "p",
       { className: "dshpp-warn", role: "status" },
-      `\u72B6\u6001\u8BFB\u53D6\u5931\u8D25\uFF1A${info.error || "\u63A5\u53E3\u4E0D\u53EF\u7528"}\u3002\u5F53\u524D\u5BBF\u4E3B\u4E0E\u8865\u4E01\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u70B9\u300C\u5237\u65B0\u300D\u91CD\u8BD5\uFF1B\u6301\u7EED\u5931\u8D25\u65F6\u8BF7\u63D0\u4F9B\u64CD\u4F5C\u7CFB\u7EDF\u3001DSH/\u63D2\u4EF6\u7248\u672C\u548C\u6B64\u9519\u8BEF\u3002`
+      t("page.error", { error: info.error || t("page.unavailable") })
     );
   }
   const backend = info?.plugin_version;
@@ -15613,7 +16179,7 @@ function VersionNotice({ info }) {
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    `\u5B98\u65B9\u7248\u672C ${backend}\uFF1B\u754C\u9762 ${"1.1.2"}\u3002\u4E24\u8005\u4E0D\u4E00\u81F4\u65F6\u8BBE\u7F6E\u53EF\u80FD\u4E0D\u751F\u6548\uFF0C\u8BF7\u66F4\u65B0\u5230\u540C\u4E00\u7248\u672C\u540E\u91CD\u542F DSH\u3002`
+    t("page.mismatch", { backend, panel: "1.1.2" })
   );
 }
 function PurgePage() {
@@ -15634,6 +16200,7 @@ function PurgePage() {
       setVisited({ status: true });
     }
   }, []);
+  const TABS = tabsFor(t);
   const active = TABS.find((row) => row[0] === tab) || TABS[0];
   return h(
     "div",
@@ -15654,7 +16221,7 @@ function PurgePage() {
           false ? h(
             "span",
             { className: "dshpp-page-ver" },
-            "\u793E\u533A\u7248 1.1.2"
+            t("page.community") + "1.1.2"
           ) : null
         )
       )
@@ -15732,11 +16299,7 @@ function PurgePage() {
         readDrillAuth() ? h(__dshPurgeDrill.Panel, { embedded: true }) : h(
           "div",
           { className: "dshpp-card" },
-          h(
-            "p",
-            { className: "dshpp-muted" },
-            "\u6F14\u7EC3\u53F0\u9700\u8981\u5148\u5B8C\u6210\u4E00\u6B21\u6388\u6743\u3002"
-          ),
+          h("p", { className: "dshpp-muted" }, t("page.authRequired")),
           h(
             Btn,
             {
@@ -15746,7 +16309,7 @@ function PurgePage() {
                 requestDrill("auth");
               }
             },
-            "\u53BB\u6388\u6743"
+            t("page.auth")
           )
         )
       ) : null
@@ -15754,7 +16317,7 @@ function PurgePage() {
     h(
       "footer",
       { className: "dshpp-page-foot" },
-      false ? "\u57FA\u4E8E YuJunZhiXue/dsh-purge 1.1.71 \u72EC\u7ACB\u7EF4\u62A4 \xB7 MIT \xB7 \u4FDD\u7559\u539F\u4F5C\u8005\u7F72\u540D" : "\u754C\u9762\u72EC\u7ACB\u7EF4\u62A4 \xB7 \u57FA\u4E8E YuJunZhiXue/dsh-purge 1.1.71\uFF08MIT\uFF09"
+      false ? t("page.credit") : t("page.panelCredit")
     )
   );
 }
@@ -16579,13 +17142,13 @@ function EnvAdaptSendGate() {
       const origActionsSubmit = shell.actions && typeof shell.actions.submit === "function" ? shell.actions.submit : null;
       patched.set(shell, { origSubmit, origActionsSubmit });
       patchedShells.push(shell);
-      const bound = origSubmit.bind(shell);
+      const bound2 = origSubmit.bind(shell);
       shell.submit = function gatedSubmit(mode) {
         try {
           if (mustBlockSubmit()) return;
         } catch {
         }
-        return bound(mode);
+        return bound2(mode);
       };
       if (shell.actions && typeof shell.actions === "object") {
         shell.actions.submit = () => shell.submit("queue");

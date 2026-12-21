@@ -204,11 +204,7 @@ export function InjectSettings() {
       ),
     ),
 
-    h(
-      "p",
-      { className: "dshpp-hint" },
-      "要按 Agent 选择生效范围，请前往「预设」页。",
-    ),
+    h("p", { className: "dshpp-hint" }, t("page.selectScope")),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.sessions")),
     h(
       "p",
