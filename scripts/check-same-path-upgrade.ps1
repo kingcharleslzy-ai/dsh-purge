@@ -19,10 +19,14 @@ function Save-DesktopInstaller([string]$Url, [string]$Path) {
         $first = $_ * $using:chunk
         $last = [Math]::Min([long]($first + $using:chunk - 1), $using:size - 1)
         $part = "$using:Path.part$_"
-        curl.exe -fsSL --retry 2 --retry-all-errors --max-time 120 --range "$first-$last" --max-filesize $using:chunk -o $part $using:Url
-        if ($LASTEXITCODE -or (Get-Item -LiteralPath $part).Length -ne ($last - $first + 1)) {
-            throw "Installer download failed for $using:Url bytes $first-$last (curl $LASTEXITCODE)"
+        # Parallel forwards native stderr as PowerShell errors. Let curl finish its
+        # bounded retries before deciding, and retain diagnostics even on recovery.
+        $messages = curl.exe -fsSL --retry 2 --retry-all-errors --max-time 120 --range "$first-$last" --max-filesize $using:chunk -o $part $using:Url 2>&1
+        $status = $LASTEXITCODE
+        if ($status -or (Get-Item -LiteralPath $part).Length -ne ($last - $first + 1)) {
+            throw "Installer download failed for $using:Url bytes $first-$last (curl $status) $messages"
         }
+        if ($messages) { Write-Warning "Recovered installer bytes $first-$last after retry. $messages" }
     }
     $output = [IO.File]::Create($Path)
     try {
