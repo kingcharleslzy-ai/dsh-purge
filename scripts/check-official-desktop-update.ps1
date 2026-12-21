@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'This acceptance test requires a disposable GitHub-hosted Windows runner.'
 }
+. "$PSScriptRoot/check-same-path-upgrade.ps1"
 $root = Join-Path $env:RUNNER_TEMP ("dsh official " + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $target = Join-Path $root 'Desktop'
@@ -11,8 +12,8 @@ $hashes = @('830947F8996DC05D991CA9133FFF4D3400073E47B9CFA6507754867E79482B23','
 foreach ($rc in 1,2) {
     $name = "deepseek-harness-0.2.2-rc.$rc-win-x64.exe"
     $file = Join-Path $root "$rc.exe"
-    curl.exe --fail --location --retry 2 --max-time 240 --output $file "https://download.deepseek.com/dsh-desk/bin/win-x64/$name"
-    if ($LASTEXITCODE -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $hashes[$rc-1]) { throw "Invalid download rc.$rc" }
+    Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/win-x64/$name" $file
+    if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hashes[$rc-1]) { throw "Incorrect installer digest rc.$rc" }
     $sig = Get-AuthenticodeSignature $file
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw "Unexpected signer rc.$rc" }
 }
