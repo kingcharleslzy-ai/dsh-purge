@@ -23,6 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - version: v0.16.0
+            digest: bda513fc7348f09d539a8b97e76f3cc85424baf72341bc04c51e653b74811c4f
           - version: v0.14.1
             digest: a9a08a577d0bb05ecf56d2b3d7fd77748b70fe9ade80a1038c0d9bdd4bbcb85b
           - version: v0.12.1
