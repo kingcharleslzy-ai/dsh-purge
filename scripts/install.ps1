@@ -32,48 +32,58 @@ function Find-DshExecutable {
     return $found[0]
 }
 function ConvertTo-NativeArgument([string]$Value) {
-    # Start-Process joins ArgumentList on Windows; quote using CommandLineToArgvW rules.
+    # ProcessStartInfo.Arguments is one command line on .NET Framework.
     $escaped = [regex]::Replace($Value, '(\\*)"', '$1$1\"')
     $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
     return '"' + $escaped + '"'
 }
 $runtime = Find-DshExecutable
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('purge-bootstrap-' + [guid]::NewGuid().ToString('N'))
-$names = @('ELECTRON_RUN_AS_NODE', 'DSH_HOME')
-$previous = @{}
 $previousProtocol = [Net.ServicePointManager]::SecurityProtocol
-foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
     [void](New-Item -ItemType Directory -Path $temporary)
     $bootstrap = Join-Path $temporary 'bootstrap-install.mjs'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -UseBasicParsing -TimeoutSec 90 -Uri 'https://raw.githubusercontent.com/kingcharleslzy-ai/dsh-purge/master/scripts/bootstrap-install.mjs' -OutFile $bootstrap
-    $env:ELECTRON_RUN_AS_NODE = '1'
-    if ($DshHome) { $env:DSH_HOME = $DshHome }
     $arguments = @($bootstrap)
     if ($Profile) { $arguments += "--profile=$Profile" }
     if ($Version) { $arguments += "--version=$Version" }
     if ($DryRun) { $arguments += '--dry-run' }
-    $standardOutput = Join-Path $temporary 'stdout.log'
-    $standardError = Join-Path $temporary 'stderr.log'
-    $quoted = ($arguments | ForEach-Object { ConvertTo-NativeArgument $_ }) -join ' '
-    # Electron is a GUI-subsystem exe: call operator may return before it finishes.
-    # Wait on that exact process before reading its status or deleting bootstrap files.
-    $process = Start-Process -FilePath $runtime -ArgumentList $quoted -Wait -PassThru -NoNewWindow -RedirectStandardOutput $standardOutput -RedirectStandardError $standardError
-    foreach ($log in @($standardOutput, $standardError)) {
-        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 | Write-Output }
+    # Keep the original process handle even if the bootstrap exits immediately.
+    # The GUI runtime itself awaits migration before returning its exit code.
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $runtime
+    $start.Arguments = ($arguments | ForEach-Object { ConvertTo-NativeArgument $_ }) -join ' '
+    if ($PWD.Provider.Name -eq 'FileSystem') { $start.WorkingDirectory = $PWD.ProviderPath }
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.EnvironmentVariables['ELECTRON_RUN_AS_NODE'] = '1'
+    if ($DshHome) { $start.EnvironmentVariables['DSH_HOME'] = $DshHome }
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $start.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        # Drain both pipes before waiting so a full error pipe cannot block exit.
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $code = $process.ExitCode
+        foreach ($stream in @($stdout, $stderr)) {
+            $text = $stream.GetAwaiter().GetResult()
+            if ($text) { Write-Output $text.TrimEnd("`r", "`n") }
+        }
+    } finally {
+        $process.Dispose()
     }
-    if ($process.ExitCode -ne 0) { throw "Installer failed (exit $($process.ExitCode)). Keep the reported backup; do not clear lockfiles or disable verification." }
+    if ($code -ne 0) { throw "Installer failed (exit $code). Keep the reported backup; do not clear lockfiles or disable verification." }
 } finally {
     [Net.ServicePointManager]::SecurityProtocol = $previousProtocol
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
-    # This folder owns only these files. Never recursively remove reparse targets.
+    # This folder owns only the bootstrap. Never recursively remove reparse targets.
     if (Test-Path -LiteralPath $temporary) {
         try {
-            foreach ($name in @('bootstrap-install.mjs', 'stdout.log', 'stderr.log')) {
-                $file = Join-Path $temporary $name
-                if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -ErrorAction Stop }
-            }
+            if (Test-Path -LiteralPath $bootstrap) { Remove-Item -LiteralPath $bootstrap -Force -ErrorAction Stop }
             [IO.Directory]::Delete($temporary, $false)
         } catch { Write-Warning "Bootstrap cleanup incomplete; temporary files retained." }
     }

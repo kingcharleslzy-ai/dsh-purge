@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Requires a GitHub-hosted Windows runner'
 }
+. "$PSScriptRoot/check-same-path-upgrade.ps1"
 $root = Join-Path $env:RUNNER_TEMP ('desktop-baseline-' + [guid]::NewGuid())
 New-Item $root -ItemType Directory | Out-Null
 $installer = Join-Path $root 'installer.exe'
@@ -12,8 +13,7 @@ $exe = Join-Path $target 'DeepSeek Harness.exe'
 $version = '0.2.2-rc.5'
 function Install-Official([string]$release) {
     $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-$release-win-x64.exe"
-    & curl.exe --fail --location --retry 2 --max-time 240 --output $installer $url
-    if ($LASTEXITCODE) { throw "Installer download failed: $LASTEXITCODE" }
+    Save-DesktopInstaller $url $installer
     if ($release -eq '0.2.2-rc.5' -and (Get-FileHash $installer -Algorithm SHA256).Hash -ne '013e28bc8c714749331308386d814108336851914d243aa6bcfd14de1ab30923') { throw 'Unexpected rc.5 installer digest' }
     $signature = Get-AuthenticodeSignature $installer
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Installer signer mismatch' }
