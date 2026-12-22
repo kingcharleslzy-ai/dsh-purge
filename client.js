@@ -16051,7 +16051,7 @@ function StatusStrip({ info }) {
       "span",
       { className: "dshpp-strip-item" },
       t("page.plugin"),
-      h("b", null, info?.plugin_version || "1.8.20")
+      h("b", null, info?.plugin_version || "1.8.21")
     )
   );
 }
@@ -16175,11 +16175,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.8.20") return null;
+  if (!backend || backend === "1.8.21") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.8.20" })
+    t("page.mismatch", { backend, panel: "1.8.21" })
   );
 }
 function PurgePage() {
@@ -16221,7 +16221,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + "1.8.20"
+            t("page.community") + "1.8.21"
           ) : null
         )
       )
@@ -17402,7 +17402,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.8.20");
+    return h("span", null, "Purge \xB7 1.8.21");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays() {
