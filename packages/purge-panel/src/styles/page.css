@@ -1172,15 +1172,18 @@
   border-radius: 9px;
   line-height: 1.2;
 }
+/* --dshpp-fg is a near-white label color in dark themes: using it as a button
+   background produces white-on-white. Use the same fixed solid green as the
+   primary button so text stays visible in both light and dark themes. */
 .dshpp-page .dshpp-btn.dshpp-btn-apply {
-  background: var(--dshpp-fg);
-  border-color: var(--dshpp-fg);
-  /* --dshpp-bg can resolve to transparent; never use it as button text color. */
-  color: var(--dshpp-solid-text, #fff);
-  font-weight: 560;
+  background: var(--dshpp-solid);
+  border-color: var(--dshpp-solid);
+  color: #fff;
+  font-weight: 600;
 }
 .dshpp-page .dshpp-btn.dshpp-btn-apply:not(:disabled):hover {
-  opacity: 0.88;
+  background: var(--dshpp-solid-hover);
+  border-color: var(--dshpp-solid-hover);
 }
 
 /* 健康度：主数字与四格 */
