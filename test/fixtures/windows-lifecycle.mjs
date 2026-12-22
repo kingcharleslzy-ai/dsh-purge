@@ -172,15 +172,18 @@ if (stage === "install") {
       assert(ended,"No clean shutdown acknowledgement");
     }
   }
-  const marker = asar+".purge-handoff.json";
+  const {readWindowsAsarHandoff} = await library("windows-asar-handoff.js");
+  const handoff = () => readWindowsAsarHandoff(asar, {strict:true});
+  const diagnostic = state => JSON.stringify({phase:state?.phase, error:state?.error});
   const waitFor = async phase => {
     for (let i=0;i<180;i++) {
-      const state = json(marker);
+      const state = handoff();
+      assert(state, "Missing Windows handoff state");
       if (state.phase === phase) return state;
-      assert(!["expired","failed"].includes(state.phase),JSON.stringify(state));
+      assert(!["expired","failed","helper_stopped"].includes(state.phase),diagnostic(state));
       await delay(250);
     }
-    throw Error("Timeout waiting for "+phase+" "+JSON.stringify(json(marker)));
+    throw Error("Timeout waiting for "+phase+" "+diagnostic(handoff()));
   };
   const previous = await session("app.asar",async (request,status)=>{
     assert.notEqual(status.runtime_evidence.host_patches.state,"loaded_observed");

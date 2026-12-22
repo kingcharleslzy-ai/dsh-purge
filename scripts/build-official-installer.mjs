@@ -14,8 +14,8 @@ const lib = fileURLToPath(new URL("../lib/", import.meta.url));
 const worker = path.join(lib, "official-installer.exe");
 execFileSync(compiler, [
   "/nologo", "/target:winexe", "/platform:anycpu", "/optimize+", "/warnaserror+",
-  "/reference:System.Web.Extensions.dll", "/reference:" + automation,
-  "/out:" + worker, fileURLToPath(new URL("./official-installer.cs", import.meta.url)),
+  "/reference:System.Web.Extensions.dll", "/reference:System.Management.dll", "/reference:" + automation,
+  "/out:" + worker, path.join(lib, "windows-asar-handoff.cs"), fileURLToPath(new URL("./official-installer.cs", import.meta.url)),
 ], { stdio: "inherit" });
 const sha256 = createHash("sha256").update(fs.readFileSync(worker)).digest("hex");
-fs.writeFileSync(path.join(lib, "official-installer.json"), JSON.stringify({sha256}) + "\n");
+fs.writeFileSync(path.join(lib, "official-installer.json"), JSON.stringify({sha256, handoff:1}) + "\n");

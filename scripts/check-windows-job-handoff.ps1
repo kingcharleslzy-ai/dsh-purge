@@ -53,7 +53,7 @@ if(!process.versions.electron)throw Error('Electron required');
 while(!fs.existsSync($($go|ConvertTo-Json -Compress)))await wait(50);
 const target = {exe:$($holderExe|ConvertTo-Json -Compress), asar:$($asar|ConvertTo-Json -Compress)};
 const earlyExit = $($EarlyExit.IsPresent | ConvertTo-Json -Compress);
-const io = earlyExit ? { spawn(...args) {
+const io = earlyExit ? { selectWorker:()=>null, spawn(...args) {
   // Fault only this fixture's child, after it is written and before its real broker starts.
   const state = JSON.parse(fs.readFileSync(target.asar + '.purge-handoff.json', 'utf8'));
   const script = path.join(os.tmpdir(), 'dsh-purge-handoff-' + state.token + '.ps1');
