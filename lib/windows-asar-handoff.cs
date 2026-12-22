@@ -51,7 +51,8 @@ namespace Purge {
 
   public sealed class ArchiveHandoff {
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
-    readonly string exe, archive, state, token, backup, app, entry, entryHash, manifestHash, sourceHash;
+    readonly string exe, hostName, shortName;
+    readonly string archive, state, token, backup, app, entry, entryHash, manifestHash, sourceHash;
     readonly int pid;
     readonly DateTime deadline;
     readonly bool coordinated;
@@ -61,7 +62,15 @@ namespace Purge {
     public ArchiveHandoff(string host, string file, string marker, string id, string main,
                           string mainHash, string manifest, string source, string expires) {
       using (var self = Process.GetCurrentProcess()) pid = self.Id;
-      exe = Path.GetFullPath(host);
+      exe = ImagePath(host);
+      hostName = Path.GetFileNameWithoutExtension(exe);
+      if (Exists(exe)) {
+        var name = new StringBuilder(32768);
+        int size = GetShortPathName(exe, name, name.Capacity);
+        if (size == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (size >= name.Capacity) throw new PathTooLongException();
+        shortName = Path.GetFileNameWithoutExtension(name.ToString());
+      }
       archive = Path.GetFullPath(file);
       state = marker;
       token = id;
@@ -206,23 +215,54 @@ namespace Purge {
       Log(next + " " + detail);
     }
 
-    // Re-enumerate after every wake and again after hashing. A relaunch or a
-    // second process at the same path keeps the archive sealed.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern int GetShortPathName(string path, StringBuilder result, int capacity);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern int GetLongPathName(string path, StringBuilder result, int capacity);
+
+    // Either side can use an 8.3 alias, including the basename of the running
+    // process. Expand both paths and use names only to narrow the candidates.
+    static string ImagePath(string path) {
+      string full = Path.GetFullPath(path);
+      if (full.IndexOf('~') < 0) return full;
+      var name = new StringBuilder(32768);
+      int size = GetLongPathName(full, name, name.Capacity);
+      if (size == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+      if (size >= name.Capacity) throw new PathTooLongException();
+      return name.ToString();
+    }
+
     bool HostRunning(int wait) {
-      var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe));
+      return HostRunning(hostName, wait) ||
+        (shortName != null && !Same(shortName, hostName) && HostRunning(shortName, wait));
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern SafeProcessHandle OpenProcess(uint access, bool inherit, int id);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder file, ref int size);
+
+    // The image exists before the loader has populated MainModule. Query the
+    // image path with limited rights, including during a concurrent relaunch.
+    // Only a process that has already exited may be ignored on query failure.
+    bool HostRunning(string name, int wait) {
+      var processes = Process.GetProcessesByName(name);
       try {
         foreach (var process in processes) {
-          try {
-            var module = process.MainModule;
-            if (module == null) {
+          using (var handle = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, process.Id)) {
+            int length = 32768;
+            var file = new StringBuilder(length);
+            if (handle.IsInvalid || !QueryFullProcessImageName(handle, 0, file, ref length)) {
+              int error = Marshal.GetLastWin32Error();
               if (process.HasExited) continue;
-              throw new IOException("Cannot identify a same-name desktop process.");
+              throw new Win32Exception(error, "Cannot identify a same-name desktop process.");
             }
-            if (!Same(module.FileName, exe)) continue;
+            if (!Same(ImagePath(file.ToString()), exe)) continue;
             if (wait > 0) process.WaitForExit(wait);
             return true;
-          } catch (InvalidOperationException) { if (!process.HasExited) throw; }
-            catch (Win32Exception) { if (!process.HasExited) throw; }
+          }
         }
         return false;
       } finally { foreach (var process in processes) process.Dispose(); }

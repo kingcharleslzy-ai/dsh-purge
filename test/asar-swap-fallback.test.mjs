@@ -99,8 +99,27 @@ test('real Windows PowerShell: locked archive retries, timeout and changed archi
   // Keep a known executable alive so we can replace the archive between ready
   // and quit, simulating an official update during the handoff window.
   const exe=path.join(f.root,'holder.exe');fs.copyFileSync(process.execPath,exe);const holderReady=path.join(f.root,'holder-ready');const holder=spawn(exe,['-e',"require('node:fs').writeFileSync(process.argv[1],'ready');setInterval(()=>{},1000)",holderReady],{stdio:'ignore'});
-  fs.rmSync(state);helper=spawn(powershell,['-NoProfile','-File',ps,'-ExePath',exe,'-AsarPath',f.asar,'-StatePath',state,'-Token','changed','-TimeoutSeconds','10','-PollMilliseconds','100'],{stdio:'ignore'});
-  try {await until(()=>fs.existsSync(holderReady));await until(()=>readWindowsAsarHandoff(f.asar)?.phase==='waiting_for_quit');fs.writeFileSync(f.asar,'new official archive');holder.kill();await until(()=>readWindowsAsarHandoff(f.asar)?.phase==='failed');assert.match(readWindowsAsarHandoff(f.asar).detail,/Archive changed/);assert.equal(fs.readFileSync(f.asar,'utf8'),'new official archive');}
+  // As in the first lifecycle above, start the bounded quit wait only after
+  // the fixture host is ready. Its cold start can outlast the helper timeout.
+  try {
+    await until(()=>fs.existsSync(holderReady));
+    fs.rmSync(state);
+    helper=spawn(powershell,['-NoProfile','-File',ps,'-ExePath',exe,'-AsarPath',f.asar,'-StatePath',state,'-Token','changed','-TimeoutSeconds','10','-PollMilliseconds','100'],{stdio:'ignore'});
+    const waitFor = phase => until(()=>{
+      const row=readWindowsAsarHandoff(f.asar);
+      if (row?.phase===phase) return true;
+      if (helper.exitCode!==null || ['failed','complete','expired'].includes(row?.phase)) {
+        throw Error(JSON.stringify({expected:phase,observed:row?.phase,error:row?.error,exit:helper.exitCode}));
+      }
+      return false;
+    });
+    await waitFor('waiting_for_quit');
+    fs.writeFileSync(f.asar,'new official archive');
+    holder.kill();
+    await waitFor('failed');
+    assert.match(readWindowsAsarHandoff(f.asar).detail,/Archive changed/);
+    assert.equal(fs.readFileSync(f.asar,'utf8'),'new official archive');
+  }
   finally{holder.kill();}
  }finally{locker.kill();helper?.kill();await wait(300);fs.rmSync(f.root,{recursive:true,force:true});}
 });
