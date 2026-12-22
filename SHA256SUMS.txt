@@ -1,2 +1,2 @@
-f680ed2c479f87be91baa0179c29a8d07bee90883d6865ef5f31b21d36d3ba3c  dsh-purge-community-1.8.22.tgz
-f680ed2c479f87be91baa0179c29a8d07bee90883d6865ef5f31b21d36d3ba3c  dsh-purge-community.tgz
+139d51b592aa27ade4a35d5dd834fe51f4123deb7617430d416bc725313b0cd8  dsh-purge-community-1.8.22.tgz
+139d51b592aa27ade4a35d5dd834fe51f4123deb7617430d416bc725313b0cd8  dsh-purge-community.tgz

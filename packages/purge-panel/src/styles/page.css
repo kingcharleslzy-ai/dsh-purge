@@ -1175,7 +1175,8 @@
 .dshpp-page .dshpp-btn.dshpp-btn-apply {
   background: var(--dshpp-fg);
   border-color: var(--dshpp-fg);
-  color: var(--dshpp-bg, #fff);
+  /* --dshpp-bg can resolve to transparent; never use it as button text color. */
+  color: var(--dshpp-solid-text, #fff);
   font-weight: 560;
 }
 .dshpp-page .dshpp-btn.dshpp-btn-apply:not(:disabled):hover {
