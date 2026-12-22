@@ -18,153 +18,134 @@ const code = buildSync({
 const sandbox = { module: { exports: {} }, require, console };
 sandbox.exports = sandbox.module.exports;
 vm.runInNewContext(code, sandbox);
-const { LayoutNotice } = sandbox.module.exports;
-test("layout notice never equates a disk archive or absent archive with loaded code", () => {
-  const render = (info) =>
-    renderToStaticMarkup(React.createElement(LayoutNotice, { info }));
-  const legacy = render({ asar_still_sealed: true });
-  assert.match(legacy, /加载来源尚未确认/);
-  assert.doesNotMatch(legacy, /当前进程仍加载/);
-  const unpacked = render({
+const { LayoutNotice, layoutVerdict } = sandbox.module.exports;
+
+const render = (info) =>
+  renderToStaticMarkup(React.createElement(LayoutNotice, { info }));
+
+test("normal unpacked launch is reported as one concise ok line", () => {
+  const info = {
+    surface: "desktop",
     asar_still_sealed: false,
     host_layout: {
       state: "unpacked_entry",
       process: { matches_target: true },
-      note: "入口位置不能证明之后写入的内容已重新加载。",
-      disk: { archive_exists: false },
+      disk: { archive_exists: false, runtime_link: false },
     },
-  });
-  // 换包正常时说明折进 details，但内容仍在，绝不能出现"已加载"这种断言
-  assert.match(unpacked, /不能证明/);
-  assert.match(unpacked, /已从解包目录启动/);
-  assert.doesNotMatch(unpacked, /已加载 app\.asar/);
-  const different = render({
+    asar_handoff: { phase: "complete" },
+  };
+  assert.equal(layoutVerdict(info).kind, "ok");
+  const html = render(info);
+  assert.match(html, /dshpp-layout-ok/);
+  assert.match(html, /运行状态正常/);
+  assert.doesNotMatch(html, /dshpp-warn/);
+  assert.doesNotMatch(html, /换包助手|broker_exit_code|D:\\\\/);
+});
+
+test("archive entry, active handoff and failed handoff each get one concise warning", () => {
+  const archive = render({
+    surface: "desktop",
     asar_still_sealed: true,
     host_layout: {
-      note: "当前服务入口与所选目标安装不同。",
+      state: "archive_entry",
+      process: { matches_target: true },
       disk: { archive_exists: true },
     },
+    asar_handoff: { phase: "unknown_target" },
   });
-  assert.match(different, /安装不同/);
-  assert.match(different, /目标磁盘仍有 app.asar/);
+  assert.match(archive, /dshpp-warn/);
+  assert.match(archive, /需要换包/);
+  assert.doesNotMatch(archive, /目标磁盘仍有|换包助手/);
+
+  const active = render({
+    surface: "desktop",
+    asar_still_sealed: true,
+    host_layout: { state: "archive_entry", process: {}, disk: { archive_exists: true } },
+    asar_handoff: { phase: "waiting_for_quit" },
+  });
+  assert.match(active, /正在换包/);
+
+  const failed = render({
+    surface: "desktop",
+    asar_still_sealed: true,
+    host_layout: { state: "unknown_runtime", process: {}, disk: { archive_exists: true } },
+    asar_handoff: {
+      phase: "failed",
+      detail: "换包助手在确认就绪前退出（broker_exit_code=1）",
+      error: { win32_code: 183 },
+    },
+  });
+  assert.match(failed, /换包未完成/);
+  // 长诊断只留在悬停标题里，不再铺在提示正文中。
+  const visible = failed.replace(/title="[^"]*"/, "");
+  assert.doesNotMatch(visible, /broker_exit_code|win32|换包助手/);
+  assert.match(failed, /title="[^"]*broker_exit_code/);
 });
 
-test("unknown, different and unreadable layouts never claim handoff completion", () => {
+test("unknown and unreadable layouts are concise warnings, never a normal claim", () => {
   for (const state of ["unknown_runtime", "different_instance", "unreadable"]) {
-    const html = renderToStaticMarkup(
-      React.createElement(LayoutNotice, {
-        info: {
-          asar_still_sealed: false,
-          host_layout: {
-            state,
-            process: { matches_target: state !== "different_instance" },
-            disk: { archive_exists: false },
-            note: state,
-          },
-          asar_handoff: {
-            phase: "failed",
-            detail: "<failure>",
-            error: { win32_code: 183 },
-          },
-        },
-      }),
-    );
-    assert.doesNotMatch(html, /换包完成/);
-    assert.match(html, /183/);
-    assert.match(html, /&lt;failure&gt;/);
+    const html = render({
+      surface: "desktop",
+      host_layout: {
+        state,
+        process: { matches_target: state !== "different_instance" },
+        disk: { archive_exists: false },
+        note: state,
+        errors: state === "unreadable" ? [{ code: "EACCES" }] : [],
+      },
+      asar_handoff: { phase: "failed", detail: "<failure>" },
+    });
+    assert.match(html, /dshpp-warn/);
+    assert.doesNotMatch(html, /运行状态正常/);
+    assert.match(html, /换包未完成/);
   }
+  const unknown = render({
+    surface: "desktop",
+    host_layout: {
+      state: "unknown_runtime",
+      disk: { archive_exists: false },
+      errors: [{ code: "EACCES" }],
+    },
+    asar_handoff: { phase: "not_scheduled" },
+  });
+  assert.match(unknown, /运行状态未确认/);
 });
 
-test("only a confirmed Web target without desktop evidence or failures gets a neutral notice", () => {
-  const web = {
+test("Web hosts show no desktop archive warning; Tauri keeps no archive notice", () => {
+  const web = render({
     ok: true,
     surface: "web",
-    desktop_exe: "",
-    desktop_install: "",
     host_layout: {
       state: "unknown_runtime",
       disk: { surface: "web", archive_exists: null, unpacked_exists: null },
       process: { entry_layout: "unknown", matches_target: null },
     },
     asar_handoff: { phase: "unknown_target" },
-  };
-  const render = (info) =>
-    renderToStaticMarkup(React.createElement(LayoutNotice, { info }));
-  const html = render(web);
-  assert.match(html, /不适用（Web 宿主）/);
-  assert.match(html, /unknown_runtime/);
-  assert.doesNotMatch(html, /dshpp-warn|换包完成/);
-  for (const info of [
-    { ...web, surface: "desktop" },
-    { ...web, desktop_exe: "host.exe" },
-    { ...web, asar_still_sealed: true },
-    { ...web, host_layout: { ...web.host_layout, state: "unknown_target" } },
-    {
-      ...web,
-      host_layout: {
-        ...web.host_layout,
-        disk: { ...web.host_layout.disk, archive_exists: true },
-      },
-    },
-    {
-      ...web,
-      host_layout: { ...web.host_layout, errors: [{ code: "EACCES" }] },
-    },
-    { ...web, asar_handoff: { phase: "failed", detail: "access denied" } },
-    { ...web, surface: undefined },
-  ]) {
-    assert.match(render(info), /dshpp-warn/);
-    assert.doesNotMatch(render(info), /不适用（Web 宿主）/);
-  }
-});
-
-test("failed archive handoff distinguishes measured startup from unknown entry", () => {
-  for (const state of ["archive_entry", "unknown_runtime"]) {
-    const result = renderToStaticMarkup(
-      React.createElement(LayoutNotice, {
-        info: {
-          host_layout: {
-            state,
-            process: { matches_target: state === "archive_entry" },
-            disk: { archive_exists: true },
-          },
-          asar_still_sealed: true,
-          asar_handoff: { phase: "failed", detail: "ETIMEDOUT" },
-        },
-      }),
-    );
-    assert.match(result, /换包未完成/);
-    assert.match(result, /ETIMEDOUT/);
-    assert.match(
-      result,
-      state === "archive_entry" ? /从 app.asar 启动/ : /无法确认已加载/,
-    );
-    assert.doesNotMatch(result, /换包完成/);
-  }
+  });
+  assert.equal(web, "");
+  const tauri = render({
+    surface: "desktop",
+    host_layout: { family: "tauri", note: "tauri note" },
+  });
+  assert.equal(tauri, "");
 });
 
 test("Liangshen drift remains visible alongside a successfully patched copy", () => {
-  const render = (liangshen_prompt) =>
-    renderToStaticMarkup(
-      React.createElement(sandbox.module.exports.LiangshenNotice, {
-        info: { liangshen_prompt },
-      }),
-    );
-  assert.equal(render({ status: "missing", files: [] }), "");
-  const html = render({
-    status: "pattern_miss",
-    ok: false,
-    files: [
-      { file: "a/minimal-prompt.mjs", status: "already" },
-      {
-        file: "b/minimal-prompt.mjs",
-        status: "pattern_miss",
-        error: "<changed>",
+  const html = renderToStaticMarkup(
+    React.createElement(sandbox.module.exports.LiangshenNotice, {
+      info: {
+        liangshen_prompt: {
+          status: "pattern_miss",
+          ok: false,
+          files: [
+            { file: "a/minimal-prompt.mjs", status: "already" },
+            { file: "b/minimal-prompt.mjs", status: "pattern_miss", error: "<changed>" },
+          ],
+        },
       },
-    ],
-  });
+    }),
+  );
   assert.match(html, /过滤条件不匹配/);
   assert.match(html, /b\/minimal-prompt.mjs/);
   assert.match(html, /&lt;changed&gt;/);
-  assert.match(html, /已写入/);
 });

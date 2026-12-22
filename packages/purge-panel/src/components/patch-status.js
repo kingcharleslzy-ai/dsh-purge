@@ -7,7 +7,6 @@ import {
 import { h, useEffect, useState } from "../shared/react.js";
 import { useT } from "../shared/locale.js";
 import { Pill, HelpTip } from "./primitives.js";
-import { apiJson } from "../api/client.js";
 
 export function statusKind(st) {
   if (st === "applied" || st === "already") return "ok";
@@ -59,17 +58,6 @@ export const LAYER_GROUP = {
 };
 
 export const GROUP_ORDER = ["prompt", "code", "tools", "compat", "dsh20"];
-
-export const CONTEXT_PATCH_IDS = [18, 19];
-export const NA_PATCH_IDS = [54, 76, 80];
-
-const CONTEXT_SET = new Set(CONTEXT_PATCH_IDS);
-
-export function patchGroupOf(id) {
-  const n = Number(id);
-  if (CONTEXT_SET.has(n)) return "context";
-  return "normal";
-}
 
 // Only individual rows or a legacy per-ID map can support a patch count.
 export function patchEvidence(state) {
@@ -301,98 +289,6 @@ export function Switch({
       h("span", { className: "dshpp-chip" + (on ? " is-on" : "") }, chip),
       busy ? h("span", { className: "dshpp-chip" }, t("sw.saving")) : null,
     ),
-  );
-}
-
-export function PatchGroupSwitches({ state, onSaved }) {
-  const t = useT();
-  const [flags, setFlags] = useState(null);
-  const [busy, setBusy] = useState("");
-  const [note, setNote] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    apiJson("/dsh-purge/boost")
-      .then((d) => {
-        if (!alive) return;
-        if (!d?.ok) throw Error(d?.error || t("page.contextError"));
-        setFlags({
-          contextManagement: d.contextManagement === true,
-        });
-      })
-      .catch((error) => {
-        if (alive) setNote({ kind: "error", text: error.message });
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const { kind, rows } = patchEvidence(state);
-  const ctxApplied = rows.filter(
-    (r) => patchGroupOf(r.id) === "context" && r.st === "applied",
-  ).length;
-  const toggle = (key) => {
-    if (!flags || busy) return;
-    const next = !flags[key];
-    setBusy(key);
-    setNote(null);
-    apiJson("/dsh-purge/boost", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ [key]: next }),
-    })
-      .then((d) => {
-        if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
-        setFlags({
-          contextManagement: d.contextManagement === true,
-        });
-        setNote({ kind: "ok", text: t("sw.saved") });
-        if (typeof onSaved === "function") onSaved();
-      })
-      .catch((e) =>
-        setNote({ kind: "error", text: t("sw.fail", { error: String(e) }) }),
-      )
-      .then(() => setBusy(""));
-  };
-  const ctxOn = flags ? flags.contextManagement : false;
-  return h(
-    "div",
-    null,
-    h(
-      "div",
-      { className: "dshpp-switches" },
-      flags &&
-        h(Switch, {
-          on: ctxOn,
-          busy: busy === "contextManagement",
-          label: t("sw.context"),
-          desc: t("sw.context.desc"),
-          hintTitle: t("sw.context"),
-          hint: t("sw.context.hint"),
-          chip:
-            kind !== "detail"
-              ? t("evidence." + kind)
-              : ctxOn
-                ? t("sw.chip.on", {
-                    n: CONTEXT_PATCH_IDS.length,
-                    written: ctxApplied,
-                    pending: CONTEXT_PATCH_IDS.length - ctxApplied,
-                  })
-                : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
-          onToggle: () => toggle("contextManagement"),
-        }),
-    ),
-    note
-      ? h(
-          "p",
-          {
-            className:
-              "dshpp-sw-note" + (note.kind === "error" ? " is-bad" : ""),
-            role: "status",
-          },
-          note.text,
-        )
-      : null,
-    h("p", { className: "dshpp-sw-hint" }, t("sw.applyHint")),
   );
 }
 

@@ -69,6 +69,11 @@ const panelZh = {
   "page.filterError": "文件检查失败",
   "page.filter": "梁神提示词过滤 · ",
   "page.archiveUnknown": "目标磁盘仍有 app.asar；当前进程加载来源尚未确认。",
+  "layout.ok": "运行状态正常：已从解包目录启动。",
+  "layout.running": "正在换包：请完整退出 DSH 后再重新打开。",
+  "layout.failed": "换包未完成：请重新点「应用」后再退出 DSH。",
+  "layout.archive": "需要换包：当前仍从 app.asar 启动。",
+  "layout.unknown": "运行状态未确认：请重启 DSH 后再检查。",
   "page.checkHost": "请先检查宿主诊断",
   "page.retry": "确认当前桌面实例后，点「应用」重新安排换包",
   "page.notScheduled":
@@ -927,6 +932,11 @@ const panelEn = {
   "page.filter": "Liangshen prompt filter · ",
   "page.archiveUnknown":
     "The target still contains app.asar. The current process source is unknown.",
+  "layout.ok": "Running normally: started from the unpacked directory.",
+  "layout.running": "Archive swap in progress: quit DSH completely and reopen it.",
+  "layout.failed": "Archive swap did not complete: press Apply again, then quit DSH.",
+  "layout.archive": "Archive swap needed: DSH is still running from app.asar.",
+  "layout.unknown": "Run state unconfirmed: restart DSH and check again.",
   "page.checkHost": "Check host diagnostics first",
   "page.retry":
     "Verify the desktop installation, then select Apply to try again",

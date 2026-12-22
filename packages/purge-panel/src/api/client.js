@@ -79,15 +79,8 @@ export function apiUrl(p, context = {}) {
 export function apiTimeoutMs(p, init) {
   const path = String(p || "");
   const method = String((init && init.method) || "GET").toUpperCase();
-  if (path.indexOf("/dsh-purge/community") !== -1)
-    return method === "POST" ? 600000 : 20000;
-  if (path.indexOf("/dsh-purge/update") !== -1)
-    return method === "POST" ? 180000 : 45000;
   if (path.indexOf("/dsh-purge/uninstall") !== -1) return 90000;
-  if (path.indexOf("/dsh-purge/skill") !== -1)
-    return method === "POST" ? 120000 : 20000;
   // status 会在"应用"期间被后端的同步落盘阻塞，默认 20s 必然被 abort，界面只会显示"读取失败: timeout"。
-  if (path.includes("/dsh-purge/presets") && method === "POST") return 120000;
   if (path.indexOf("/dsh-purge/status") !== -1) return 60000;
   if (path.indexOf("/dsh-purge/apply") !== -1) return 240000;
   if (
@@ -174,48 +167,6 @@ async function requestJson(p, init) {
   }
 }
 
-export function promptBoxEmpty(text) {
-  return !String(text || "").trim();
-}
-
 export function responseNeedsPrompt(d) {
   return Boolean(d && (d.needPrompt || d.injectSource === "none"));
-}
-
-export function warnNeedPrompt(d, tr) {
-  if (!responseNeedsPrompt(d)) return false;
-  window.alert(tr("need.prompt"));
-  return true;
-}
-
-export async function bothInjectEmpty(overrideText, defaultText) {
-  if (!promptBoxEmpty(overrideText)) return false;
-  if (!promptBoxEmpty(defaultText)) return false;
-  return true;
-}
-
-export function rulesApi(op, extra) {
-  return apiJson("/dsh-purge/rules", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(Object.assign({ op: op }, extra || {})),
-  });
-}
-
-export function skillsRouteMissing(e) {
-  // Retry the legacy route only for a missing endpoint. A server error or
-  // malformed success response may follow a completed write: never replay it.
-  return e?.status === 404 || e?.status === 405;
-}
-
-export function skillsApi(op, extra) {
-  const init = {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(Object.assign({ op: op }, extra || {})),
-  };
-  return apiJson("/dsh-purge/skills", init).catch((e) => {
-    if (!skillsRouteMissing(e)) throw e;
-    return apiJson("/dsh-purge/skill", init);
-  });
 }

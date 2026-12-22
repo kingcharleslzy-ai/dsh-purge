@@ -19,29 +19,19 @@ import {
   hostText,
   apiJson,
   unavailableStatus,
-  promptBoxEmpty,
   responseNeedsPrompt,
-  bothInjectEmpty,
 } from "../api/client.js";
 import {
-  shimKind,
   patchEvidence,
   patchGroupCounts,
   PatchGroups,
   PatchHealth,
-  PatchGroupSwitches,
   PatchApplySteps,
 } from "./patch-status.js";
 import { noticeNode, Btn } from "./primitives.js";
 import { CompactionGuardSection } from "./compaction-guard.js";
 import { HooksDenySection } from "./advanced.js";
 import { RestartAsk, restartDsh, detectHostTheme } from "./restart.js";
-import {
-  listedCeiling,
-  keepListedVersion,
-  preferListed,
-  versionChoiceLabel,
-} from "../shared/versions.js";
 
 const activeHandoffs = [
   "starting",
@@ -66,252 +56,18 @@ export function PurgifySection({
   useEffect(() => {
     if (onStatus) onStatus(state);
   }, [state, onStatus]);
-  const [override, setOverride] = useState("");
-  const [defaultOverride, setDefaultOverride] = useState("");
-  const [overrideLoaded, setOverrideLoaded] = useState(false);
-  const [ownServers, setOwnServers] = useState("");
-  const [ownLoaded, setOwnLoaded] = useState(false);
-  const [ownBusy, setOwnBusy] = useState(false);
-  const ownPending = useRef(false);
-  const promptPending = useRef(false);
-  const ownRef = useRef("");
-  ownRef.current = ownServers;
   const [repair, setRepair] = useState(null);
   const [confirmRepair, setConfirmRepair] = useState(false);
   const [pendingAction, setPatchBusy] = useState(false);
   const patchBusy = !!pendingAction;
-  const [updateBusy, setUpdateBusy] = useState(false);
-  const [canApplyUpdate, setCanApplyUpdate] = useState(false);
-  const [updateJob, setUpdateJob] = useState(null);
   const [askRestart, setAskRestart] = useState(false);
   const suppressRestartAsk = useRef(false);
   const [askUninstall, setAskUninstall] = useState(false);
   const [uninstallBusy, setUninstallBusy] = useState(false);
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
-  const [updateNotice, setUpdateNotice] = useState({ kind: "idle", text: "" });
-  const [updateInfo, setUpdateInfo] = useState(null);
-  const [channel, setChannel] = useState("stable");
-  const [pick, setPick] = useState({ stable: "", beta: "" });
   const actionTicket = useRef(0);
-  const overrideRef = useRef("");
-  const defaultOverrideRef = useRef("");
-  const promptSeededRef = useRef(false);
-  const ownSeededRef = useRef(false);
-  const promptAreaRef = useRef(null);
-  overrideRef.current = override;
-  defaultOverrideRef.current = defaultOverride;
-
-  const readPromptBox = () => {
-    const node = promptAreaRef.current;
-    const live =
-      node && typeof node.value === "string" ? node.value : overrideRef.current;
-    overrideRef.current = live || "";
-    return overrideRef.current;
-  };
-
-  const syncPicks = (d) => {
-    const versions = (d && d.versions) || [];
-    const ceiling = listedCeiling(versions, d && d.localVersion);
-    const next = { stable: "", beta: "" };
-    for (const id of ["stable", "beta"]) {
-      const list = versions.filter(
-        (item) => item.channel === id && keepListedVersion(item, ceiling),
-      );
-      const hit = preferListed(list, d && d.localVersion, d && d.pin);
-      next[id] = (hit && hit.ref) || "";
-    }
-    setPick(next);
-  };
-
-  const updateErrorText = (tr, e) => {
-    const msg = String((e && e.message) || e || "");
-    if (msg === "timeout" || /aborted|abort|超时/i.test(msg))
-      return tr("update.timeout");
-    if (/\b404\b/.test(msg) || /non-json/.test(msg))
-      return tr("update.needRestart");
-    return tr("update.fail", { error: msg });
-  };
-
-  const applyUpdateInfo = useCallback((d, tr, kind) => {
-    if (d.channel) setChannel(d.channel);
-    setUpdateInfo((prev) => {
-      const versions =
-        d.versions && d.versions.length
-          ? d.versions
-          : (prev && prev.versions) || [];
-      return Object.assign({}, prev || {}, d, { versions });
-    });
-    if (d.versions && d.versions.length) syncPicks(d);
-    if (kind === "check") setCanApplyUpdate(Boolean(d.hasUpdate) && !d.error);
-    else if (kind === "done" || kind === "switched" || kind === "channel")
-      setCanApplyUpdate(false);
-    const version = d.localVersion || d.localSha || "—";
-    const remote = d.remoteVersion || d.remoteSha || "—";
-    let text = tr("update.latest", { version });
-    if (d.hasUpdate) text = tr("update.available", { remote, local: version });
-    if (d.pinned && d.hasUpdate)
-      text = tr("update.pinned", { version, remote });
-    if (kind === "switched" || kind === "channel")
-      text = tr("update.switched", {
-        version: d.localVersion || d.remoteVersion || "—",
-      });
-    if (kind === "done")
-      text = tr("update.done", {
-        version: d.localVersion || d.remoteVersion || "—",
-      });
-    if (d.error) text = d.error;
-    setUpdateNotice({ kind: d.ok === false || d.error ? "error" : "ok", text });
-  }, []);
-
-  const checkUpdate = useCallback(
-    (id) => {
-      setUpdateBusy(true);
-      setUpdateJob({ id: id || "", kind: "check" });
-      const tr = tRef.current;
-      setUpdateNotice({ kind: "ok", text: tr("update.checking") });
-      apiJson("/dsh-purge/update")
-        .then((d) => {
-          if (!d || (!d.ok && !d.channel))
-            throw new Error((d && d.error) || "check failed");
-          applyUpdateInfo(d, tr, "check");
-        })
-        .catch((e) =>
-          setUpdateNotice({ kind: "error", text: updateErrorText(tr, e) }),
-        )
-        .finally(() => {
-          setUpdateBusy(false);
-          setUpdateJob(null);
-        });
-    },
-    [applyUpdateInfo],
-  );
-
-  const postUpdate = useCallback(
-    (body, kind, id) => {
-      setUpdateBusy(true);
-      setUpdateJob({ id: id || "", kind });
-      const tr = tRef.current;
-      setUpdateNotice({
-        kind: "ok",
-        text:
-          kind === "switched" || kind === "channel"
-            ? tr("update.switching")
-            : tr("update.applying"),
-      });
-      return apiJson("/dsh-purge/update", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body || {}),
-      })
-        .then((d) => {
-          if (!d || (d.ok === false && d.error))
-            throw new Error((d && d.error) || "update failed");
-          applyUpdateInfo(d, tr, kind);
-          if (d.needsFullQuit) {
-            suppressRestartAsk.current = false;
-            setAskRestart(true);
-            setUpdateNotice({ kind: "ok", text: tr("restart.official.body") });
-            return d;
-          }
-          if (d.restartAfter) {
-            setUpdateNotice({ kind: "ok", text: tr("update.restarting") });
-            return d;
-          }
-          if (d.applied && d.reloadClient !== false) {
-            setUpdateNotice({ kind: "ok", text: tr("update.reloading") });
-            setTimeout(() => {
-              try {
-                window.location.reload();
-              } catch {
-                /* ignore */
-              }
-            }, 280);
-          } else if (d.needRestart) {
-            setAskRestart(true);
-          }
-          return d;
-        })
-        .catch((e) => {
-          setUpdateNotice({ kind: "error", text: updateErrorText(tr, e) });
-          throw e;
-        })
-        .finally(() => {
-          setUpdateBusy(false);
-          setUpdateJob(null);
-        });
-    },
-    [applyUpdateInfo],
-  );
-
-  const doUpdate = useCallback(
-    (id) => {
-      const lane = id === "beta" ? "beta" : "stable";
-      postUpdate(
-        {
-          op: "apply",
-          ref: lane === "beta" ? "beta" : "master",
-          channel: lane,
-        },
-        "done",
-        id,
-      ).catch(() => {});
-    },
-    [postUpdate],
-  );
-
-  const changeChannel = useCallback(
-    (next) => {
-      if (!next) return;
-      const tr = tRef.current;
-      if (
-        !window.confirm(
-          tr("update.confirmChannel", { version: tr("channel." + next) }),
-        )
-      )
-        return;
-      const prevChannel = channel;
-      const prevInfo = updateInfo;
-      setChannel(next);
-      setUpdateInfo((cur) => Object.assign({}, cur || {}, { channel: next }));
-      postUpdate({ op: "channel", channel: next }, "channel", next).catch(
-        () => {
-          setChannel(prevChannel);
-          setUpdateInfo(prevInfo);
-        },
-      );
-    },
-    [channel, postUpdate, updateInfo],
-  );
-
-  const switchSelected = useCallback(
-    (id) => {
-      const tr = tRef.current;
-      const ref = pick[id];
-      const versions = ((updateInfo && updateInfo.versions) || []).filter(
-        (item) => item.channel === id,
-      );
-      const hit = versions.find((item) => item.ref === ref);
-      const label = (hit && (hit.label || hit.version)) || ref;
-      if (!ref) return;
-      if (!window.confirm(tr("update.confirmSwitch", { version: label })))
-        return;
-      const prevChannel = channel;
-      const prevInfo = updateInfo;
-      if (hit && hit.channel) {
-        setChannel(hit.channel);
-        setUpdateInfo((cur) =>
-          Object.assign({}, cur || {}, { channel: hit.channel }),
-        );
-      }
-      postUpdate({ op: "switch", ref }, "switched", id).catch(() => {
-        setChannel(prevChannel);
-        setUpdateInfo(prevInfo);
-      });
-    },
-    [channel, pick, postUpdate, updateInfo],
-  );
-
   const generation = useRef(0);
+
   const refreshStatus = useCallback((poll = false) => {
     const ticket = ++generation.current;
     const tr = tRef.current;
@@ -336,9 +92,6 @@ export function PurgifySection({
               ? { kind: "idle", text: "" }
               : previous,
           );
-          if (d.channel) setChannel(d.channel);
-          if (d.update && d.update.ok && !d.update.error)
-            setUpdateInfo(d.update);
           const nextPhase = d.asar_handoff?.phase;
           if (
             activeHandoffs.includes(nextPhase) ||
@@ -375,19 +128,10 @@ export function PurgifySection({
   }, []);
   useEffect(() => {
     if (active) refreshStatus();
-    if (active && page === "status")
-      globalThis.window?.addEventListener?.(
-        "purge-preset-saved",
-        refreshStatus,
-      );
     return () => {
-      globalThis.window?.removeEventListener?.(
-        "purge-preset-saved",
-        refreshStatus,
-      );
       generation.current++;
     };
-  }, [active, refreshStatus, page]);
+  }, [active, refreshStatus]);
   const repairBusy = !!repair?.running;
   useEffect(() => {
     if (!repairBusy || !active) return;
@@ -455,59 +199,6 @@ export function PurgifySection({
     );
     return () => clearInterval(timer);
   }, [page, active, phase, patchBusy, repairBusy, refreshStatus]);
-  const settingsRequested = useRef(false);
-  const readSettings =
-    !community ||
-    page !== "status" ||
-    (state?.ok === true && !state.paused && !state.resume_restart_required);
-  useEffect(() => {
-    if (!readSettings || settingsRequested.current) return;
-    settingsRequested.current = true;
-    const tr = tRef.current;
-    apiJson("/dsh-purge/update")
-      .then((d) => {
-        if (!d) return;
-        if (d.channel) setChannel(d.channel);
-        setUpdateInfo(d);
-        syncPicks(d);
-      })
-      .catch(() => {});
-    apiJson("/dsh-purge/override")
-      .then((d) => {
-        if (d && d.ok) {
-          const packed =
-            typeof d.defaultContent === "string" ? d.defaultContent : "";
-          const shown = typeof d.content === "string" ? d.content : packed;
-          if (packed) setDefaultOverride(packed);
-          if (!promptSeededRef.current) {
-            promptSeededRef.current = true;
-            setOverride(shown || packed);
-          }
-          setOverrideLoaded(true);
-        } else
-          setNotice({
-            kind: "error",
-            text: tr("err.override", { error: (d && d.error) || "" }),
-          });
-      })
-      .catch((e) =>
-        setNotice({
-          kind: "error",
-          text: tr("err.override", { error: e.message }),
-        }),
-      );
-    apiJson("/dsh-purge/own-servers")
-      .then((d) => {
-        if (d && d.ok) {
-          if (!ownSeededRef.current) {
-            ownSeededRef.current = true;
-            setOwnServers(typeof d.content === "string" ? d.content : "");
-          }
-          setOwnLoaded(true);
-        }
-      })
-      .catch(() => {});
-  }, [readSettings]);
 
   const rejectNeedPrompt = useCallback((tr) => {
     setAskRestart(false);
@@ -525,20 +216,12 @@ export function PurgifySection({
         setAskRestart(false);
         setNotice({ kind: "idle", text: "" });
         const resume = action === "apply" && state?.paused;
-        const applyContent =
-          action === "apply" && !resume ? readPromptBox() : "";
         // Ignore pre-write status reads. apiJson also invalidates the shared GET.
         generation.current++;
         apiJson("/dsh-purge/" + action, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(
-            resume
-              ? { resume: true }
-              : action === "apply"
-                ? { content: applyContent }
-                : {},
-          ),
+          body: JSON.stringify(resume ? { resume: true } : {}),
         })
           .then((d) => {
             if (ticket !== actionTicket.current) return;
@@ -572,14 +255,6 @@ export function PurgifySection({
                 }),
               });
               return;
-            }
-            if (action === "apply") {
-              if (typeof d.defaultContent === "string")
-                setDefaultOverride(d.defaultContent);
-              if (typeof d.override_content === "string") {
-                setOverride(d.override_content);
-                setOverrideLoaded(true);
-              }
             }
             if (action === "apply" && d.complete === false) {
               setNotice({
@@ -649,124 +324,6 @@ export function PurgifySection({
     },
     [refreshStatus, rejectNeedPrompt, state],
   );
-
-  const saveOverride = useCallback(async () => {
-    if (promptPending.current) return;
-    promptPending.current = true;
-    const ticket = ++actionTicket.current;
-    const content = readPromptBox();
-    setPatchBusy(true);
-    setNotice({ kind: "idle", text: "" });
-    try {
-      if (await bothInjectEmpty(content, defaultOverrideRef.current)) {
-        rejectNeedPrompt(t);
-        return;
-      }
-      const d = await apiJson("/dsh-purge/override", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content }),
-      });
-      if (ticket !== actionTicket.current) return;
-      if (responseNeedsPrompt(d)) {
-        rejectNeedPrompt(t);
-        return;
-      }
-      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.saveError"));
-      const unchanged = readPromptBox() === content;
-      if (unchanged && typeof d.content === "string") {
-        overrideRef.current = d.content;
-        setOverride(d.content);
-      }
-      setNotice({
-        kind: "ok",
-        text: unchanged ? t("saved.override") : t("panel.editsPending"),
-      });
-    } catch (e) {
-      if (ticket === actionTicket.current)
-        setNotice({ kind: "error", text: t("err.save", { error: e.message }) });
-    } finally {
-      promptPending.current = false;
-      if (ticket === actionTicket.current) setPatchBusy(false);
-    }
-  }, [t, rejectNeedPrompt]);
-
-  const saveOwnServers = async () => {
-    if (ownPending.current || !ownLoaded) return;
-    ownPending.current = true;
-    setOwnBusy(true);
-    const content = ownRef.current;
-    try {
-      const d = await apiJson("/dsh-purge/own-servers", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content }),
-      });
-      if (!d || !d.ok) throw new Error((d && d.error) || t("panel.saveError"));
-      const unchanged = ownRef.current === content;
-      if (unchanged && typeof d.content === "string") {
-        ownRef.current = d.content;
-        setOwnServers(d.content);
-      }
-      setNotice({
-        kind: "ok",
-        text: !unchanged
-          ? t("panel.editsPending")
-          : d.dropped > 0
-            ? t("saved.own.dropped", { n: d.dropped })
-            : t("saved.own"),
-      });
-    } catch (e) {
-      setNotice({ kind: "error", text: t("err.save", { error: e.message }) });
-    } finally {
-      ownPending.current = false;
-      setOwnBusy(false);
-    }
-  };
-
-  const restoreOverride = useCallback(() => {
-    if (!defaultOverride) return;
-    const tr = t;
-    const ticket = ++actionTicket.current;
-    overrideRef.current = defaultOverride;
-    setOverride(defaultOverride);
-    setPatchBusy(true);
-    setNotice({ kind: "idle", text: "" });
-    apiJson("/dsh-purge/override", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: defaultOverride }),
-    })
-      .then((d) => {
-        if (ticket !== actionTicket.current) return;
-        if (!d || !d.ok) {
-          setNotice({
-            kind: "error",
-            text: tr("err.save", { error: (d && d.error) || "" }),
-          });
-          return;
-        }
-        const unchanged = readPromptBox() === defaultOverride;
-        if (typeof d.content === "string" && unchanged) {
-          overrideRef.current = d.content;
-          setOverride(d.content);
-        }
-        setNotice({
-          kind: "ok",
-          text: unchanged ? tr("saved.restoreInject") : t("panel.resetPending"),
-        });
-      })
-      .catch((e) => {
-        if (ticket !== actionTicket.current) return;
-        setNotice({
-          kind: "error",
-          text: tr("err.save", { error: e.message }),
-        });
-      })
-      .finally(() => {
-        if (ticket === actionTicket.current) setPatchBusy(false);
-      });
-  }, [defaultOverride, t]);
 
   const waitHostAfterUninstall = useCallback((tr) => {
     const started = Date.now();
@@ -849,7 +406,6 @@ export function PurgifySection({
   }, [state, waitHostAfterUninstall]);
 
   const s = state;
-  const scoped = !!s?.runtime_only;
   const paused = s?.paused;
   const limited = paused || s?.resume_restart_required;
   const incomplete = paused && s.pause_phase !== "paused";
@@ -864,118 +420,12 @@ export function PurgifySection({
   const evidence = patchEvidence(s);
   const counts =
     evidence.kind === "detail" ? patchGroupCounts(evidence.rows) : null;
-  const versions = (updateInfo && updateInfo.versions) || [];
-  const channelNow = (updateInfo && updateInfo.channel) || channel || "stable";
-  const localVer =
-    (s && s.plugin_version) || (updateInfo && updateInfo.localVersion) || "";
-  const renderEdition = (id) => {
-    const lane = (updateInfo && updateInfo.lanes && updateInfo.lanes[id]) || {};
-    const ceiling = listedCeiling(
-      versions,
-      localVer || (updateInfo && updateInfo.localVersion),
-    );
-    const list = versions.filter(
-      (item) => item.channel === id && keepListedVersion(item, ceiling),
-    );
-    const selectedRef = pick[id] || "";
-    const hit =
-      list.find((item) => item.ref === selectedRef) ||
-      preferListed(list, localVer, updateInfo && updateInfo.pin);
-    const onLane = channelNow === id;
-    const noBeta =
-      id === "beta" &&
-      Array.isArray(updateInfo && updateInfo.versions) &&
-      !list.length;
-    const pickedOther = Boolean(hit && selectedRef && !hit.current);
-    const thisJob = updateJob && updateJob.id === id ? updateJob : null;
-    let actionLabel = t("btn.checkUpdate");
-    let actionKind;
-    let actionClick = () => checkUpdate(id);
-    let actionDisabled = updateBusy || Boolean(noBeta);
-    if (noBeta) {
-      actionLabel = t("update.noBeta");
-      actionClick = () => {};
-    } else if (pickedOther) {
-      actionLabel = t("update.switch");
-      actionKind = "primary";
-      actionClick = () => switchSelected(id);
-    } else if (!onLane) {
-      actionLabel =
-        id === "beta" ? t("channel.useBeta") : t("channel.useStable");
-      actionKind = "primary";
-      actionClick = () => changeChannel(id);
-    } else if (canApplyUpdate && lane.hasUpdate) {
-      actionLabel = t("btn.doUpdate");
-      actionKind = "primary";
-      actionClick = () => doUpdate(id);
-    }
-    if (thisJob) {
-      if (thisJob.kind === "check") actionLabel = t("btn.checkUpdate.busy");
-      else if (thisJob.kind === "done") actionLabel = t("btn.doUpdate.busy");
-      else actionLabel = t("update.switching");
-    }
-    return h(
-      "div",
-      {
-        className: "dshpp-edition" + (onLane ? " is-on" : ""),
-        "aria-label": t("channel." + id),
-      },
-      h(
-        "span",
-        { className: "dshpp-edition-name" },
-        t("channel." + id),
-        onLane
-          ? h("em", { className: "dshpp-now-mark" }, t("update.current"))
-          : null,
-      ),
-      h(
-        "select",
-        {
-          className: "dshpp-field dshpp-ver",
-          value: list.length ? (hit && hit.ref) || "" : "",
-          disabled: updateBusy || !list.length,
-          onChange: (e) =>
-            setPick((prev) =>
-              Object.assign({}, prev, { [id]: e.target.value }),
-            ),
-          "aria-label": t("update.pick"),
-        },
-        list.length
-          ? list.map((item) =>
-              h(
-                "option",
-                {
-                  key: item.ref + (item.sha || ""),
-                  value: item.ref,
-                },
-                versionChoiceLabel(item, t),
-              ),
-            )
-          : h(
-              "option",
-              { value: "" },
-              noBeta ? t("update.noBeta") : t("update.pick"),
-            ),
-      ),
-      h(
-        Btn,
-        {
-          tiny: true,
-          kind: actionKind,
-          disabled: actionDisabled,
-          onClick: actionClick,
-        },
-        actionLabel,
-      ),
-    );
-  };
   return h(
     "section",
     { className: "dshpp-panel", "aria-label": t("purge.title") },
     h(
       "div",
       { hidden: page !== "status" },
-      // 标题行：左侧页面名，右侧操作组 + 扫描时间（对齐样稿，不再用 hero 卡包一层）
       h(
         "div",
         { className: "dshpp-status-head" },
@@ -983,27 +433,25 @@ export function PurgifySection({
         h(
           "div",
           { className: "dshpp-status-ops" },
-          (!scoped || paused) &&
-            h(
-              Btn,
-              {
-                kind: "primary",
-                className: "dshpp-btn-apply",
-                disabled:
-                  repairBusy ||
-                  !!s?.runtime_issue ||
-                  patchBusy ||
-                  uninstallBusy ||
-                  !!s?.resume_restart_required ||
-                  !!s?.pause_error ||
-                  (!paused && !overrideLoaded),
-                onClick: () => doAction("apply", "action.apply"),
-              },
-              pendingAction === "apply"
-                ? t("btn.apply.busy")
-                : t("btn.apply") +
-                    (!limited && counts?.pending ? " " + counts.pending : ""),
-            ),
+          h(
+            Btn,
+            {
+              kind: "primary",
+              className: "dshpp-btn-apply",
+              disabled:
+                repairBusy ||
+                !!s?.runtime_issue ||
+                patchBusy ||
+                uninstallBusy ||
+                !!s?.resume_restart_required ||
+                !!s?.pause_error,
+              onClick: () => doAction("apply", "action.apply"),
+            },
+            pendingAction === "apply"
+              ? t("btn.apply.busy")
+              : t("btn.apply") +
+                  (!limited && counts?.pending ? " " + counts.pending : ""),
+          ),
           !limited &&
             h(
               Btn,
@@ -1183,48 +631,7 @@ export function PurgifySection({
                   ),
               ),
         ),
-      !limited &&
-        scoped &&
-        h(
-          "div",
-          { className: "dshpp-scope-info", role: "status" },
-          h(
-            "strong",
-            null,
-            s.preset_mode === "invalid"
-              ? t("panel.invalidScope")
-              : t("panel.selected", { n: s.preset_count }),
-          ),
-          h(
-            "p",
-            null,
-            s.shared_patch_error ||
-              (s.shared_patch_detected
-                ? t("panel.legacy")
-                : s.preset_restart_required
-                  ? t("panel.restart")
-                  : t("panel.native")),
-          ),
-          h(
-            "p",
-            null,
-            s.session_log_exclusion ? t("panel.logs") : t("panel.noLogs"),
-          ),
-          s.shell_patches?.length > 0 &&
-            h(
-              "p",
-              null,
-              t("panel.shell", {
-                patches: s.shell_patches
-                  .map((id) => "#" + id)
-                  .join(t("panel.shellSeparator")),
-              }),
-            ),
-        ),
-      !limited && !scoped && h(PatchHealth, { state: s }),
-      readSettings &&
-        !scoped &&
-        h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
+      !limited && h(PatchHealth, { state: s }),
       !limited &&
         h(
           "details",
@@ -1249,15 +656,13 @@ export function PurgifySection({
           ),
           h(PatchGroups, { state: s }),
         ),
-      !limited && !scoped && h(PatchApplySteps, null),
+      !limited && h(PatchApplySteps, null),
       page === "status" &&
         !limited &&
         h(
           CompactionGuardSection,
           { active },
-          readSettings &&
-            !scoped &&
-            h(HooksDenySection, { onSaved: refreshStatus }),
+          h(HooksDenySection, { onSaved: refreshStatus }),
         ),
       askUninstall
         ? h(
@@ -1301,8 +706,7 @@ export function PurgifySection({
             ),
           )
         : null,
-      !scoped &&
-        !limited &&
+      !limited &&
         h(
           "p",
           {
@@ -1364,115 +768,6 @@ export function PurgifySection({
             },
           })
         : null,
-    ),
-    h(
-      "div",
-      { hidden: page !== "prompt" },
-      h(
-        "div",
-        { className: "dshpp-sub" },
-        h("h4", null, t("override.title")),
-        h(
-          "div",
-          { className: "dshpp-row", style: { margin: 0 } },
-          h(
-            Btn,
-            {
-              kind: "primary",
-              tiny: true,
-              disabled: patchBusy || !overrideLoaded,
-              onClick: saveOverride,
-            },
-            t("btn.saveInject"),
-          ),
-          h(
-            Btn,
-            {
-              tiny: true,
-              disabled: patchBusy || !overrideLoaded || !defaultOverride,
-              onClick: restoreOverride,
-            },
-            t("btn.restoreInject"),
-          ),
-        ),
-      ),
-      h("textarea", {
-        className: "dshpp-area",
-        ref: promptAreaRef,
-        "aria-label": t("panel.content"),
-        disabled: !overrideLoaded,
-        value: override,
-        onChange: (e) => {
-          overrideRef.current = e.target.value;
-          setOverride(e.target.value);
-        },
-        spellCheck: false,
-        placeholder: "",
-      }),
-      noticeNode(notice),
-      promptBoxEmpty(override)
-        ? h(
-            "p",
-            {
-              className: "dshpp-hint",
-              style: {
-                margin: "8px 0 0",
-                color: "var(--dshpp-danger, #c44)",
-                fontSize: 12,
-              },
-            },
-            t("need.prompt"),
-          )
-        : null,
-    ),
-    h(
-      "div",
-      { hidden: page !== "more" },
-      h(
-        "div",
-        { className: "dshpp-sub" },
-        h("h4", null, t("own.title")),
-        h(
-          "div",
-          { className: "dshpp-row", style: { margin: 0 } },
-          h(
-            Btn,
-            {
-              kind: "primary",
-              tiny: true,
-              disabled: !ownLoaded || ownBusy,
-              onClick: saveOwnServers,
-            },
-            t("own.save"),
-          ),
-        ),
-      ),
-      h("textarea", {
-        className: "dshpp-area",
-        "aria-label": t("panel.servers"),
-        disabled: !ownLoaded,
-        value: ownServers,
-        onChange: (e) => {
-          ownRef.current = e.target.value;
-          setOwnServers(e.target.value);
-        },
-        spellCheck: false,
-        rows: 4,
-        style: { minHeight: 96 },
-      }),
-      h(
-        "p",
-        {
-          className: "dshpp-hint",
-          style: {
-            margin: "8px 0 0",
-            color: "var(--dshpp-mute)",
-            fontSize: 12,
-          },
-        },
-        t("own.hint"),
-      ),
-      noticeNode(notice),
     ),
   );
 }

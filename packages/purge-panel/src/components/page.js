@@ -4,26 +4,10 @@
 import { h, useState, useCallback } from "../shared/react.js";
 import { PURGE_CSS, NATIVE_CSS, PAGE_CSS } from "../styles/index.js";
 import { compatibilityLevelText, useT } from "../shared/locale.js";
-import { PresetSettings } from "./preset-settings.js";
-import { InjectSettings } from "./inject-settings.js";
-import { Btn, HelpTip } from "./primitives.js";
+import { HelpTip } from "./primitives.js";
 import { patchEvidence, patchGroupCounts } from "./patch-status.js";
 import { PurgifySection } from "./settings-form.js";
-import { RulesSection } from "./rules.js";
-import { SkillsSection } from "./skills.js";
-import { CommunityMaintenance, StatusExtras } from "./maintenance.js";
-import { __dshPurgeDrill } from "../vendor/drill.js";
-import { readDrillAuth, setDock, requestDrill } from "../state/dock.js";
-
-const tabsFor = (t) => [
-  ["status", t("page.tab.status"), t("page.description.status")],
-  ["presets", t("page.tab.presets"), t("page.description.presets")],
-  ["prompt", t("page.tab.prompt"), t("page.description.prompt")],
-  ["rules", t("page.tab.rules"), t("page.description.rules")],
-  ["skills", t("page.tab.skills"), t("page.description.skills")],
-  ["drill", t("page.tab.drill"), t("page.description.drill")],
-  ["more", t("page.tab.more"), t("page.description.more")],
-];
+import { StatusExtras } from "./maintenance.js";
 
 function PurgeGlyph({ size = 18 } = {}) {
   return h(
@@ -145,91 +129,19 @@ export function LiangshenNotice({ info }) {
   );
 }
 
-export function LayoutNotice({ info }) {
-  const t = useT();
-  if (
-    !info ||
-    (!info.asar_still_sealed && !info.host_layout && !info.asar_handoff)
-  )
-    return null;
-  if (info.host_layout?.family === "tauri") {
-    return h(
-      "p",
-      { className: "dshpp-note", role: "status" },
-      info.host_layout.note,
-    );
-  }
-  const sealed = info.asar_still_sealed === true;
-  const note = info.host_layout?.note || t("page.archiveUnknown");
-  const phase = info.asar_handoff?.phase;
-  const retry =
-    info.paused || info.runtime_only || info.resume_restart_required
-      ? t("page.checkHost")
-      : t("page.retry");
-  const action = {
-    not_scheduled: t("page.notScheduled"),
-    archive_reappeared: t("page.reappeared"),
-    backup_missing: t("page.backupMissing"),
-    unknown_target: t("page.unknownTarget"),
-    unreadable: t("page.unreadable"),
-    starting: t("page.starting"),
-    ready: t("page.ready"),
-    waiting_for_quit: t("page.waiting"),
-    waiting_for_unlock: t("page.locked"),
-    moving: t("page.moving"),
-    complete: t("page.complete"),
-    already_unsealed: t("page.unsealed"),
-    failed: t("page.failed"),
-    expired: t("page.expired") + retry,
-    helper_stopped: t("page.stopped") + retry,
-  }[phase];
-  const handoff = phase ? t("page.handoff", { action: action || phase }) : "";
-  const failure = info.asar_handoff?.error;
-  const detail = info.asar_handoff?.detail
-    ? t("page.detail") +
-      info.asar_handoff.detail +
-      (failure?.win32_code != null
-        ? t("page.windowsError", { code: failure.win32_code })
-        : "")
-    : "";
-  const layout = info.host_layout;
-  if (
-    info.ok !== false &&
-    info.surface === "web" &&
-    layout?.disk?.surface === "web" &&
-    layout.state === "unknown_runtime" &&
-    layout.process?.entry_layout === "unknown" &&
-    layout.process.matches_target === null &&
-    layout.disk.archive_exists === null &&
-    layout.disk.unpacked_exists === null &&
-    !info.desktop_exe &&
-    !info.desktop_install &&
-    !sealed &&
-    !layout.errors?.length &&
-    info.asar_handoff?.phase === "unknown_target" &&
-    !info.asar_handoff.error &&
-    !info.asar_handoff.detail
-  ) {
-    return h(
-      "details",
-      { className: "dshpp-layout-details" },
-      h("summary", null, t("page.web")),
-      h(
-        "p",
-        { className: "dshpp-note" },
-        t("page.webDetail"),
-        layout.state,
-        " / ",
-        info.asar_handoff.phase,
-      ),
-    );
-  }
-  const confirmed =
-    info.host_layout?.state === "unpacked_entry" &&
-    info.host_layout?.process?.matches_target === true &&
-    info.host_layout?.disk?.archive_exists === false;
-  const diskNote =
-    info.host_layout?.disk?.archive_exists === true ? t("page.onDisk") : "";
+/**
+ * 运行状态一句话提示：只根据当前状态判断正常 / 异常，详细日志收进悬停标题。
+ */
+export function layoutVerdict(info) {
+  const layout = info?.host_layout || {};
+  const phase = info?.asar_handoff?.phase || "";
+  const active = [
+    "starting",
+    "ready",
+    "waiting_for_quit",
+    "waiting_for_unlock",
+    "moving",
+  ].includes(phase);
   const failed = [
     "failed",
     "expired",
@@ -237,41 +149,62 @@ export function LayoutNotice({ info }) {
     "unreadable",
     "backup_missing",
   ].includes(phase);
-  const warning =
-    failed && (sealed || layout?.disk?.archive_exists)
-      ? layout?.state === "archive_entry" &&
-        layout.process?.matches_target === true
-        ? t("page.stillArchive")
-        : t("page.unconfirmed")
-      : "";
+  const archive = info?.asar_still_sealed === true ||
+    layout.disk?.archive_exists === true;
+  const unpacked =
+    layout.state === "unpacked_entry" &&
+    layout.process?.matches_target === true &&
+    layout.disk?.archive_exists === false &&
+    layout.disk?.runtime_link !== true;
+  if (unpacked && !archive && !active && !failed)
+    return { kind: "ok", key: "layout.ok" };
+  if (active) return { kind: "warn", key: "layout.running" };
+  if (failed) return { kind: "warn", key: "layout.failed" };
+  if (archive) return { kind: "warn", key: "layout.archive" };
+  return { kind: "warn", key: "layout.unknown" };
+}
+
+export function LayoutNotice({ info }) {
+  const t = useT();
   if (
-    sealed ||
-    failed ||
-    !confirmed ||
-    (layout?.disk?.runtime_link !== undefined &&
-      layout.disk.runtime_link !== false)
-  ) {
-    return h(
-      "p",
-      { className: "dshpp-warn", role: "status" },
-      handoff,
-      note,
-      diskNote,
-      warning,
-      detail,
-    );
-  }
-  // 换包正常时只留一行确认，说明折进 details：它讲的是"入口不代表已重载"，
-  // 属于常驻解释，不该每次都占一行注意力。
+    !info ||
+    (info.asar_still_sealed === undefined &&
+      !info.host_layout &&
+      !info.asar_handoff)
+  )
+    return null;
+  if (info.host_layout?.family === "tauri") return null;
+  const layout = info.host_layout || {};
+  if (
+    info.ok !== false &&
+    info.surface === "web" &&
+    layout.disk?.surface === "web" &&
+    !info.asar_still_sealed &&
+    !layout.errors?.length
+  )
+    return null;
+  const verdict = layoutVerdict(info);
+  const detail = [
+    info.asar_handoff?.detail,
+    layout.note,
+    info.asar_handoff?.error?.win32_code != null
+      ? t("page.windowsError", { code: info.asar_handoff.error.win32_code })
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return h(
-    "details",
-    { className: "dshpp-layout-details" },
-    h("summary", null, t("page.unpacked")),
-    h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail),
+    "p",
+    {
+      className: verdict.kind === "ok" ? "dshpp-note dshpp-layout-ok" : "dshpp-warn",
+      role: "status",
+      title: detail || undefined,
+    },
+    t(verdict.key),
   );
 }
 
-/** 界面与后端不是同一份包时，必须显眼提示——否则用户会以为设置没生效。 */
+/** 界面与后端不是同一份包时，必须显眼提醒——否则用户会以为设置没生效。*/
 export function VersionNotice({ info }) {
   const t = useT();
   if (info && info.ok === false) {
@@ -291,25 +224,11 @@ export function VersionNotice({ info }) {
 }
 
 export function PurgePage() {
-  const t = useT();
-  const [tab, setTab] = useState("status");
-  const [visited, setVisited] = useState({ status: true });
   const [info, setInfo] = useState(null);
   const limited = info?.paused || info?.resume_restart_required;
-  const select = (id) => {
-    setTab(id);
-    setVisited((v) => Object.assign({}, v, { [id]: true }));
-  };
   const mergeInfo = useCallback((s) => {
-    if (!s) return;
-    setInfo(s);
-    if (s.paused || s.resume_restart_required) {
-      setTab("status");
-      setVisited({ status: true });
-    }
+    if (s) setInfo(s);
   }, []);
-  const TABS = tabsFor(t);
-  const active = TABS.find((row) => row[0] === tab) || TABS[0];
   return h(
     "div",
     { className: "dshpp-page" },
@@ -325,12 +244,11 @@ export function PurgePage() {
         h(
           "p",
           null,
-          active[2],
           __COMMUNITY__
             ? h(
                 "span",
                 { className: "dshpp-page-ver" },
-                t("page.community") + __PANEL_VERSION__,
+                h("span", null, "社区版 " + __PANEL_VERSION__),
               )
             : null,
         ),
@@ -338,111 +256,25 @@ export function PurgePage() {
     ),
     h(VersionNotice, { info }),
     h(LayoutNotice, { info }),
-    !limited && tab === "status" && h(LiangshenNotice, { info }),
-    h(
-      "nav",
-      { className: "dshpp-page-tabs", role: "tablist" },
-      (limited ? TABS.slice(0, 1) : TABS).map(([id, label]) =>
-        h(
-          "button",
-          {
-            key: id,
-            type: "button",
-            role: "tab",
-            "aria-selected": tab === id ? "true" : "false",
-            className: tab === id ? "is-on" : "",
-            onClick: () => select(id),
-          },
-          label,
-        ),
-      ),
-    ),
+    !limited && h(LiangshenNotice, { info }),
     h(
       "div",
       { className: "dshpp-page-body" },
       h(
         "div",
-        { hidden: tab !== "status", className: "dshpp-sec" },
-        !limited && !info?.runtime_only && h(StatusStrip, { info }),
+        { className: "dshpp-sec" },
+        !info?.runtime_only && h(StatusStrip, { info }),
         h(PurgifySection, {
           page: "status",
           community: __COMMUNITY__,
-          active: tab === "status",
+          active: true,
           onStatus: mergeInfo,
         }),
         info?.ok &&
           !limited &&
           !info?.runtime_only &&
           h(StatusExtras, { status: info, onStatus: mergeInfo }),
-        info?.ok &&
-          !limited &&
-          h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
       ),
-      !limited &&
-        visited.presets &&
-        h(
-          "div",
-          { hidden: tab !== "presets", className: "dshpp-sec" },
-          h(PresetSettings, {
-            active: tab === "presets",
-            onStatus: () => select("status"),
-          }),
-        ),
-      h(
-        "div",
-        { hidden: tab !== "prompt", className: "dshpp-sec" },
-        visited.prompt ? h(PurgifySection, { page: "prompt" }) : null,
-        visited.prompt ? h(InjectSettings) : null,
-      ),
-      h(
-        "div",
-        { hidden: tab !== "rules", className: "dshpp-sec" },
-        visited.rules ? h(RulesSection) : null,
-      ),
-      h(
-        "div",
-        { hidden: tab !== "skills", className: "dshpp-sec" },
-        visited.skills ? h(SkillsSection) : null,
-      ),
-      h(
-        "div",
-        { hidden: tab !== "more", className: "dshpp-sec" },
-        visited.more ? h(PurgifySection, { page: "more" }) : null,
-      ),
-      tab === "drill"
-        ? h(
-            "div",
-            { className: "dshpp-sec dshpp-page-drill" },
-            __dshPurgeDrill && __dshPurgeDrill.CSS
-              ? h("style", { "data-dsh-purge-drill": "1" }, __dshPurgeDrill.CSS)
-              : null,
-            readDrillAuth()
-              ? h(__dshPurgeDrill.Panel, { embedded: true })
-              : h(
-                  "div",
-                  { className: "dshpp-card" },
-                  h("p", { className: "dshpp-muted" }, t("page.authRequired")),
-                  h(
-                    Btn,
-                    {
-                      kind: "primary",
-                      onClick: () => {
-                        setDock({ tab: "drill", authOpen: true });
-                        requestDrill("auth");
-                      },
-                    },
-                    t("page.auth"),
-                  ),
-                ),
-          )
-        : null,
-    ),
-    h(
-      "footer",
-      { className: "dshpp-page-foot" },
-      __COMMUNITY__ ? t("page.credit") : t("page.panelCredit"),
     ),
   );
 }
-
-export { PurgeGlyph };
