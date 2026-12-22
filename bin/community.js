@@ -234,14 +234,28 @@ if (LEGACY[op]) {
     const report = await selfCheck(aiBase || "", process.env.DSH_HOME || findDshHome());
     const layers = Array.isArray(report.layers) ? report.layers : [];
     const pending = layers.filter(x => x.state === "pending").map(x => x.title);
-    const broken = layers.filter(x => x.state === "broken" || x.ok === false).map(x => x.title);
-    const tuning = readTuning(home);
-    const effort = readThinkingEffort(home);
+    // layer.ok 表示「这一层全绿」，不是「已确认故障」：unknown / inferred / pending
+    // 的层 ok 同样是 false。只有 state === "broken" 才是已确认损坏，不能把
+    // 「证据不足」误报成「损坏」（与 selfcheck 把 unknown 显示为 ⏳ 的口径一致）。
+    const broken = layers.filter(x => x.state === "broken").map(x => x.title);
+    const uncertain = layers.filter(x => x.state === "unknown" || x.state === "inferred").map(x => x.title);
+    let tuning = {}, effort = "", tuningError = "";
+    try { tuning = readTuning(home); } catch (e) { tuningError = String(e && e.message ? e.message : e); }
+    try { effort = readThinkingEffort(home); } catch (e) { tuningError = tuningError || String(e && e.message ? e.message : e); }
     const reasons = [], actions = [];
-    if (report.state !== "ok") {
-      reasons.push(report.state === "broken" ? "运行补丁或自检项损坏" : "插件文件已安装，但补丁/预设尚未完整加载");
-      if (pending.length) actions.push("在 Purge 面板点「应用」，然后完整退出重开 DSH");
+    if (report.state === "broken") {
+      reasons.push("运行补丁或自检项损坏");
       if (broken.length) actions.push("运行 purge-community diagnose 查看损坏项");
+    } else if (report.state === "pending") {
+      reasons.push("插件文件已安装，但补丁/预设尚未完整加载");
+      if (pending.length) actions.push("在 Purge 面板点「应用」，然后完整退出重开 DSH");
+    } else if (report.state === "unknown" || report.state === "inferred") {
+      reasons.push("当前进程未能定位宿主或证据不足，无法确认补丁是否在位（这不代表补丁失效）");
+      actions.push("在当前桌面实例内运行，或设置 DSH_BASE 指向宿主 @deepseek-ai 目录后再自检");
+    }
+    if (tuningError) {
+      reasons.push("读取本机配置失败：" + tuningError);
+      actions.push("检查 $DSH_HOME/dsh-purge/tuning.json 是否为合法 JSON");
     }
     if (tuning.refusalRetry !== true) {
       reasons.push("自动拒答重试未开启：模型直接拒绝时不会尝试恢复");
@@ -254,12 +268,19 @@ if (LEGACY[op]) {
       reasons.push("新会话默认关闭思考：交付更稳，但复杂任务推理深度下降");
       actions.push("需要思考时运行 purge-community thinking max 或 high");
     } else if (!effort) reasons.push("未读取到新会话默认推理档；可能配置未落盘或 profile 非 desktop");
+    const effective = report.state === "ok";
     result = {
-      ok: report.state === "ok",
-      effective: report.state === "ok",
-      verdict: report.state !== "ok" ? "尚未真正生效" : (tuning.refusalRetry === true ? "已生效，自动恢复已开启" : "已生效，但拒答后没有自动恢复"),
-      selfcheck: { state: report.state, pending, broken, applied: report.patch?.applied, total: report.patch?.total },
-      runtimeSettings: { thinkingEffort: effort || "unknown", refusalRetry: tuning.refusalRetry === true, rescueEffort: tuning.refusalRetryEffort || "off(disabled)" },
+      ok: report.state !== "broken",
+      effective,
+      verdict: report.state === "broken"
+        ? "尚未真正生效"
+        : report.state === "ok"
+          ? (tuning.refusalRetry === true ? "已生效，自动恢复已开启" : "已生效，但拒答后没有自动恢复")
+          : report.state === "pending"
+            ? "补丁待应用"
+            : "证据不足，无法确认是否已生效",
+      selfcheck: { state: report.state, pending, broken, uncertain, applied: report.patch?.applied, total: report.patch?.total },
+      runtimeSettings: { thinkingEffort: effort || "unknown", refusalRetry: tuning.refusalRetry === true, rescueEffort: tuning.refusalRetryEffort || "off(disabled)", ...(tuningError ? { tuning_error: tuningError } : {}) },
       reasons, actions,
       note: "只诊断本机配置/加载/拒答恢复；若自检正常且救援已开仍零交付，请记录 provider、model、是否空回复或接口错误，不能归因于提示词未生效。",
     };
@@ -315,7 +336,10 @@ if (LEGACY[op]) {
     }
   } else if (op === "host-status") {
     const { hostLayoutEvidence } = await import("../lib/host-layout.js");
-    result = hostLayoutEvidence(aiBase);
+    // currentHost() 没有 Electron 只读回退；diagnosticHost() 才有。CLI 跑在 Electron
+    // 主进程且 argv[1] 是启动标志时 currentHost() 会是空串，导致与同进程 selfcheck
+    // 的 sealed/unknown 结论矛盾。用 diagnosticHost() 兜底。
+    result = hostLayoutEvidence(aiBase || diagnosticHost());
   } else if (op === "diagnose") {
     const target = diagnosticHost();
     const drift = target

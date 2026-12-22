@@ -1,1 +1,1 @@
-dfb4448974b0ce86a116b80e365bb39f2a8e24dd6930a7b009f3043eb5998cea  dsh-purge-community-1.8.21.tgz
+f680ed2c479f87be91baa0179c29a8d07bee90883d6865ef5f31b21d36d3ba3c  dsh-purge-community-1.8.22.tgz

@@ -1,6 +1,6 @@
 # 安装、升级与故障排查
 
-当前版本 **1.8.21**。面向用户与协助安装的 Agent。支持的安装器环境：Linux CLI/Web；macOS Desktop；Windows 11 的 PowerShell 5.1/7。完整 Windows 宿主补丁及界面验收与安装器测试分开，不能因安装通过就宣称全部功能正常。
+当前版本 **1.8.22**。面向用户与协助安装的 Agent。支持的安装器环境：Linux CLI/Web；macOS Desktop；Windows 11 的 PowerShell 5.1/7。完整 Windows 宿主补丁及界面验收与安装器测试分开，不能因安装通过就宣称全部功能正常。
 
 ## 安装前
 
@@ -35,8 +35,8 @@ proot 显示的数字 UID 也可能经过映射，以 App 身份的实际读取�
 
 | 你正在做什么 | DSH 字段 | 填什么 |
 | --- | --- | --- |
-| 在「发现」里找到插件 | 添加索引源 | `https://kingcharleslzy-ai.github.io/dsh-purge/index.json` |
-| 在「添加插件」里直接安装 | 包名或地址 | 打开[最新稳定发行](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)，复制 Assets 中带版本号的 `dsh-purge-community-版本号.tgz` 下载链接 |
+| 在「发现」里找到插件 | 添加索引源 | `https://xiaojiuop.github.io/dsh-purge/index.json` |
+| 在「添加插件」里直接安装 | 包名或地址 | 打开[最新稳定发行](https://github.com/xiaojiuop/dsh-purge/releases/latest)，复制 Assets 中带版本号的 `dsh-purge-community-版本号.tgz` 下载链接 |
 | 下载插件依赖（如 `yaml`） | 安装源（npm registry） | 通常保留原值；公共 npm 源是 `https://registry.npmjs.org/`，使用私有源的用户沿用有效配置 |
 
 从市场卡片点「安装」时，DSH 已经知道要装哪个插件，无需再填「包名或地址」。
@@ -273,11 +273,11 @@ macOS 不复制顶层 `Info.plist`，不创建 `.app` 路径，不通过 Finder�
 
 ### Windows 原路径升级（#413）
 
-**先迁移，再升级 DSH。** 在装有旧版 Purge 的解包桌面端，先更新到包含 [PR #416](https://github.com/kingcharleslzy-ai/dsh-purge/pull/416) 的版本，点一次「应用」，确认状态页没有旧联接或迁移错误，再按提示完整退出。仅更新插件文件不能保证旧联接已移除。使用官方安装器手动覆盖前也要核对这一点。
+**先迁移，再升级 DSH。** 在装有旧版 Purge 的解包桌面端，先更新到包含 [PR #416](https://github.com/xiaojiuop/dsh-purge/pull/416) 的版本，点一次「应用」，确认状态页没有旧联接或迁移错误，再按提示完整退出。仅更新插件文件不能保证旧联接已移除。使用官方安装器手动覆盖前也要核对这一点。
 
 旧的绝对目录联接在安装器移动旧目录后仍会指向新目录。托管 Windows x64 用官方签名安装器从 0.2.2-rc.5 同路径升级到 0.3.0-rc.1，保留旧联接的一组新 runtime 变空，迁移组与无联接组均保留 6200 个文件和 pnpm 入口。该对照使用安装器的更新参数，未操作应用内更新界面。
 
-[#280](https://github.com/kingcharleslzy-ai/dsh-purge/issues/280) 和 [#345](https://github.com/kingcharleslzy-ai/dsh-purge/issues/345) 补充验证了 0.2.1-rc.2 → 0.2.2-rc.5。旧版 Purge 生成的绝对联接即使只留在带时间戳的备份目录中，也可能导致新版 pnpm 先出现、随后被清掉。已纳入检查的目录包括 `app.dshpurge-prev-<毫秒时间戳>` 和 `app.dshpurge-failed-<毫秒时间戳>`。迁移只解除能核实指向本安装 runtime 的旧联接，保留备份目录及其余文件。安装器返回后还会检查 Node 和 pnpm 入口。
+[#280](https://github.com/xiaojiuop/dsh-purge/issues/280) 和 [#345](https://github.com/xiaojiuop/dsh-purge/issues/345) 补充验证了 0.2.1-rc.2 → 0.2.2-rc.5。旧版 Purge 生成的绝对联接即使只留在带时间戳的备份目录中，也可能导致新版 pnpm 先出现、随后被清掉。已纳入检查的目录包括 `app.dshpurge-prev-<毫秒时间戳>` 和 `app.dshpurge-failed-<毫秒时间戳>`。迁移只解除能核实指向本安装 runtime 的旧联接，保留备份目录及其余文件。安装器返回后还会检查 Node 和 pnpm 入口。
 
 如果已出现空目录，在支持的 Windows x64 版本上进入「Purge → 状态」确认修复运行时，完成后再点「应用」。若连插件都无法安装，先核对旧联接，再使用同版本同架构的官方签名安装器恢复。用户缓存可能仍属上一个版本，勿将其联接到安装目录。
 

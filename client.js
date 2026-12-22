@@ -3746,7 +3746,7 @@ function StatusStrip({ info }) {
       "span",
       { className: "dshpp-strip-item" },
       t("page.plugin"),
-      h("b", null, info?.plugin_version || "1.8.21")
+      h("b", null, info?.plugin_version || "1.8.22")
     )
   );
 }
@@ -3841,11 +3841,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.8.21") return null;
+  if (!backend || backend === "1.8.22") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.8.21" })
+    t("page.mismatch", { backend, panel: "1.8.22" })
   );
 }
 function PurgePage() {
@@ -3872,7 +3872,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            h("span", null, "\u793E\u533A\u7248 1.8.21")
+            h("span", null, "\u793E\u533A\u7248 1.8.22")
           ) : null
         )
       )
@@ -4485,14 +4485,14 @@ function NoticePage() {
     WelcomeNotice,
     {
       inline: true,
-      repo: true ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
+      repo: true ? "https://github.com/xiaojiuop/dsh-purge" : void 0
     },
     h(PurgePage)
   );
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.8.21");
+    return h("span", null, "Purge \xB7 1.8.22");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays() {
@@ -4502,7 +4502,7 @@ function PanelOverlays() {
     null,
     h("style", null, PURGE_CSS),
     compact ? null : h(WelcomeNotice, {
-      repo: true ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
+      repo: true ? "https://github.com/xiaojiuop/dsh-purge" : void 0
     }),
     h(CompactionGuardNotice)
   );

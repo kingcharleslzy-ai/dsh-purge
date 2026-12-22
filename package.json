@@ -1,6 +1,6 @@
 {
   "name": "dsh-purge-community",
-  "version": "1.8.21",
+  "version": "1.8.22",
   "description": "让 AI 更专注地辅助学习与动手实验：DSH 附加组件，提供状态自检、提示词与规则管理、本机备份与回滚。",
   "type": "module",
   "main": "lib/index.js",
@@ -80,11 +80,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kingcharleslzy-ai/dsh-purge.git"
+    "url": "git+https://github.com/xiaojiuop/dsh-purge.git"
   },
-  "homepage": "https://github.com/kingcharleslzy-ai/dsh-purge#readme",
+  "homepage": "https://github.com/xiaojiuop/dsh-purge#readme",
   "bugs": {
-    "url": "https://github.com/kingcharleslzy-ai/dsh-purge/issues"
+    "url": "https://github.com/xiaojiuop/dsh-purge/issues"
   },
   "dsh": {
     "bundle": {
@@ -103,8 +103,8 @@
     },
     "install": {
       "preferred": "tarball",
-      "tarball": "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.21/dsh-purge-community-1.8.21.tgz",
-      "git": "https://github.com/kingcharleslzy-ai/dsh-purge.git"
+      "tarball": "https://github.com/xiaojiuop/dsh-purge/releases/download/v1.8.22/dsh-purge-community-1.8.22.tgz",
+      "git": "https://github.com/xiaojiuop/dsh-purge.git"
     },
     "compatibility": {
       "dsh": ">=0.2.1-rc.1 <0.4.0-0",
@@ -167,8 +167,8 @@
     }
   ],
   "author": {
-    "name": "kingcharleslzy-ai",
-    "url": "https://github.com/kingcharleslzy-ai"
+    "name": "xiaojiuop",
+    "url": "https://github.com/xiaojiuop"
   },
   "dependencies": {
     "yaml": "2.9.1"
