@@ -7,7 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
-import { WINDOWS_ASAR_HANDOFF_PS1 as script, scheduleWindowsAsarHandoff, readWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
+import { sourceHandoffScript, scheduleWindowsAsarHandoff as schedule, readWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
+// This suite exercises the unbuilt source launcher, including its injected broker faults.
+const script = sourceHandoffScript();
+const scheduleWindowsAsarHandoff = (target, io) => schedule(target, {selectWorker:()=>null, ...io});
 const temp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'purge handoff 中文 ')));
 const powershell=process.env.PURGE_TEST_POWERSHELL || 'powershell.exe';
 const wait = ms => new Promise(r => setTimeout(r, ms));
