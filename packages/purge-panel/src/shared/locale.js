@@ -5,13 +5,19 @@ export const NS = "settings.dsh-purge-panel";
 let bound;
 
 export function translate(key, params) {
+  // Localize known errors when formatting a notice, leaving raw API errors intact.
+  const errorNotice =
+    typeof params?.error === "string" &&
+    Object.hasOwn(zh, key) &&
+    zh[key].includes("{error}");
+  if (errorNotice) params = { ...params, error: diagnosticText(params.error) };
   // Some older clients return a key or an unexpanded template. Preserve
   // the host's translation and never interpolate values a second time.
   const hit = bound?.(key, params);
   // Existing labels use the key itself to signal missing translations.
   // The panel labels below were always available before locale binding.
-  if (!Object.hasOwn(panelZh, key)) return hit ?? key;
-  const text = hit && hit !== key ? hit : panelZh[key];
+  if (!errorNotice && !Object.hasOwn(panelZh, key)) return hit ?? key;
+  const text = hit && hit !== key ? hit : zh[key];
   if (
     !params ||
     !text.includes("{") ||
@@ -38,6 +44,68 @@ export function compatibilityLevelText(t, level) {
 }
 
 const panelZh = {
+  "diagnostic.invalidJson": "package.json 格式错误",
+  "diagnostic.readFailed": "读取失败",
+  "diagnostic.network": "连不上接口，请确认 dsh 还在跑后 Ctrl+F5",
+  "diagnostic.changed": "停用状态已改变，请刷新后重试。",
+  "diagnostic.unfinished": "上次停用未完成，请先重试完全停用。",
+  "diagnostic.session": "无效的会话标识",
+  "diagnostic.mode": "mode 只能是 {modes}",
+  "diagnostic.setting": "不支持该压缩设置",
+  "diagnostic.paused": "Purge 已暂停，请在面板查看状态。",
+  "diagnostic.mixed":
+    "宿主组件版本不一致（agent-loop 与 system-prompt 不同版）：仍按补丁表写入，逐条状态为准；建议修好安装。",
+  "diagnostic.missing":
+    "未定位到宿主目录。请在诊断中核对桌面发行方式、运行入口和 profile。Tauri 托管核心与 Electron 归档使用不同布局。",
+  "diagnostic.unknown":
+    "宿主组件版本未核实。请查看 agent-loop 与 system-prompt 的逐项版本。",
+  "diagnostic.qualified":
+    "DSH {version}：逐条补丁锚点已回归验证，可直接应用；写入前自动备份。",
+  "diagnostic.kernel":
+    "DSH {version} 内核版本已逐条回归；但 {family} 宿主家族的整体安装与换包路径尚未验证，不作为已回归版本报告。仍可应用，写入前备份，结果以逐条诊断为准。",
+  "diagnostic.untested":
+    "DSH {version} 未在已验证清单内：仍可应用，写入前备份，应用后请看逐条诊断确认锚点是否漂移。",
+  "diagnostic.cliError":
+    "DSH {version} 的 Web CLI 版本未核实（{reason}）。请核对当前启动目录的 @deepseek-ai/dsh 包。",
+  "diagnostic.cliMismatch":
+    "DSH {version} 的 Web CLI 版本为 {cli}，与组件不一致。请核对当前启动目录的 @deepseek-ai/dsh 包。",
+  "diagnostic.wrongPackage": "包名不匹配",
+  "diagnostic.noVersion": "缺少版本号",
+  "diagnostic.incomplete": "同级 dsh 包不完整",
+  "diagnostic.unknownVersion": "缺失/未知",
+  "diagnostic.sealedMixed":
+    "已定位归档中的宿主；组件版本：agent-loop {agent}，system-prompt {prompt}（版本不一致）。尚未解包，不能直接写归档；安装插件不代表宿主改动已生效。",
+  "diagnostic.sealed":
+    "已定位归档中的宿主；组件版本：agent-loop {agent}，system-prompt {prompt}。尚未解包，不能直接写归档；安装插件不代表宿主改动已生效。",
+  "diagnostic.directory":
+    "桌面归档 app.asar 是目录，无法核实桌面外壳。请核对 DSH 安装路径和安装包：{path}",
+  "diagnostic.unreadable": "磁盘布局读取失败；不能确认当前运行版本。",
+  "diagnostic.different":
+    "当前服务入口与所选目标安装不同；不能用此进程证明目标已加载。",
+  "diagnostic.target":
+    "已取得当前服务入口，但所选目标安装尚未定位；无法判断是否为同一实例。",
+  "diagnostic.runtime":
+    "未取得当前服务的桌面入口证据；归档是否存在、磁盘写入计数均不能证明已加载。",
+  "diagnostic.archive":
+    "当前服务启动入口指向 app.asar；此证据不等于磁盘目录内容已加载。",
+  "diagnostic.unpacked":
+    "当前服务启动入口指向解包目录；入口位置不能证明之后写入的内容已重新加载。",
+  "diagnostic.junction":
+    "检测到旧 app/runtime 联接。请先重新应用并确认联接已移除，再升级 Windows 桌面端，以免新版 runtime 被清空。",
+  "diagnostic.junctionError": "无法检查 app/runtime 联接 {detail}",
+  "diagnostic.notDir": "{dir} 不是目录",
+  "diagnostic.notFound": "{dir} 未找到",
+  "diagnostic.read": "{dir} 无法读取 ({code})",
+  "diagnostic.tauriCli":
+    "Tauri Desktop：当前运行时未能核实归档中的 DSH CLI，请查看诊断错误。 此诊断仅读取当前入口，不执行换包。",
+  "diagnostic.tauriRead":
+    "Tauri Desktop：读取归档失败。 此诊断仅读取当前入口，不执行换包。",
+  "diagnostic.tauriMissing":
+    "Tauri Desktop：入口对应的归档文件未找到。 此诊断仅读取当前入口，不执行换包。",
+  "diagnostic.tauriDifferent":
+    "Tauri Desktop：所选宿主与当前进程入口不同。 此诊断仅读取当前入口，不执行换包。",
+  "diagnostic.tauriVerified":
+    "Tauri Desktop：已核实托管归档内的 DSH {version} 和 CLI 入口。 此诊断仅读取当前入口，不执行换包。",
   "page.tab.status": "状态",
   "page.description.status": "宿主兼容、补丁、破甲自检",
   "page.tab.presets": "预设",
@@ -894,6 +962,72 @@ export const zh = {
 };
 
 const panelEn = {
+  "diagnostic.invalidJson": "Invalid package.json",
+  "diagnostic.readFailed": "Read failed",
+  "diagnostic.network":
+    "Cannot reach the API. Check that DSH is running, then press Ctrl+F5",
+  "diagnostic.changed": "The pause status has changed. Refresh and try again.",
+  "diagnostic.unfinished":
+    "The previous pause did not finish. Retry a full pause first.",
+  "diagnostic.session": "Invalid session ID.",
+  "diagnostic.mode": "Allowed modes are {modes}.",
+  "diagnostic.setting": "Unsupported compaction setting.",
+  "diagnostic.paused": "Purge is paused. Check its status in the panel.",
+  "diagnostic.mixed":
+    "The agent-loop and system-prompt versions differ. The patch list still applies. Check each result and repair the installation.",
+  "diagnostic.missing":
+    "Host directory not found. Check the desktop distribution, entry point and profile in diagnostics. Tauri and Electron use different layouts.",
+  "diagnostic.unknown":
+    "Host component versions are unverified. Check the individual agent-loop and system-prompt versions.",
+  "diagnostic.qualified":
+    "DSH {version} passed regression tests for each patch anchor. You can apply now. A backup is created automatically before writing.",
+  "diagnostic.kernel":
+    "The DSH {version} core passed regression tests. Installation and archive replacement for {family} remain unverified. You can still apply with an automatic backup. Check each diagnostic result.",
+  "diagnostic.untested":
+    "DSH {version} is outside the verified list. You can still apply with an automatic backup. Check each diagnostic for anchor drift afterward.",
+  "diagnostic.cliError":
+    "Could not verify the Web CLI version for DSH {version} ({reason}). Check @deepseek-ai/dsh in the launch directory.",
+  "diagnostic.cliMismatch":
+    "Web CLI {cli} does not match the DSH {version} components. Check @deepseek-ai/dsh in the launch directory.",
+  "diagnostic.wrongPackage": "Package name mismatch",
+  "diagnostic.noVersion": "Missing version number",
+  "diagnostic.incomplete": "Incomplete sibling dsh package",
+  "diagnostic.unknownVersion": "missing or unknown",
+  "diagnostic.sealedMixed":
+    "Found the archived host. Versions differ between agent-loop {agent} and system-prompt {prompt}. The archive must be unpacked before writing. Installing the plugin does not confirm that host changes took effect.",
+  "diagnostic.sealed":
+    "Found the archived host with agent-loop {agent} and system-prompt {prompt}. The archive must be unpacked before writing. Installing the plugin does not confirm that host changes took effect.",
+  "diagnostic.directory":
+    "app.asar is a directory. The desktop shell could not be verified. Check the DSH installation path and package at {path}",
+  "diagnostic.unreadable":
+    "Could not read the disk layout or verify the running version.",
+  "diagnostic.different":
+    "The running service uses a different installation. This process cannot confirm that the selected installation was loaded.",
+  "diagnostic.target":
+    "The service entry point is known, but the selected installation was not found. The instance match is unknown.",
+  "diagnostic.runtime":
+    "The desktop entry point is unknown. Neither archive presence nor disk write counts confirm what was loaded.",
+  "diagnostic.archive":
+    "The service starts from app.asar. This does not confirm that files from the unpacked directory were loaded.",
+  "diagnostic.unpacked":
+    "The service starts from the unpacked directory. This does not confirm that later changes were reloaded.",
+  "diagnostic.junction":
+    "Legacy app/runtime junction detected. Reapply and confirm its removal before upgrading Windows Desktop to avoid losing the new runtime.",
+  "diagnostic.junctionError":
+    "Could not check the app/runtime junction ({detail}).",
+  "diagnostic.notDir": "{dir} is not a directory.",
+  "diagnostic.notFound": "{dir} was not found.",
+  "diagnostic.read": "Cannot read {dir} ({code}).",
+  "diagnostic.tauriCli":
+    "Tauri Desktop: Could not verify the archived DSH CLI. Check diagnostic errors. This read-only check inspects the current entry point and does not replace the archive.",
+  "diagnostic.tauriRead":
+    "Tauri Desktop: Could not read the archive. This read-only check inspects the current entry point and does not replace the archive.",
+  "diagnostic.tauriMissing":
+    "Tauri Desktop: The archive for this entry point was not found. This read-only check inspects the current entry point and does not replace the archive.",
+  "diagnostic.tauriDifferent":
+    "Tauri Desktop: The selected host differs from the current process entry point. This read-only check inspects the current entry point and does not replace the archive.",
+  "diagnostic.tauriVerified":
+    "Tauri Desktop: Verified DSH {version} and the CLI entry point in the managed archive. This read-only check inspects the current entry point and does not replace the archive.",
   "page.tab.status": "Status",
   "page.description.status": "Host compatibility, patches and self-checks",
   "page.tab.presets": "Presets",
@@ -1831,3 +1965,82 @@ export const en = {
   "updch.state.token.on": "GitHub token configured",
   "updch.state.token.off": "No GitHub token configured",
 };
+
+// Match only known server messages. Keep paths, error details and new diagnostics intact.
+const diagnosticKeys = Object.keys(panelZh).filter((key) =>
+  key.startsWith("diagnostic."),
+);
+const exactDiagnostics = new Map();
+const diagnosticPatterns = [];
+// Only opaque paths and error details can contain arbitrary text.
+const diagnosticFields = {
+  dir: "runtime/(?:cli/)?bin",
+  code: "[A-Za-z0-9_-]+",
+  modes: "[a-z_]+(?:\\|[a-z_]+)*",
+  path: "[\\s\\S]+",
+  detail: "[\\s\\S]+",
+  reason: "[\\s\\S]+",
+  agent: "(?:缺失/未知|[\\w.+-]+)",
+  prompt: "(?:缺失/未知|[\\w.+-]+)",
+};
+for (const key of diagnosticKeys) {
+  const template = panelZh[key];
+  if (!template.includes("{")) {
+    exactDiagnostics.set(template, key);
+    continue;
+  }
+  const parts = template.split(/\{(\w+)\}/);
+  const source = parts
+    .map((part, i) => {
+      if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return "(?<" + part + ">" + (diagnosticFields[part] ?? "[\\w.+-]+") + ")";
+    })
+    .join("");
+  diagnosticPatterns.push([key, new RegExp("^" + source + "$")]);
+}
+
+const cliReasons = new Set([
+  "diagnostic.invalidJson",
+  "diagnostic.readFailed",
+  "diagnostic.wrongPackage",
+  "diagnostic.noVersion",
+  "diagnostic.incomplete",
+]);
+
+function diagnosticPart(message) {
+  const exact = exactDiagnostics.get(message);
+  if (exact) return translate(exact);
+  for (const [key, pattern] of diagnosticPatterns) {
+    const params = pattern.exec(message)?.groups;
+    if (!params) continue;
+    const reasonKey = exactDiagnostics.get(params.reason);
+    if (cliReasons.has(reasonKey)) params.reason = translate(reasonKey);
+    for (const field of ["agent", "prompt"]) {
+      if (params[field] === panelZh["diagnostic.unknownVersion"])
+        params[field] = translate("diagnostic.unknownVersion");
+    }
+    return translate(key, params);
+  }
+}
+
+const layoutKeys = new Set([
+  "diagnostic.unreadable",
+  "diagnostic.different",
+  "diagnostic.target",
+  "diagnostic.runtime",
+  "diagnostic.archive",
+  "diagnostic.unpacked",
+]);
+
+export function diagnosticText(message) {
+  if (typeof message !== "string") return message;
+  // host-layout joins the entry point and optional runtime warnings with spaces.
+  const parts = message.split(
+    / (?=runtime\/(?:cli\/)?bin |检测到旧 app\/runtime |无法检查 app\/runtime )/,
+  );
+  if (parts.length > 1 && layoutKeys.has(exactDiagnostics.get(parts[0]))) {
+    const translated = parts.map(diagnosticPart);
+    return translated.includes(undefined) ? message : translated.join(" ");
+  }
+  return diagnosticPart(message) ?? message;
+}
