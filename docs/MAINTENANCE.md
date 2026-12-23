@@ -1,6 +1,6 @@
 # 维护、迁移与恢复
 
-当前版本 **1.8.22**。包名 `dsh-purge-community`，来源仅本仓库正式 GitHub Releases；保留内部 Cordis ID `dsh-purge`、HTTP `/dsh-purge/*` 及用户数据目录。主安装步骤与镜像故障决策树统一见 [安装指南](INSTALLATION.md)；[AGENTS.md](../AGENTS.md) 是 Agent 操作说明。
+当前版本 **1.8.23**。包名 `dsh-purge-community`，来源仅本仓库正式 GitHub Releases；保留内部 Cordis ID `dsh-purge`、HTTP `/dsh-purge/*` 及用户数据目录。主安装步骤与镜像故障决策树统一见 [安装指南](INSTALLATION.md)；[AGENTS.md](../AGENTS.md) 是 Agent 操作说明。
 
 ## 发行版本号
 
@@ -14,7 +14,7 @@
 
 ## 兼容与操作边界
 
-已验证宿主目标以[兼容矩阵](compatibility.md)为准，当前为 Desktop 0.3.0-rc.4；后续 0.3 版本只有组件名、成对版本和实际实现均通过核对才进入布局探针，证据不符即停止写入。其他版本标为未验证，组件版本不一致只报告。兼容状态不是“全部补丁已生效”的保证，使用 selfcheck/diagnose 逐条核对。安装器支持 Windows 入口不等于完整 Windows 补丁/UI 已验收。
+已验证宿主目标以[兼容矩阵](compatibility.md)为准，当前为 Desktop 0.3.0-rc.5 稳定版；后续 0.3 版本只有组件名、成对版本和实际实现均通过核对才进入布局探针，证据不符即停止写入。其他版本标为未验证，组件版本不一致只报告。兼容状态不是“全部补丁已生效”的保证，使用 selfcheck/diagnose 逐条核对。安装器支持 Windows 入口不等于完整 Windows 补丁/UI 已验收。
 
 安装/更新、应用宿主补丁、重启是独立动作。安装前备份，应用宿主补丁前也备份；不因安装成功自动应用或重启。更新检查与自动安装分别设置，默认检查开、安装关，已有偏好继续保留。
 

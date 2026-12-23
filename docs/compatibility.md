@@ -9,13 +9,14 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.8.15 |
+| 插件版本 | `dsh-purge-community` 1.8.23 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.4.0-0"` |
 | profile | `desktop`、`web` |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
+| 0.3.0-rc.5 | `compatible` | 1.8.23 起支持。官方 stable macOS arm64 和 Windows x64 在隔离副本中核对 3 个签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。另验收 Web 设置双向保存与重载。[验收范围 #589](https://github.com/kingcharleslzy-ai/dsh-purge/pull/589) |
 | 0.3.0-rc.4 | `compatible` | 1.8.13 起支持。macOS arm64 官方 stable/develop 签名包：按归档头、相对路径与签名后完整 SHA-256 核对 3 个原生模块，验证替换拒绝、解包、补丁应用、重复应用与还原（66 个文件）；Windows stable/develop 核对托管记录的签名、运行时提取/篡改拒绝与还原。npm rc.4 Web 回放 56/56，重复应用零改写，64 个文件原样还原。不推定后续版本兼容。 |
 | 0.3.0-rc.3 | `compatible` | 1.8.10 起支持。官方 macOS arm64 与 Windows x64 的 stable/develop 双渠道签名包：按归档头、相对路径和签名后完整 SHA-256 核对 3 个原生模块；隔离目录验证解包、文件替换拒绝、补丁应用、重复应用与还原（macOS 66 个文件）。实际 npm rc.3 的 Web 面板验证关闭/再开启/刷新与设置保留；Windows 两份签名安装包验证运行时提取、篡改拒绝与还原。不推定后续版本兼容。 |
 | 0.3.0-rc.2 | `compatible` | 1.7.34 起包含。官方 macOS arm64、Windows x64 签名包验证解包、补丁应用、重复应用和还原，Windows 另验备用 pnpm。官方 npm Web 验证补丁、面板开关、重载和首次授权读取。 |
@@ -27,7 +28,7 @@
 | 0.2.1-rc.5 | `compatible` | 作者声明，依据与局限见 [DSH Store 说明](DSH-STORE.md) |
 | 0.2.1-rc.3 / rc.2 / rc.1 | `compatible` | 同批次验证 |
 | 0.2.1-rc.4 | `unknown` | manifest 未声明 |
-| 其它 0.2.x、未单独列出的 0.3.x（如 rc.5 / 正式版） | 允许应用，但 `selfcheck` 标"未验证" | rc.5 / 正式版在发布前仅做基于 rc.4 内容的模拟回放与损坏/混装拒绝测试，未验证真实未来版本；先看 `diagnose`，别把"能写盘"当"已适配" |
+| 其它 0.2.x、未单独列出的 0.3.x（如 0.3.0 正式版） | 允许应用，但 `selfcheck` 标"未验证" | 未收录的桌面归档须通过签名与文件核对，不能据此推定完整兼容；先看 `diagnose`，别把"能写盘"当"已适配" |
 | >=0.4.0-0 / <0.2.1-rc.1 | 不在声明范围 | 不要用 README 的范围或相邻版本推断补一条 |
 
 ### 0.3.0-rc.1 与 rc.2 升级边界
