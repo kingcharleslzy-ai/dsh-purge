@@ -127,7 +127,9 @@ if (LEGACY[op]) {
       const next = sub === "enable"
         ? [...new Set([...current, ...ids])].sort((a, b) => a - b)
         : current.filter((id) => !ids.includes(id));
-      const saved = writeTuning({ extraPatches: next }, home);
+      // A panel-only enable has no legacy IDs to remove from the list.
+      const disableGroup = sub === "disable" && ids.includes(18) && ids.includes(19);
+      const saved = writeTuning({ extraPatches: next, ...(disableGroup && {contextManagement: false}) }, home);
       logAudit("patches_setting", { action: sub, ids: ids.join(","), effective: saved.extraPatches.join(",") }, home);
       result = { ok: true, extraPatches: saved.extraPatches, restart_required: false, hint: sub === "enable" ? "点一次「应用」写入宿主，然后退出重开" : "关闭只影响以后的「应用」；要从宿主真正移除，点一次「还原」" };
     } else {
@@ -135,7 +137,7 @@ if (LEGACY[op]) {
         ok: true,
         optIn,
         extraPatches: current,
-        hint: "purge-community patches enable 18,19 | disable 18",
+        hint: "purge-community patches enable 18,19 | disable 18,19",
         note: "默认关闭：开启会取消重复调用提醒与工具结果修剪，长会话上下文会变大",
       };
     }

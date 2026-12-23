@@ -67,9 +67,9 @@ jobs:
             digest: e0e8f12f07121ea5205a31ae396bb527f26d1f6792480dcdaca32029b766ff14
           - version: 0.3.0-rc.2-win-x64
             digest: 4fe6938d392f2620ef1b80542ddbff8ad6a23893356a255e5ef1e495cb7b2dd9
-          - version: 0.3.0-rc.3-win-x64
+          - version: 0.3.0-rc.5-win-x64
             channel: stable
-            digest: c1aa5be8febe858da8ced39e400efe841e3b07e3db2d8858b8b181b5f2a10593
+            digest: 1120cc9f3b0f3e115605cce5405c8786edacf31c406aa578e9baac1e51c0b83e
           - key: 0.3.0-rc.3-win-x64-develop
             version: 0.3.0-rc.3-win-x64
             channel: develop
@@ -115,12 +115,12 @@ jobs:
           }
           "QA_RUNTIME=$root/isolated-030/resources/app/dsh" >> $env:GITHUB_ENV
       - name: Set up Node for the isolated Desktop host
-        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.3-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Toggle the reported and candidate packages in isolated Desktop profiles
-        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.3-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -148,9 +148,9 @@ jobs:
             digest: e60cc97c9bf6499ac630c98e50a96b4440e9fa6096dbf36e4198a34376d2cd43
           - version: 0.3.0-rc.2-mac-arm64
             digest: d774c0f3ca10023d71c5d68071374a72dd675889760251b13b645a27d77da30d
-          - version: 0.3.0-rc.3-mac-arm64
+          - version: 0.3.0-rc.5-mac-arm64
             channel: stable
-            digest: 6643dedc93729185df33dd76e3fa57bb345411e04a662cd3ce704c68858cc6e5
+            digest: b45bdc570c2b2296439cd28d8a8233367578cd61c285d6eb5f3c8b5eea58508a
           - key: 0.3.0-rc.3-mac-arm64-develop
             version: 0.3.0-rc.3-mac-arm64
             channel: develop

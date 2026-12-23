@@ -62,6 +62,7 @@ export function InjectSettings() {
   const [attempt, setAttempt] = useState(0);
   // 记录上次成功写入的列表值，避免失焦时无变化也触发 Loader 协调。
   const lastSavedSessions = useRef("");
+  const revision = useRef();
 
   const setters = {
     setEnabled,
@@ -96,6 +97,7 @@ export function InjectSettings() {
   function verifiedConfig(result) {
     if (result?.ok !== true || typeof result.config?.enabled !== "boolean")
       throw new Error(result?.error || t("inject.invalid"));
+    revision.current = result.config.revision;
     return result.config;
   }
 
@@ -106,7 +108,7 @@ export function InjectSettings() {
       const d = await apiJson("/dsh-purge/inject-config", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify({ ...patch, expectedRevision: revision.current }),
       });
       const confirmed = verifiedConfig(d);
       for (const field of ["excludeProviders", "excludeModels"]) {

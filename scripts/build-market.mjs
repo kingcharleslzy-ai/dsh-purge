@@ -8,11 +8,25 @@ export function buildMarket(releases, git = (args) => execFileSync("git", args, 
   const versions = releases.filter((r) => !r.draft && !r.prerelease && /^v1\.(?:[7-9]|[1-9]\d)\.\d+$|^v1\.6\.(?:[5-9]|[1-9]\d)$|^v[2-9]\d*\.\d+\.\d+$/.test(r.tag_name))
     .map((r) => {
       const version = r.tag_name.slice(1);
-      if (!r.assets?.some((a) => a.name === `dsh-purge-community-${version}.tgz`)) return null;
+      const asset = r.assets?.find((a) => a.name === `dsh-purge-community-${version}.tgz`);
+      if (!asset) return null;
       const manifest = JSON.parse(git(["show", `${r.tag_name}:package.json`]));
       if (manifest.name !== "dsh-purge-community" || manifest.version !== version || !manifest.dsh?.bundle)
         throw Error(`Invalid bundle manifest at ${r.tag_name}`);
-      const commit = git(["rev-parse", `${r.tag_name}^{commit}`]);
+      // DSH format 1 accepts Git or npm, not a TGZ URL. Resolve the exact
+      // package tree by GitHub's asset digest. Never fall back to unbuilt
+      // sources for a release that requires a packaged market snapshot.
+      let commit;
+      if (manifest.dsh.install?.marketSource === "release") {
+        if (!/^sha256:[0-9a-f]{64}$/.test(asset.digest)) throw Error("Missing market asset digest " + r.tag_name);
+        commit = git(["log", "-1", "--first-parent", "--format=%H", "--fixed-strings",
+          "--grep=" + r.tag_name + " " + asset.digest, "refs/remotes/origin/market-packages"]);
+        if (!/^[0-9a-f]{40}$/.test(commit)) throw Error("Missing verified market package " + r.tag_name);
+        const pkg = JSON.parse(git(["show", commit + ":package.json"]));
+        if (pkg.name !== manifest.name || pkg.version !== version) throw Error("Market package mismatch " + r.tag_name);
+      } else {
+        commit = git(["rev-parse", `${r.tag_name}^{commit}`]);
+      }
       const publishTimestamp = Math.floor(Date.parse(r.published_at) / 1000);
       if (!/^[0-9a-f]{40}$/.test(commit) || !Number.isFinite(publishTimestamp)) throw Error("Invalid release identity");
       return { version, publishTimestamp, source: { type: "git", url: `https://github.com/${repo}`, commit },

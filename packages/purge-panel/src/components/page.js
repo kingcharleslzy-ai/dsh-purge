@@ -3,7 +3,11 @@
 // host tokens, one column, explanations in "?" tips instead of paragraphs).
 import { h, useState, useCallback } from "../shared/react.js";
 import { PURGE_CSS, NATIVE_CSS, PAGE_CSS } from "../styles/index.js";
-import { compatibilityLevelText, useT } from "../shared/locale.js";
+import {
+  compatibilityLevelText,
+  diagnosticText,
+  useT,
+} from "../shared/locale.js";
 import { PresetSettings } from "./preset-settings.js";
 import { InjectSettings } from "./inject-settings.js";
 import { Btn, HelpTip } from "./primitives.js";
@@ -83,7 +87,7 @@ export function StatusStrip({ info }) {
       h(
         HelpTip,
         { title: t("page.compatHelp") },
-        compat.message || t("page.compatHint"),
+        diagnosticText(compat.message) || t("page.compatHint"),
       ),
     ),
     h(
@@ -156,11 +160,12 @@ export function LayoutNotice({ info }) {
     return h(
       "p",
       { className: "dshpp-note", role: "status" },
-      info.host_layout.note,
+      diagnosticText(info.host_layout.note),
     );
   }
   const sealed = info.asar_still_sealed === true;
-  const note = info.host_layout?.note || t("page.archiveUnknown");
+  const note =
+    diagnosticText(info.host_layout?.note) || t("page.archiveUnknown");
   const phase = info.asar_handoff?.phase;
   const retry =
     info.paused || info.runtime_only || info.resume_restart_required

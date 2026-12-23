@@ -83,6 +83,28 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$version"
           sha256sum --check --strict SHA256SUMS.txt
           cmp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
+          # DSH installs a Git tree. Publish the very same verified package
+          # as an append-only snapshot, without staging files from checkout.
+          package="$RUNNER_TEMP/market-package"
+          mkdir "$package"
+          tar -xzf dsh-purge-community.tgz --strip-components=1 -C "$package"
+          digest="sha256:$(sha256sum dsh-purge-community.tgz | cut -d ' ' -f1)"
+          (
+            export GIT_INDEX_FILE="$RUNNER_TEMP/market-package.index"
+            git read-tree --empty
+            git --work-tree="$package" ls-files --others -z | git --work-tree="$package" update-index --add -z --stdin
+            tree="$(git write-tree)"
+            ref=refs/heads/market-packages
+            auth=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
+            parent=
+            remote="$(git "${auth[@]}" ls-remote origin "$ref")"
+            if [[ -n "$remote" ]]; then
+              git "${auth[@]}" fetch --no-tags --depth=1 origin "$ref"
+              parent=FETCH_HEAD
+            fi
+            snapshot="$(git -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" ${parent:+-p "$parent"} -m "$GITHUB_REF_NAME $digest")"
+            git "${auth[@]}" push origin "$snapshot:$ref"
+          )
           gh release create "$GITHUB_REF_NAME" "dsh-purge-community-$version.tgz" dsh-purge-community.tgz SHA256SUMS.txt --verify-tag --title "dsh-purge Community $version" --notes-file "docs/releases/$version.md"
 
   installer:

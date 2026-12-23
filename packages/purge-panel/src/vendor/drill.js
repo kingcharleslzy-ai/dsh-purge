@@ -1,3 +1,7 @@
+import {
+  categoryCounts,
+  validCount as count,
+} from "../shared/category-counts.js";
 import { apiUrl } from "../api/client.js";
 import React from "react";
 import {
@@ -5884,24 +5888,9 @@ export const __dshPurgeDrill = (() => {
     const stats = data?.stats || {};
     const items = Array.isArray(data?.items) ? data.items : [];
     const tpl = data?.templates || {};
-    const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
-    const fileCount = count(tpl.total);
+    const { fileCount, localCount, catShown, conflict } = categoryCounts(tpl);
     const tplItems = Array.isArray(tpl.items) ? tpl.items : [];
-    // 文件总数、分类数量和本次匹配数来自不同统计，缺项不能互相代替。
-    const tplByCat = new Map(
-      (Array.isArray(tpl.byCategory) ? tpl.byCategory : []).map((c) => [
-        c.code,
-        count(c.n),
-      ]),
-    );
-    const localCount = (c) => (fileCount === 0 ? 0 : tplByCat.get(c.code));
     const categories = Array.isArray(stats.byCategory) ? stats.byCategory : [];
-    const catShown = (c) => {
-      const local = localCount(c);
-      const stored = count(c.n);
-      if (local == null || stored == null) return stored ? "库 " + stored : "—";
-      return String(stored + local);
-    };
     const tplMatched = count(tpl.matched);
     const tplStart = count(tpl.offset);
     const pageKnown =
@@ -6296,13 +6285,15 @@ export const __dshPurgeDrill = (() => {
               : !tplItems.length && fileCount > 0
                 ? "本机统计到 " + fileCount + " 个文件，本次没有返回本机记录。"
                 : "本页返回本机记录 " + tplItems.length + " 条。",
-            categories.length === 0
-              ? "未收到分类统计。"
-              : categories.some(
-                    (c) => localCount(c) == null || count(c.n) == null,
-                  )
-                ? "分类统计不完整。「—」表示总数未知，「库」仅计知识库记录。"
-                : null,
+            conflict
+              ? "本机分类计数存在冲突。受影响的分类仅显示已知的库记录数，合计未知。"
+              : categories.length === 0
+                ? "未收到分类统计。"
+                : categories.some(
+                      (c) => localCount(c) == null || count(c.n) == null,
+                    )
+                  ? "分类统计不完整。「—」表示总数未知，「库」仅计知识库记录。"
+                  : null,
           )
         : null,
       pageError
