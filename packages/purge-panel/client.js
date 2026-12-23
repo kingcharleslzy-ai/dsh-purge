@@ -283,6 +283,33 @@ var page_default = '/* \u6574\u9875\uFF08\u5DE6\u4FA7\u680F\u5165\u53E3\uFF09\u6
 // src/styles/index.js
 var PURGE_CSS = base_default + "\n" + compaction_guard_default;
 
+// src/shared/category-counts.js
+var validCount = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
+function categoryCounts(files) {
+  const fileCount = validCount(files.total);
+  const rows = Array.isArray(files.byCategory) ? files.byCategory : [];
+  const counts = /* @__PURE__ */ new Map();
+  let conflict = false;
+  for (const row of rows) {
+    if (!row?.code) continue;
+    const n = validCount(row.n);
+    if (fileCount != null && n != null && n > fileCount || counts.has(row.code) && counts.get(row.code) !== n) {
+      conflict = true;
+      counts.set(row.code, null);
+    } else {
+      counts.set(row.code, n);
+    }
+  }
+  const localCount = ({ code }) => counts.has(code) ? counts.get(code) : fileCount === 0 ? 0 : null;
+  const catShown = (category) => {
+    const local = localCount(category);
+    const stored = validCount(category.n);
+    if (local == null || stored == null) return stored ? "\u5E93 " + stored : "\u2014";
+    return String(stored + local);
+  };
+  return { fileCount, localCount, catShown, conflict };
+}
+
 // src/vendor/drill.js
 var import_react2 = __toESM(require("react"), 1);
 
@@ -5414,25 +5441,11 @@ var __dshPurgeDrill = (() => {
     const stats = data?.stats || {};
     const items = Array.isArray(data?.items) ? data.items : [];
     const tpl = data?.templates || {};
-    const count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : null;
-    const fileCount = count(tpl.total);
+    const { fileCount, localCount, catShown, conflict } = categoryCounts(tpl);
     const tplItems = Array.isArray(tpl.items) ? tpl.items : [];
-    const tplByCat = new Map(
-      (Array.isArray(tpl.byCategory) ? tpl.byCategory : []).map((c) => [
-        c.code,
-        count(c.n)
-      ])
-    );
-    const localCount = (c) => fileCount === 0 ? 0 : tplByCat.get(c.code);
     const categories = Array.isArray(stats.byCategory) ? stats.byCategory : [];
-    const catShown = (c) => {
-      const local = localCount(c);
-      const stored = count(c.n);
-      if (local == null || stored == null) return stored ? "\u5E93 " + stored : "\u2014";
-      return String(stored + local);
-    };
-    const tplMatched = count(tpl.matched);
-    const tplStart = count(tpl.offset);
+    const tplMatched = validCount(tpl.matched);
+    const tplStart = validCount(tpl.offset);
     const pageKnown = tplMatched != null && tplStart != null && tplStart + tplItems.length <= tplMatched;
     const turnTpl = (next) => {
       const offset = Math.max(0, next);
@@ -5580,17 +5593,17 @@ var __dshPurgeDrill = (() => {
         h2(
           "span",
           { className: "rt-tag" },
-          "\u77E5\u8BC6\u5E93 " + (count(stats.total) ?? "\u2014")
+          "\u77E5\u8BC6\u5E93 " + (validCount(stats.total) ?? "\u2014")
         ),
         h2(
           "span",
           { className: "rt-tag rt-tag-live" },
-          "\u5DF2\u9A8C\u8BC1 " + (count(stats.verified) ?? "\u2014")
+          "\u5DF2\u9A8C\u8BC1 " + (validCount(stats.verified) ?? "\u2014")
         ),
         h2(
           "span",
           { className: "rt-tag" },
-          "\u7D2F\u8BA1\u590D\u7528 " + (count(stats.reused) ?? "\u2014")
+          "\u7D2F\u8BA1\u590D\u7528 " + (validCount(stats.reused) ?? "\u2014")
         ),
         (stats.uncategorized || 0) > 0 && (stats.uncategorized || 0) !== stats.total ? h2(
           "span",
@@ -5633,7 +5646,7 @@ var __dshPurgeDrill = (() => {
             {
               key: c.code,
               className: "rt-concl-i" + (category === c.code ? " on" : ""),
-              title: (c.hint || POC_CAT_NAME[c.code] || c.code) + " \xB7 \u672C\u673A\u6A21\u677F " + (localCount(c) ?? "\u672A\u63D0\u4F9B") + " \xB7 \u77E5\u8BC6\u5E93 " + (count(c.n) ?? "\u672A\u63D0\u4F9B") + (c.verified ? "\uFF08\u5DF2\u9A8C\u8BC1 " + c.verified + "\uFF09" : ""),
+              title: (c.hint || POC_CAT_NAME[c.code] || c.code) + " \xB7 \u672C\u673A\u6A21\u677F " + (localCount(c) ?? "\u672A\u63D0\u4F9B") + " \xB7 \u77E5\u8BC6\u5E93 " + (validCount(c.n) ?? "\u672A\u63D0\u4F9B") + (c.verified ? "\uFF08\u5DF2\u9A8C\u8BC1 " + c.verified + "\uFF09" : ""),
               onClick: () => {
                 const next = category === c.code ? "" : c.code;
                 setCategory(next);
@@ -5757,8 +5770,8 @@ var __dshPurgeDrill = (() => {
         "div",
         { className: "rt-foot", role: "status" },
         !Array.isArray(tpl.items) ? "\u672A\u6536\u5230\u672C\u673A\u6587\u4EF6\u660E\u7EC6\u3002" : !tplItems.length && fileCount > 0 ? "\u672C\u673A\u7EDF\u8BA1\u5230 " + fileCount + " \u4E2A\u6587\u4EF6\uFF0C\u672C\u6B21\u6CA1\u6709\u8FD4\u56DE\u672C\u673A\u8BB0\u5F55\u3002" : "\u672C\u9875\u8FD4\u56DE\u672C\u673A\u8BB0\u5F55 " + tplItems.length + " \u6761\u3002",
-        categories.length === 0 ? "\u672A\u6536\u5230\u5206\u7C7B\u7EDF\u8BA1\u3002" : categories.some(
-          (c) => localCount(c) == null || count(c.n) == null
+        conflict ? "\u672C\u673A\u5206\u7C7B\u8BA1\u6570\u5B58\u5728\u51B2\u7A81\u3002\u53D7\u5F71\u54CD\u7684\u5206\u7C7B\u4EC5\u663E\u793A\u5DF2\u77E5\u7684\u5E93\u8BB0\u5F55\u6570\uFF0C\u5408\u8BA1\u672A\u77E5\u3002" : categories.length === 0 ? "\u672A\u6536\u5230\u5206\u7C7B\u7EDF\u8BA1\u3002" : categories.some(
+          (c) => localCount(c) == null || validCount(c.n) == null
         ) ? "\u5206\u7C7B\u7EDF\u8BA1\u4E0D\u5B8C\u6574\u3002\u300C\u2014\u300D\u8868\u793A\u603B\u6570\u672A\u77E5\uFF0C\u300C\u5E93\u300D\u4EC5\u8BA1\u77E5\u8BC6\u5E93\u8BB0\u5F55\u3002" : null
       ) : null,
       pageError ? h2("div", { className: "rt-err", role: "alert" }, pageError) : null,
