@@ -25,7 +25,7 @@ export async function checkDesktopStage(stage) {
   const host = compatibility(base);
   assert.equal(host.qualified, true, host.host_version);
   const version = JSON.parse(fs.readFileSync(path.join(base, 'dsh-agent-loop', 'package.json'), 'utf8')).version;
-  assert.ok(['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'].includes(version), version);
+  assert.ok(['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'].includes(version), version);
   assert.equal(host.host_version, version);
   const {
     ALL_PATCHES, applyPatches, backupAll, hostCleanMarkersPresent, patchDrift,
@@ -79,7 +79,7 @@ export async function checkDesktopStage(stage) {
   assert.equal(hostCleanMarkersPresent(base), true);
   const details = await patchStatusDetail(base, ALL_PATCHES, options);
   for (const id of [40, 55, 58, 83, 87, 88, 92]) assert.equal(details.status[id], 'applied', String(id));
-  if (version === '0.3.0-rc.2' || version === '0.3.0-rc.3' || version === '0.3.0-rc.4') {
+  if (version === '0.3.0-rc.2' || version === '0.3.0-rc.3' || version === '0.3.0-rc.4' || version === '0.3.0-rc.5') {
     for (const id of [53, 68, 74]) {
       assert.equal(details.status[id], 'applied', String(id));
       for (const row of details.files[id]) {
