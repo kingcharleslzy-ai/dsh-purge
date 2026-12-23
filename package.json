@@ -103,6 +103,7 @@
     },
     "install": {
       "preferred": "tarball",
+      "marketSource": "release",
       "tarball": "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.22/dsh-purge-community-1.8.22.tgz",
       "git": "https://github.com/kingcharleslzy-ai/dsh-purge.git"
     },
