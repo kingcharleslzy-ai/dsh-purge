@@ -108,7 +108,7 @@
       "git": "https://github.com/kingcharleslzy-ai/dsh-purge.git"
     },
     "compatibility": {
-      "dsh": ">=0.2.1-rc.1 <0.4.0-0",
+      "dsh": ">=0.2.1-rc.1 <0.4.0-0 || 0.4.0-alpha.1",
       "profiles": [
         "desktop",
         "web"
@@ -127,7 +127,8 @@
         "0.3.0-rc.2": "compatible",
         "0.3.0-rc.3": "compatible",
         "0.3.0-rc.4": "compatible",
-        "0.3.0-rc.5": "compatible"
+        "0.3.0-rc.5": "compatible",
+        "0.4.0-alpha.1": "compatible"
       }
     }
   },

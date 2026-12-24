@@ -10,6 +10,8 @@ import {extractAsar, overlayAsarUnpacked, verifyStagedAsar} from '../lib/extract
 
 const [, , root, version] = process.argv;
 const [offset, length, asarDigest, count] = {
+  '0.4.0-alpha.1-mac-arm64': [0, 0, '255b25a0f44f73a795c5686c7a6e333e6153b721f8cf4d61545817e8d69cf836', 3],
+  '0.4.0-alpha.1-win-x64': [889421, 311800665, 'a04e4340e28146a6c893922849457fd9122cc4ca430cdff356de010cfadc2f0b', 3],
   '0.3.0-rc.5-mac-arm64': [0, 0, 'd3f3f7c4c953d81be1fe860cae81a8092a3d44536a5d8c99e0616def30036cf9', 3],
   '0.3.0-rc.5-win-x64': [889418, 311538341, 'dcba596dba0a2658307a1565ff0bce2b01303d826e6b8fe52d977cff6eda4e96', 3],
   '0.3.0-rc.4-mac-arm64-develop': [0, 0, '900c93ce799dc8eeb82289caef6c92e4c11b397a51d77c024dd21f6f0adb1314', 3],
@@ -29,10 +31,10 @@ const [offset, length, asarDigest, count] = {
   'v0.12.1': [675726, 284095307, '1d0e3bfef696b1992ee066fa981eabac7d9b25345f9c2bd7bb0604bdc58b7fde', 20],
 }[version];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const official030 = version.startsWith('0.3.0-rc.');
+const official030 = version.startsWith('0.3.0-rc.') || version.startsWith('0.4.0-alpha.1-');
 const build = version.replace(/-develop$/, '');
 const windows030 = official030 && build.endsWith('-win-x64');
-const verifyRuntime = build === '0.3.0-rc.3-win-x64' || build === '0.3.0-rc.4-win-x64' || build === '0.3.0-rc.5-win-x64';
+const verifyRuntime = build === '0.3.0-rc.3-win-x64' || build === '0.3.0-rc.4-win-x64' || build === '0.3.0-rc.5-win-x64' || build === '0.4.0-alpha.1-win-x64';
 if (length) {
   const payload = path.join(root, 'payload.7z');
   const installer = fs.readFileSync(path.join(root, 'installer.exe'));
