@@ -70,6 +70,9 @@ jobs:
           - version: 0.3.0-rc.5-win-x64
             channel: stable
             digest: 1120cc9f3b0f3e115605cce5405c8786edacf31c406aa578e9baac1e51c0b83e
+          - version: 0.4.0-alpha.1-win-x64
+            channel: develop
+            digest: 22f5e2bba7cfb66138c731dcbe562c17058a3f6a91b8bfa5953fb06479e8d06d
           - key: 0.3.0-rc.3-win-x64-develop
             version: 0.3.0-rc.3-win-x64
             channel: develop
@@ -115,12 +118,12 @@ jobs:
           }
           "QA_RUNTIME=$root/isolated-030/resources/app/dsh" >> $env:GITHUB_ENV
       - name: Set up Node for the isolated Desktop host
-        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.4.0-alpha.1-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Toggle the reported and candidate packages in isolated Desktop profiles
-        if: matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.4.0-alpha.1-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -151,6 +154,9 @@ jobs:
           - version: 0.3.0-rc.5-mac-arm64
             channel: stable
             digest: b45bdc570c2b2296439cd28d8a8233367578cd61c285d6eb5f3c8b5eea58508a
+          - version: 0.4.0-alpha.1-mac-arm64
+            channel: develop
+            digest: 3eef8bd809abbf9d805956c435415b773e254e2723500b20b197312705cbacf1
           - key: 0.3.0-rc.3-mac-arm64-develop
             version: 0.3.0-rc.3-mac-arm64
             channel: develop
