@@ -14,6 +14,7 @@ import sidebarGlyph from "./assets/sidebar-glyph.png";
 import { bindSessionContext } from "./state/session-context.js";
 import { bindPresetMenu } from "./state/preset-menu.js";
 import { installLegacyVisibility } from "./state/legacy-visibility.js";
+import { noteLifecycle } from "./state/runtime-lifecycle.js";
 import { installRewindDraftSync } from "./components/rewind.js";
 import { WelcomeNotice } from "./components/welcome.js";
 import { EnvAdaptSendGate } from "./components/env-gate.js";
@@ -126,9 +127,11 @@ export function apply(ctx) {
       let alive = true;
       apiJson("/dsh-purge/lifecycle")
         .then((result) => {
+          if (!alive) return;
+          noteLifecycle(result);
           if (
-            alive &&
             result?.ok &&
+            result.enabled !== false &&
             !result.paused &&
             !result.resume_restart_required
           )

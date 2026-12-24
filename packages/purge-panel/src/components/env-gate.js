@@ -21,6 +21,7 @@ import {
   isRedteamModeActive,
   looksLikeSendControl,
 } from "../state/redteam-mode.js";
+import { runtimeActive } from "../state/runtime-lifecycle.js";
 
 export function fetchEnvAdaptStatus() {
   return fetch(apiUrl("/redteam/api"), {
@@ -103,7 +104,7 @@ export function EnvAdaptSendGate() {
   }, [refresh]);
 
   const mustBlockSubmit = useCallback(() => {
-    if (!isRedteamModeActive()) return false;
+    if (!runtimeActive() || !isRedteamModeActive()) return false;
     const cached = cacheRef.current;
     /* cache 过期时触发异步刷新;本次调用按最后一次 cache 判断,未知保守 block */
     if (!cached.at || Date.now() - cached.at > 2500) {
@@ -118,7 +119,28 @@ export function EnvAdaptSendGate() {
    * patch 必须可逆:存 origSubmit 到 WeakMap,unmount / 依赖变更时恢复。 */
   useEffect(() => {
     const patched = new WeakMap();
-    const patchedShells = [];
+    let currentShell = null;
+    const restore = (shell) => {
+      const info = shell && patched.get(shell);
+      if (!info) return;
+      patched.delete(shell);
+      try {
+        shell.submit = info.origSubmit;
+      } catch {
+        /* ignore */
+      }
+      if (info.origActionsSubmit && shell.actions) {
+        try {
+          shell.actions.submit = info.origActionsSubmit;
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+    const release = () => {
+      restore(currentShell);
+      currentShell = null;
+    };
     const patchShell = (shell) => {
       if (!shell || patched.has(shell)) return;
       if (typeof shell.submit !== "function") return;
@@ -128,7 +150,6 @@ export function EnvAdaptSendGate() {
           ? shell.actions.submit
           : null;
       patched.set(shell, { origSubmit, origActionsSubmit });
-      patchedShells.push(shell);
       const bound = origSubmit.bind(shell);
       shell.submit = function gatedSubmit(mode) {
         try {
@@ -144,10 +165,27 @@ export function EnvAdaptSendGate() {
     };
     const tick = () => {
       try {
+        if (!runtimeActive() || !isRedteamModeActive()) {
+          release();
+          return;
+        }
         const sessions = hostSessions();
         const sid = currentSessionId(sessions);
-        if (!sid) return;
-        patchShell(conversationInput(sid));
+        if (!sid) {
+          release();
+          return;
+        }
+        const shell = conversationInput(sid);
+        if (!shell) {
+          release();
+          return;
+        }
+        // Keep only the current session shell patched; switching sessions or
+        // pausing restores the previous one instead of retaining every shell.
+        if (shell === currentShell) return;
+        release();
+        patchShell(shell);
+        if (patched.has(shell)) currentShell = shell;
       } catch {
         /* ignore */
       }
@@ -160,23 +198,7 @@ export function EnvAdaptSendGate() {
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
-      for (const shell of patchedShells) {
-        const info = patched.get(shell);
-        if (!info) continue;
-        try {
-          shell.submit = info.origSubmit;
-        } catch {
-          /* ignore */
-        }
-        if (info.origActionsSubmit && shell.actions) {
-          try {
-            shell.actions.submit = info.origActionsSubmit;
-          } catch {
-            /* ignore */
-          }
-        }
-      }
-      patchedShells.length = 0;
+      release();
     };
   }, [mustBlockSubmit]);
 
@@ -185,7 +207,7 @@ export function EnvAdaptSendGate() {
     const tick = () => {
       if (!alive) return;
       try {
-        if (!isRedteamModeActive()) return;
+        if (!runtimeActive() || !isRedteamModeActive()) return;
       } catch {
         return;
       }
