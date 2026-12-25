@@ -32,6 +32,7 @@
       config:
         enabled: true
         excludePresets: []
+        includeModels: []
         autoApplyOnStart: false
         autoUpdateOnStart: false
         autoRevertOnMissing: false

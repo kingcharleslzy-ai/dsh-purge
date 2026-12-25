@@ -9994,8 +9994,11 @@ var zh = {
   "inject.sessions": "\u6309\u4F1A\u8BDD\u6392\u9664",
   "inject.sessionsHint": "\u586B\u4F1A\u8BDD ID\uFF0C\u9017\u53F7\u5206\u9694\u3002\u7559\u7A7A\u8868\u793A\u4E0D\u6392\u9664\u3002",
   "inject.sessionsPlaceholder": "\u4F1A\u8BDD ID",
-  "inject.routes": "\u6309\u4F9B\u5E94\u5546\u6216\u6A21\u578B\u505C\u7528\u6CE8\u5165",
-  "inject.routesHint": "\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF0C\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\u3002\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\uFF0C\u7559\u7A7A\u4E0D\u9650\u3002\u4EFB\u4E00\u547D\u4E2D\u6216\u914D\u7F6E\u540E\u65E0\u6CD5\u8BC6\u522B\u5BF9\u5E94 ID \u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.routes": "\u6309\u4F9B\u5E94\u5546\u6216\u6A21\u578B\u63A7\u5236\u6CE8\u5165",
+  "inject.routesHint": "\u6A21\u578B\u767D\u540D\u5355\u652F\u6301 * \u901A\u914D\uFF0C\u4E0D\u533A\u5206\u5927\u5C0F\u5199\uFF08\u4F8B\u5982 deepseek-v4.1-flash*\u3001deepseek-v4-pro*\uFF09\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u9650\u5236\u3002\u9884\u8BBE\u4E0E\u6A21\u578B\u767D\u540D\u5355\u9700\u540C\u65F6\u6EE1\u8DB3\u3002\u672A\u547D\u4E2D\u3001\u547D\u4E2D\u6392\u9664\u9879\u6216\u65E0\u6CD5\u6838\u5BF9\u6240\u9700 ID \u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u6392\u9664\u9879\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\uFF0C\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.badModels": "\u6A21\u578B\u767D\u540D\u5355\u683C\u5F0F\u65E0\u6548\uFF0C\u5DF2\u6682\u505C\u63D0\u793A\u8BCD\u6CE8\u5165\u3002\u8BF7\u91CD\u65B0\u586B\u5199\uFF0C\u6216\u6E05\u7A7A\u767D\u540D\u5355\u4EE5\u89E3\u9664\u6A21\u578B\u9650\u5236\u3002",
+  "inject.clearModels": "\u6E05\u7A7A\u6A21\u578B\u767D\u540D\u5355",
+  "inject.includeModels": "\u6A21\u578B\u767D\u540D\u5355\uFF08* \u901A\u914D\uFF0C\u7559\u7A7A\u4E0D\u9650\uFF09",
   "inject.excludeProviders": "\u4F9B\u5E94\u5546 ID",
   "inject.excludeModels": "\u6A21\u578B\u6216\u8DEF\u7531\u7EC4 ID",
   "inject.saved": "\u5DF2\u4FDD\u5B58",
@@ -10801,8 +10804,11 @@ var en = {
   "inject.sessions": "Exclude by session",
   "inject.sessionsHint": "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
-  "inject.routes": "Disable injection by provider or model",
-  "inject.routesHint": "Enter exact, case-sensitive DSH IDs separated by commas or newlines. Leaving the field saves it. An empty list adds no restriction. A match or an unavailable configured ID keeps the native prompt. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.routes": "Control injection by provider or model",
+  "inject.routesHint": "The model allowlist supports case-insensitive * wildcards (for example deepseek-v4.1-flash* or deepseek-v4-pro*); an empty list adds no restriction. Both preset and model restrictions apply. The native prompt is kept when the allowlist does not match, an exclusion matches, or the current model cannot be identified. Exclusions use exact, case-sensitive DSH IDs. Separate entries with commas or newlines and blur to save. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.badModels": "The model allowlist is invalid. Prompt injection is paused. Enter valid IDs or clear the list to remove the model restriction.",
+  "inject.clearModels": "Clear model allowlist",
+  "inject.includeModels": "Model allowlist (* wildcard, empty = no limit)",
   "inject.excludeProviders": "Provider IDs",
   "inject.excludeModels": "Model or routing group IDs",
   "inject.saved": "Saved",
@@ -12367,7 +12373,9 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setInvalidModels(cfg.includeModels === null);
   setters.setRoutes({
+    includeModels: listText(cfg.includeModels),
     excludeProviders: listText(cfg.excludeProviders),
     excludeModels: listText(cfg.excludeModels)
   });
@@ -12388,6 +12396,7 @@ function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [invalidModels, setInvalidModels] = useState(false);
   const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
@@ -12402,6 +12411,7 @@ function InjectSettings() {
     setEnabled,
     setSessionsText,
     setRoutes,
+    setInvalidModels,
     setLayers,
     setLayered,
     lastSavedSessions
@@ -12440,8 +12450,12 @@ function InjectSettings() {
         body: JSON.stringify({ ...patch, expectedRevision: revision.current })
       });
       const confirmed = verifiedConfig(d);
-      for (const field of ["excludeProviders", "excludeModels"]) {
-        if (patch[field] && listText(confirmed[field]) !== listText([...new Set(patch[field])]))
+      for (const field of [
+        "includeModels",
+        "excludeProviders",
+        "excludeModels"
+      ]) {
+        if (patch[field] && (!Array.isArray(confirmed[field]) || listText(confirmed[field]) !== listText([...new Set(patch[field])])))
           throw new Error(t("inject.invalid"));
       }
       applyConfig(confirmed, setters);
@@ -12542,6 +12556,21 @@ function InjectSettings() {
     }),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
     h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    invalidModels && h(
+      "div",
+      { role: "alert" },
+      t("inject.badModels"),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "dshpp-btn dshpp-btn-ghost",
+          disabled,
+          onClick: () => save({ includeModels: [] })
+        },
+        t("inject.clearModels")
+      )
+    ),
     ...Object.entries(routes).map(
       ([field, value]) => h(
         "label",
@@ -17152,14 +17181,22 @@ function createRuntime(initial = {}) {
   let revision = 0;
   let scope = initial;
   const namespace = initial.draft_namespace;
+  const listeners2 = /* @__PURE__ */ new Set();
+  function setActive(next) {
+    if (active === next) return;
+    active = next;
+    for (const listener of listeners2) listener(active);
+  }
   function update(value) {
     revision++;
     if (!value || namespace && namespace !== value.draft_namespace) {
-      active = false;
+      setActive(false);
       return;
     }
-    active = value.enabled !== false && !value.paused && !value.resume_restart_required;
     if (value.preset_mode !== void 0) scope = value;
+    setActive(
+      value.enabled !== false && !value.paused && !value.resume_restart_required
+    );
   }
   function limited() {
     return scope.runtime_only || ![void 0, "all", "exclude"].includes(scope.preset_mode);
@@ -17183,11 +17220,15 @@ function createRuntime(initial = {}) {
     allowed,
     limited,
     active: () => active,
+    onActiveChange(listener) {
+      listeners2.add(listener);
+      return () => listeners2.delete(listener);
+    },
     revision: () => revision,
     update,
     suspend: () => {
       revision++;
-      active = false;
+      setActive(false);
     }
   };
 }
@@ -17233,11 +17274,22 @@ function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
+  const BASE_INTERVAL_MS = 1200;
+  const MAX_INTERVAL_MS = 5e3;
+  let interval = 0;
+  let timer = null;
   const hidden = () => typeof document !== "undefined" && document.hidden === true;
+  const schedule = (ms) => {
+    if (stopped || hidden() || pausedByHost) ms = 0;
+    if (interval === ms || typeof window === "undefined") return;
+    if (timer !== null) window.clearInterval?.(timer);
+    interval = ms;
+    timer = ms ? window.setInterval?.(tick, ms) : null;
+  };
   const tick = async (resume = false) => {
-    if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || pausedByHost && !resume) return;
     inFlight = true;
+    let sawRewind = false;
     let revision = runtime?.revision();
     const stale = () => stopped || hidden() || runtime?.revision() !== revision;
     try {
@@ -17247,6 +17299,7 @@ function installRewindWatch(ctx, runtime) {
         runtime?.update(state);
         revision = runtime?.revision();
         pausedByHost = state.paused || state.resume_restart_required || state.enabled === false;
+        if (runtime && !runtime.active()) pausedByHost = true;
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
@@ -17261,6 +17314,7 @@ function installRewindWatch(ctx, runtime) {
         return;
       if (runtime && (!runtime.allowed(data.sessionId) || !runtime.allowed(data.parentId)))
         return;
+      sawRewind = true;
       noteRewindAt2(data.at);
       const current = currentSessionId3(sessions);
       if (current && current !== data.parentId) return;
@@ -17278,23 +17332,31 @@ function installRewindWatch(ctx, runtime) {
       }
     } finally {
       inFlight = false;
+      if (!stale())
+        schedule(
+          sawRewind || resume ? BASE_INTERVAL_MS : Math.min(interval * 2, MAX_INTERVAL_MS)
+        );
     }
   };
-  const timer = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 1200) : null;
-  let onVisibility = null;
-  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-    onVisibility = () => {
-      if (stopped || hidden()) return;
-      tick(true);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-  }
+  const onActive = (active) => {
+    pausedByHost = !active;
+    schedule(BASE_INTERVAL_MS);
+  };
+  const unsubscribe = runtime?.onActiveChange?.(onActive);
+  onActive(!runtime || runtime.active());
+  const onVisibility = () => {
+    if (stopped) return;
+    schedule(BASE_INTERVAL_MS);
+    if (!hidden()) void tick(true);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener?.("visibilitychange", onVisibility);
   return () => {
     stopped = true;
-    if (timer && typeof window !== "undefined" && window.clearInterval)
-      window.clearInterval(timer);
-    if (onVisibility && typeof document !== "undefined" && typeof document.removeEventListener === "function")
-      document.removeEventListener("visibilitychange", onVisibility);
+    unsubscribe?.();
+    schedule(0);
+    if (typeof document !== "undefined")
+      document.removeEventListener?.("visibilitychange", onVisibility);
   };
 }
 function installRewindDraftSync(ctx, runtime) {
@@ -17485,8 +17547,11 @@ function EnvAdaptSendGate({ runtime } = {}) {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const cacheRef = useRef({ at: 0, ready: false });
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     const r = await fetchEnvAdaptStatus();
+    if (id !== request.current) return;
     const ready = !!(r && r.ready);
     cacheRef.current = {
       at: Date.now(),
@@ -17567,59 +17632,62 @@ function EnvAdaptSendGate({ runtime } = {}) {
         shell.actions.submit = info.queue;
       }
     };
+    let timer = null;
+    let lastRefresh = 0;
     const tick = () => {
       try {
         if (!gateActive()) {
           release();
+          setOpen(false);
+          lastRefresh = 0;
           return;
         }
-        const sessions = hostSessions2();
-        const sid = currentSessionId3(sessions);
-        if (!sid) {
+        const sid = currentSessionId3(hostSessions2());
+        const shell = sid && conversationInput2(sid);
+        if (shell !== currentShell) {
           release();
-          return;
+          patchShell(shell);
         }
-        const shell = conversationInput2(sid);
-        if (!shell) {
-          release();
-          return;
+        const now = Date.now();
+        if (now - lastRefresh >= 5e3) {
+          lastRefresh = now;
+          void refresh();
         }
-        if (shell === currentShell) return;
-        release();
-        patchShell(shell);
       } catch {
+        release();
       }
     };
-    tick();
-    const iv = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 400) : null;
-    return () => {
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
-      release();
+    const stop = () => {
+      if (timer != null) window.clearInterval?.(timer);
+      timer = null;
+      request.current++;
+      lastRefresh = 0;
     };
-  }, [mustBlockSubmit, gateActive]);
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (!alive) return;
-      try {
-        if (!gateActive()) {
-          setOpen(false);
-          return;
-        }
-      } catch {
+    const sync = () => {
+      stop();
+      if (runtime && !runtime.active()) {
+        release();
+        cacheRef.current = { at: 0, ready: false };
+        setOpen(false);
         return;
       }
-      refresh();
+      if (typeof document !== "undefined" && document.hidden) return;
+      tick();
+      if (typeof window !== "undefined")
+        timer = window.setInterval?.(tick, 2e3);
     };
-    tick();
-    const iv = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 5e3) : null;
+    const unsubscribe = runtime?.onActiveChange?.(sync);
+    if (typeof document !== "undefined")
+      document.addEventListener?.("visibilitychange", sync);
+    sync();
     return () => {
-      alive = false;
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
+      unsubscribe?.();
+      if (typeof document !== "undefined")
+        document.removeEventListener?.("visibilitychange", sync);
+      stop();
+      release();
     };
-  }, [refresh, gateActive]);
+  }, [mustBlockSubmit, gateActive, refresh, runtime]);
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
       return void 0;

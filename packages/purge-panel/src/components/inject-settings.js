@@ -22,7 +22,9 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setInvalidModels(cfg.includeModels === null);
   setters.setRoutes({
+    includeModels: listText(cfg.includeModels),
     excludeProviders: listText(cfg.excludeProviders),
     excludeModels: listText(cfg.excludeModels),
   });
@@ -52,6 +54,7 @@ export function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [invalidModels, setInvalidModels] = useState(false);
   const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
@@ -68,6 +71,7 @@ export function InjectSettings() {
     setEnabled,
     setSessionsText,
     setRoutes,
+    setInvalidModels,
     setLayers,
     setLayered,
     lastSavedSessions,
@@ -111,10 +115,15 @@ export function InjectSettings() {
         body: JSON.stringify({ ...patch, expectedRevision: revision.current }),
       });
       const confirmed = verifiedConfig(d);
-      for (const field of ["excludeProviders", "excludeModels"]) {
+      for (const field of [
+        "includeModels",
+        "excludeProviders",
+        "excludeModels",
+      ]) {
         if (
           patch[field] &&
-          listText(confirmed[field]) !== listText([...new Set(patch[field])])
+          (!Array.isArray(confirmed[field]) ||
+            listText(confirmed[field]) !== listText([...new Set(patch[field])]))
         )
           throw new Error(t("inject.invalid"));
       }
@@ -230,6 +239,22 @@ export function InjectSettings() {
     }),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
     h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    invalidModels &&
+      h(
+        "div",
+        { role: "alert" },
+        t("inject.badModels"),
+        h(
+          "button",
+          {
+            type: "button",
+            className: "dshpp-btn dshpp-btn-ghost",
+            disabled,
+            onClick: () => save({ includeModels: [] }),
+          },
+          t("inject.clearModels"),
+        ),
+      ),
     ...Object.entries(routes).map(([field, value]) =>
       h(
         "label",

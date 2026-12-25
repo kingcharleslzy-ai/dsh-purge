@@ -44,12 +44,23 @@ export function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
+  const BASE_INTERVAL_MS = 1200;
+  const MAX_INTERVAL_MS = 5000;
+  let interval = 0;
+  let timer = null;
   const hidden = () =>
     typeof document !== "undefined" && document.hidden === true;
+  const schedule = (ms) => {
+    if (stopped || hidden() || pausedByHost) ms = 0;
+    if (interval === ms || typeof window === "undefined") return;
+    if (timer !== null) window.clearInterval?.(timer);
+    interval = ms;
+    timer = ms ? window.setInterval?.(tick, ms) : null;
+  };
   const tick = async (resume = false) => {
-    if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || (pausedByHost && !resume)) return;
     inFlight = true;
+    let sawRewind = false;
     // A save, pause or disposal can supersede either in-flight response.
     let revision = runtime?.revision();
     const stale = () => stopped || hidden() || runtime?.revision() !== revision;
@@ -63,6 +74,7 @@ export function installRewindWatch(ctx, runtime) {
           state.paused ||
           state.resume_restart_required ||
           state.enabled === false;
+        if (runtime && !runtime.active()) pausedByHost = true;
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
@@ -80,6 +92,7 @@ export function installRewindWatch(ctx, runtime) {
         (!runtime.allowed(data.sessionId) || !runtime.allowed(data.parentId))
       )
         return;
+      sawRewind = true;
       noteRewindAt(data.at);
       const current = currentSessionId(sessions);
       if (current && current !== data.parentId) return;
@@ -99,33 +112,34 @@ export function installRewindWatch(ctx, runtime) {
       }
     } finally {
       inFlight = false;
+      // An old response must not slow down a newly re-enabled instance.
+      if (!stale())
+        schedule(
+          sawRewind || resume
+            ? BASE_INTERVAL_MS
+            : Math.min(interval * 2, MAX_INTERVAL_MS),
+        );
     }
   };
-  const timer =
-    typeof window !== "undefined" && window.setInterval
-      ? window.setInterval(tick, 1200)
-      : null;
-  let onVisibility = null;
-  if (
-    typeof document !== "undefined" &&
-    typeof document.addEventListener === "function"
-  ) {
-    onVisibility = () => {
-      if (stopped || hidden()) return;
-      tick(true);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-  }
+  const onActive = (active) => {
+    pausedByHost = !active;
+    schedule(BASE_INTERVAL_MS);
+  };
+  const unsubscribe = runtime?.onActiveChange?.(onActive);
+  onActive(!runtime || runtime.active());
+  const onVisibility = () => {
+    if (stopped) return;
+    schedule(BASE_INTERVAL_MS);
+    if (!hidden()) void tick(true);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener?.("visibilitychange", onVisibility);
   return () => {
     stopped = true;
-    if (timer && typeof window !== "undefined" && window.clearInterval)
-      window.clearInterval(timer);
-    if (
-      onVisibility &&
-      typeof document !== "undefined" &&
-      typeof document.removeEventListener === "function"
-    )
-      document.removeEventListener("visibilitychange", onVisibility);
+    unsubscribe?.();
+    schedule(0);
+    if (typeof document !== "undefined")
+      document.removeEventListener?.("visibilitychange", onVisibility);
   };
 }
 

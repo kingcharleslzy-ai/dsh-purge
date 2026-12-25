@@ -79,8 +79,11 @@ export function EnvAdaptSendGate({ runtime } = {}) {
   const [busy, setBusy] = useState(false);
   const cacheRef = useRef({ at: 0, ready: false });
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     const r = await fetchEnvAdaptStatus();
+    if (id !== request.current) return;
     const ready = !!(r && r.ready);
     cacheRef.current = {
       at: Date.now(),
@@ -175,69 +178,63 @@ export function EnvAdaptSendGate({ runtime } = {}) {
         shell.actions.submit = info.queue;
       }
     };
+    let timer = null;
+    let lastRefresh = 0;
     const tick = () => {
       try {
         if (!gateActive()) {
           release();
+          setOpen(false);
+          lastRefresh = 0;
           return;
         }
-        const sessions = hostSessions();
-        const sid = currentSessionId(sessions);
-        if (!sid) {
+        const sid = currentSessionId(hostSessions());
+        const shell = sid && conversationInput(sid);
+        if (shell !== currentShell) {
           release();
-          return;
+          patchShell(shell);
         }
-        const shell = conversationInput(sid);
-        if (!shell) {
-          release();
-          return;
+        // Use the same scope check for the shell and the status refresh.
+        const now = Date.now();
+        if (now - lastRefresh >= 5000) {
+          lastRefresh = now;
+          void refresh();
         }
-        // Keep only the current session shell patched; switching sessions or
-        // pausing restores the previous one instead of retaining every shell.
-        if (shell === currentShell) return;
-        release();
-        patchShell(shell);
       } catch {
-        /* ignore */
+        release();
       }
     };
-    tick();
-    const iv =
-      typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 400)
-        : null;
-    return () => {
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
-      release();
+    const stop = () => {
+      if (timer != null) window.clearInterval?.(timer);
+      timer = null;
+      request.current++;
+      lastRefresh = 0;
     };
-  }, [mustBlockSubmit, gateActive]);
-
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (!alive) return;
-      try {
-        if (!gateActive()) {
-          setOpen(false);
-          return;
-        }
-      } catch {
+    const sync = () => {
+      stop();
+      if (runtime && !runtime.active()) {
+        release();
+        cacheRef.current = { at: 0, ready: false };
+        setOpen(false);
         return;
       }
-      refresh();
+      if (typeof document !== "undefined" && document.hidden) return;
+      tick();
+      if (typeof window !== "undefined")
+        timer = window.setInterval?.(tick, 2000);
     };
-    tick();
-    const iv =
-      typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 5000)
-        : null;
+    const unsubscribe = runtime?.onActiveChange?.(sync);
+    if (typeof document !== "undefined")
+      document.addEventListener?.("visibilitychange", sync);
+    sync();
     return () => {
-      alive = false;
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
+      unsubscribe?.();
+      if (typeof document !== "undefined")
+        document.removeEventListener?.("visibilitychange", sync);
+      stop();
+      release();
     };
-  }, [refresh, gateActive]);
+  }, [mustBlockSubmit, gateActive, refresh, runtime]);
 
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
