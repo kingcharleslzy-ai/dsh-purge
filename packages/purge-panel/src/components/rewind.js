@@ -44,8 +44,8 @@ export function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
-  const BASE_INTERVAL_MS = 2000;
-  const MAX_INTERVAL_MS = 15000;
+  const BASE_INTERVAL_MS = 1200;
+  const MAX_INTERVAL_MS = 5000;
   let delayMs = BASE_INTERVAL_MS;
   let timer = null;
   const clearTimer = () => {
@@ -67,9 +67,14 @@ export function installRewindWatch(ctx, runtime) {
   const hidden = () =>
     typeof document !== "undefined" && document.hidden === true;
   const tick = async (resume = false) => {
-    if (runtime) pausedByHost = !runtime.active();
-    if (stopped || inFlight || hidden() || (pausedByHost && !resume)) return;
     if (resume) delayMs = BASE_INTERVAL_MS;
+    if (runtime) pausedByHost = !runtime.active();
+    if (stopped || inFlight || hidden()) return;
+    if (pausedByHost && !resume) {
+      delayMs = Math.min(delayMs * 2, MAX_INTERVAL_MS);
+      scheduleNext();
+      return;
+    }
     inFlight = true;
     let sawRewind = false;
     // A save, pause or disposal can supersede either in-flight response.
