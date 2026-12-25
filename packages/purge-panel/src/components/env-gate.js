@@ -177,6 +177,7 @@ export function EnvAdaptSendGate({ runtime } = {}) {
     };
     const tick = () => {
       try {
+        if (typeof document !== "undefined" && document.hidden === true) return;
         if (!gateActive()) {
           release();
           return;
@@ -204,7 +205,7 @@ export function EnvAdaptSendGate({ runtime } = {}) {
     tick();
     const iv =
       typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 400)
+        ? window.setInterval(tick, 2000)
         : null;
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
@@ -217,6 +218,7 @@ export function EnvAdaptSendGate({ runtime } = {}) {
     let alive = true;
     const tick = () => {
       if (!alive) return;
+      if (typeof document !== "undefined" && document.hidden === true) return;
       try {
         if (!gateActive()) {
           setOpen(false);
@@ -230,7 +232,7 @@ export function EnvAdaptSendGate({ runtime } = {}) {
     tick();
     const iv =
       typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 5000)
+        ? window.setInterval(tick, 15000)
         : null;
     return () => {
       alive = false;
