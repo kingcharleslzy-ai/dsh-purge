@@ -276,6 +276,20 @@ test('allowlist uses exact current IDs, including in parallel children, and deni
   assert.equal(injectionPolicy({...cfg,enabled:false},work).allowed,false);
 }));
 
+test('model allowlist hides purge assembly and host fallback for unlisted models', () => isolated(() => {
+  const cfg = { includeModels: ['deepseek-v4.1-flash*', 'deepseek-v4-pro*'] };
+  const withModel = model => ({ ...context('standard'), modelSelection: { provider: 'rapiapi', model } });
+  const allowed = withModel('deepseek-v4.1-flash-1017');
+  const blocked = withModel('gpt-6.1-terra');
+  assert(rewriteLiveAssembly(cfg, original(), allowed).sections.some(isPurgeSection));
+  assert.deepEqual(rewriteLiveAssembly(cfg, original(), blocked), original());
+  const hung = installHungPromptGlobal(cfg);
+  assert.equal(hung(blocked), '');
+  assert.equal(hung(allowed), 'ORDINARY PROMPT SENTINEL');
+  // An empty list keeps legacy injection behavior.
+  assert(rewriteLiveAssembly({ includeModels: [] }, original(), blocked).sections.some(isPurgeSection));
+}));
+
 test('individual libraries distinguish missing, empty and unreadable directories', () => isolated(async home=>{
   const {listRules}=await import('../lib/rules.js');
   const {skillsStatus}=await import('../lib/skills.js');
