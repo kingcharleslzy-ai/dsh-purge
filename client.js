@@ -17233,8 +17233,8 @@ function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
-  const BASE_INTERVAL_MS = 2e3;
-  const MAX_INTERVAL_MS = 15e3;
+  const BASE_INTERVAL_MS = 1200;
+  const MAX_INTERVAL_MS = 5e3;
   let delayMs = BASE_INTERVAL_MS;
   let timer = null;
   const clearTimer = () => {
@@ -17255,9 +17255,14 @@ function installRewindWatch(ctx, runtime) {
   };
   const hidden = () => typeof document !== "undefined" && document.hidden === true;
   const tick = async (resume = false) => {
-    if (runtime) pausedByHost = !runtime.active();
-    if (stopped || inFlight || hidden() || pausedByHost && !resume) return;
     if (resume) delayMs = BASE_INTERVAL_MS;
+    if (runtime) pausedByHost = !runtime.active();
+    if (stopped || inFlight || hidden()) return;
+    if (pausedByHost && !resume) {
+      delayMs = Math.min(delayMs * 2, MAX_INTERVAL_MS);
+      scheduleNext();
+      return;
+    }
     inFlight = true;
     let sawRewind = false;
     let revision = runtime?.revision();
@@ -17622,9 +17627,18 @@ function EnvAdaptSendGate({ runtime } = {}) {
     };
     tick();
     const iv = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 2e3) : null;
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.hidden !== true) tick();
+    };
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
       release();
     };
   }, [mustBlockSubmit, gateActive]);

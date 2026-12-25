@@ -207,9 +207,24 @@ export function EnvAdaptSendGate({ runtime } = {}) {
       typeof window !== "undefined" && window.setInterval
         ? window.setInterval(tick, 2000)
         : null;
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.hidden !== true) tick();
+    };
+    if (
+      typeof document !== "undefined" &&
+      typeof document.addEventListener === "function"
+    ) {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
+      if (
+        typeof document !== "undefined" &&
+        typeof document.removeEventListener === "function"
+      ) {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
       release();
     };
   }, [mustBlockSubmit, gateActive]);
