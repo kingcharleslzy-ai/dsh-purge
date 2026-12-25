@@ -41,6 +41,71 @@ function ScopeRestart({ result, onClose }) {
   );
 }
 
+function LiangShenControl({ active }) {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const load = () =>
+    apiJson("/dsh-purge/liangshen")
+      .then(setState)
+      .catch((e) => setNotice(e.message));
+  useEffect(() => {
+    if (active) load();
+  }, [active]);
+  async function toggle() {
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await apiJson("/dsh-purge/liangshen", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: !state?.installed }),
+      });
+      setState(next);
+      setNotice(
+        next.installed
+          ? "已安装/启用，完整退出并重开 DSH 后生效；不会成为默认模式"
+          : "已停用/卸载，完整退出并重开 DSH 后从列表移除",
+      );
+    } catch (e) {
+      setNotice(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!state && !notice) return null;
+  const label = !state
+    ? "读取中…"
+    : state.state === "enabled"
+      ? "已启用（独立预设）"
+      : state.state === "enabled-restart-pending"
+        ? "已启用，待完整重开"
+        : state.state === "disabled-restart-pending"
+          ? "已停用，待完整重开"
+          : "未启用";
+  return h(
+    "div",
+    { className: "dshpp-scope-info", style: { marginTop: "16px" } },
+    h("strong", null, "梁神模式（实验，独立外部预设）"),
+    h(
+      "p",
+      null,
+      "固定版本 0.4.35 · Apache-2.0。只安装为独立预设，可在新会话下拉主动选择；不设为默认、不改推理档/提示词，也不影响已有对话与标准模式。",
+    ),
+    h(
+      "p",
+      { role: "status" },
+      "状态：" + label + (state?.restartRequired ? " · 需要完整退出重开" : ""),
+    ),
+    h(
+      Btn,
+      { tiny: true, disabled: busy || !state, onClick: toggle },
+      busy ? "处理中…" : state?.installed ? "停用梁神模式" : "启用梁神模式",
+    ),
+    notice && h("p", { className: "dshpp-scope-muted" }, notice),
+  );
+}
+
 export function PresetSettings({ active, onStatus }) {
   const t = useT();
   const modes = modesFor(t);
@@ -148,6 +213,9 @@ export function PresetSettings({ active, onStatus }) {
     setNotice(null);
   }
   const roster = saved?.presets || [];
+  const isInternalPreset = (row) =>
+    /-child-|:child:/.test(String(row.id || ""));
+  const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => (allow ? row.id : row.id.toLowerCase());
   const available = new Set(roster.map(idOf));
   const missing = (showList ? selected : [])
@@ -260,8 +328,14 @@ export function PresetSettings({ active, onStatus }) {
                     (row) => selected.includes(idOf(row)) && !row.broken,
                   ).length +
                   " / " +
-                  roster.length
-              : t("scope.total", { n: roster.length }),
+                  primaryCount +
+                  (roster.length > primaryCount
+                    ? `（另 ${roster.length - primaryCount} 个内部子预设）`
+                    : "")
+              : t("scope.total", { n: primaryCount }) +
+                  (roster.length > primaryCount
+                    ? ` · 另 ${roster.length - primaryCount} 个内部子预设`
+                    : ""),
           ),
           h("input", {
             type: "search",
@@ -314,6 +388,8 @@ export function PresetSettings({ active, onStatus }) {
               ),
               row.isDefault &&
                 h("span", { className: "dshpp-chip" }, t("scope.default")),
+              isInternalPreset(row) &&
+                h("span", { className: "dshpp-chip" }, "内部兼容"),
               row.broken &&
                 h("span", { className: "dshpp-scope-muted" }, row.broken),
             );
@@ -332,6 +408,7 @@ export function PresetSettings({ active, onStatus }) {
             { className: "dshpp-scope-muted" },
             allow ? t("scope.noneAllowed") : t("scope.noneExcluded"),
           ),
+        h(LiangShenControl, { active }),
       ),
   );
 }
