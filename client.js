@@ -12445,6 +12445,8 @@ function InjectSettings() {
           throw new Error(t("inject.invalid"));
       }
       applyConfig(confirmed, setters);
+      if (typeof patch.enabled === "boolean")
+        window.dispatchEvent?.(new Event("purge-injection-saved"));
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
@@ -17147,9 +17149,11 @@ function looksLikeSendControl(el) {
 // src/state/runtime-lifecycle.js
 function createRuntime(initial = {}) {
   let active = true;
+  let revision = 0;
   let scope = initial;
   const namespace = initial.draft_namespace;
   function update(value) {
+    revision++;
     if (!value || namespace && namespace !== value.draft_namespace) {
       active = false;
       return;
@@ -17179,8 +17183,10 @@ function createRuntime(initial = {}) {
     allowed,
     limited,
     active: () => active,
+    revision: () => revision,
     update,
     suspend: () => {
+      revision++;
       active = false;
     }
   };
@@ -17229,19 +17235,24 @@ function installRewindWatch(ctx, runtime) {
   let pausedByHost = false;
   const hidden = () => typeof document !== "undefined" && document.hidden === true;
   const tick = async (resume = false) => {
+    if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || pausedByHost && !resume) return;
     inFlight = true;
+    let revision = runtime?.revision();
+    const stale = () => stopped || hidden() || runtime?.revision() !== revision;
     try {
       if (pausedByHost) {
         const state = await apiJson("/dsh-purge/lifecycle");
-        if (stopped || hidden() || !state?.ok) return;
+        if (stale() || !state?.ok) return;
         runtime?.update(state);
+        revision = runtime?.revision();
         pausedByHost = state.paused || state.resume_restart_required || state.enabled === false;
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
-      if (stopped || hidden()) return;
+      if (stale()) return;
       runtime?.update(data);
+      revision = runtime?.revision();
       if (data?.enabled === false || runtime && !runtime.active()) {
         pausedByHost = true;
         return;
@@ -17261,7 +17272,7 @@ function installRewindWatch(ctx, runtime) {
         return;
       scheduleComposerFill2(data.sessionId, text);
     } catch (error) {
-      if (error?.status === 409) {
+      if (!stale() && error?.status === 409) {
         pausedByHost = true;
         runtime?.suspend();
       }
@@ -17832,16 +17843,35 @@ function apply(ctx) {
   setTranslate(t);
   if (true) {
     ctx.effect(() => {
-      let alive = true;
-      apiJson("/dsh-purge/lifecycle").then((result) => {
-        if (!alive) return;
-        if (result?.ok && result.enabled !== false && !result.paused && !result.resume_restart_required)
-          installRuntime(ctx, result);
-      }).catch((error) => {
-        if (alive && error.status === 404) installRuntime(ctx);
-      });
+      let ticket = 0;
+      let runtime;
+      const refresh = async () => {
+        const id = ++ticket;
+        runtime?.suspend();
+        try {
+          const result = await apiJson("/dsh-purge/lifecycle");
+          if (id !== ticket || !result?.ok) return;
+          if (runtime) runtime.update(result);
+          else if (result.enabled !== false && !result.paused && !result.resume_restart_required)
+            runtime = installRuntime(ctx, result);
+        } catch (error) {
+          if (id !== ticket || error.status !== 404) return;
+          if (!runtime) runtime = installRuntime(ctx);
+          else runtime.update({});
+        }
+      };
+      const visible = () => {
+        if (!runtime && !document.hidden) refresh();
+      };
+      refresh();
+      window.addEventListener?.("purge-injection-saved", refresh);
+      window.addEventListener?.("purge-preset-saved", refresh);
+      document.addEventListener?.("visibilitychange", visible);
       return () => {
-        alive = false;
+        ticket++;
+        window.removeEventListener?.("purge-injection-saved", refresh);
+        window.removeEventListener?.("purge-preset-saved", refresh);
+        document.removeEventListener?.("visibilitychange", visible);
       };
     }, "panel lifecycle");
   } else installRuntime(ctx);
@@ -17922,6 +17952,7 @@ function installRuntime(ctx, initial) {
       PanelOverlays
     )
   );
+  return runtime;
 }
 
 return module.exports;

@@ -5,9 +5,11 @@ import { readSessionAgentPreset } from "./redteam-mode.js";
 // Unknown sessions in allowlist mode must never inherit the previous one.
 export function createRuntime(initial = {}) {
   let active = true;
+  let revision = 0;
   let scope = initial;
   const namespace = initial.draft_namespace;
   function update(value) {
+    revision++;
     if (!value || (namespace && namespace !== value.draft_namespace)) {
       active = false;
       return;
@@ -47,8 +49,10 @@ export function createRuntime(initial = {}) {
     allowed,
     limited,
     active: () => active,
+    revision: () => revision,
     update,
     suspend: () => {
+      revision++;
       active = false;
     },
   };

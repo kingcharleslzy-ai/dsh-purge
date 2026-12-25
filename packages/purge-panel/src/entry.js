@@ -124,24 +124,40 @@ export function apply(ctx) {
   setTranslate(t);
   if (__COMMUNITY__) {
     ctx.effect(() => {
-      let alive = true;
-      apiJson("/dsh-purge/lifecycle")
-        .then((result) => {
-          if (!alive) return;
-          if (
-            result?.ok &&
+      let ticket = 0;
+      let runtime;
+      const refresh = async () => {
+        const id = ++ticket;
+        runtime?.suspend();
+        try {
+          const result = await apiJson("/dsh-purge/lifecycle");
+          if (id !== ticket || !result?.ok) return;
+          if (runtime) runtime.update(result);
+          else if (
             result.enabled !== false &&
             !result.paused &&
             !result.resume_restart_required
           )
-            installRuntime(ctx, result);
-        })
-        .catch((error) => {
+            runtime = installRuntime(ctx, result);
+        } catch (error) {
           // An older backend does not have a lifecycle endpoint.
-          if (alive && error.status === 404) installRuntime(ctx);
-        });
+          if (id !== ticket || error.status !== 404) return;
+          if (!runtime) runtime = installRuntime(ctx);
+          else runtime.update({});
+        }
+      };
+      const visible = () => {
+        if (!runtime && !document.hidden) refresh();
+      };
+      refresh();
+      window.addEventListener?.("purge-injection-saved", refresh);
+      window.addEventListener?.("purge-preset-saved", refresh);
+      document.addEventListener?.("visibilitychange", visible);
       return () => {
-        alive = false;
+        ticket++;
+        window.removeEventListener?.("purge-injection-saved", refresh);
+        window.removeEventListener?.("purge-preset-saved", refresh);
+        document.removeEventListener?.("visibilitychange", visible);
       };
     }, "panel lifecycle");
   } else installRuntime(ctx);
@@ -218,4 +234,5 @@ function installRuntime(ctx, initial) {
       PanelOverlays,
     ),
   );
+  return runtime;
 }

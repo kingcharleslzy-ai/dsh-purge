@@ -47,13 +47,18 @@ export function installRewindWatch(ctx, runtime) {
   const hidden = () =>
     typeof document !== "undefined" && document.hidden === true;
   const tick = async (resume = false) => {
+    if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || (pausedByHost && !resume)) return;
     inFlight = true;
+    // A save, pause or disposal can supersede either in-flight response.
+    let revision = runtime?.revision();
+    const stale = () => stopped || hidden() || runtime?.revision() !== revision;
     try {
       if (pausedByHost) {
         const state = await apiJson("/dsh-purge/lifecycle");
-        if (stopped || hidden() || !state?.ok) return;
+        if (stale() || !state?.ok) return;
         runtime?.update(state);
+        revision = runtime?.revision();
         pausedByHost =
           state.paused ||
           state.resume_restart_required ||
@@ -61,8 +66,9 @@ export function installRewindWatch(ctx, runtime) {
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
-      if (stopped || hidden()) return;
+      if (stale()) return;
       runtime?.update(data);
+      revision = runtime?.revision();
       if (data?.enabled === false || (runtime && !runtime.active())) {
         pausedByHost = true;
         return;
@@ -87,7 +93,7 @@ export function installRewindWatch(ctx, runtime) {
     } catch (error) {
       // A paused host answers 409 for non-retained routes; stop probing until
       // the page is visible again or the panel reloads.
-      if (error?.status === 409) {
+      if (!stale() && error?.status === 409) {
         pausedByHost = true;
         runtime?.suspend();
       }
