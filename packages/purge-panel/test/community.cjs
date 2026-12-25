@@ -349,6 +349,38 @@ win.confirm = () => true;
     assert.deepEqual(writes.at(-1), { path: cfg, body: { enabled } });
   }
   assert.equal(writes.length, before + 2);
+  const allowlistLabel = "模型白名单（* 通配，留空不限）";
+  const allowlistBox = () =>
+    root
+      .findAllByType("label")
+      .find((x) => x.children.includes(allowlistLabel))
+      ?.findByType("textarea");
+  assert(allowlistBox(), "allowlist field is rendered");
+  assert.equal(allowlistBox().props.defaultValue, "");
+  responses[cfg] = {
+    ok: true,
+    config: {
+      enabled: true,
+      includeModels: ["deepseek-v4.1-flash*", "deepseek-v4-pro*"],
+    },
+  };
+  await act(async () => {
+    allowlistBox().props.onBlur({
+      target: { value: "deepseek-v4.1-flash*, deepseek-v4-pro*" },
+    });
+    await new Promise((r) => setTimeout(r, 15));
+  });
+  assert.deepEqual(writes.at(-1), {
+    path: cfg,
+    body: {
+      includeModels: ["deepseek-v4.1-flash*", "deepseek-v4-pro*"],
+    },
+  });
+  assert.equal(
+    allowlistBox().props.defaultValue,
+    "deepseek-v4.1-flash*, deepseek-v4-pro*",
+    "saved allowlist is shown again after the round trip",
+  );
   await click("状态");
   assert.doesNotMatch(JSON.stringify(tree.toJSON()), /状态读取失败/);
   const visible = () => JSON.stringify(tree.toJSON());

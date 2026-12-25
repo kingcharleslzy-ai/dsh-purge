@@ -23,6 +23,7 @@ function applyConfig(cfg, setters) {
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
   setters.setRoutes({
+    includeModels: listText(cfg.includeModels),
     excludeProviders: listText(cfg.excludeProviders),
     excludeModels: listText(cfg.excludeModels),
   });
@@ -111,7 +112,11 @@ export function InjectSettings() {
         body: JSON.stringify({ ...patch, expectedRevision: revision.current }),
       });
       const confirmed = verifiedConfig(d);
-      for (const field of ["excludeProviders", "excludeModels"]) {
+      for (const field of [
+        "includeModels",
+        "excludeProviders",
+        "excludeModels",
+      ]) {
         if (
           patch[field] &&
           listText(confirmed[field]) !== listText([...new Set(patch[field])])
