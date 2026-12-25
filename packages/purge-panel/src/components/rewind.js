@@ -44,12 +44,34 @@ export function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
+  const BASE_INTERVAL_MS = 2000;
+  const MAX_INTERVAL_MS = 15000;
+  let delayMs = BASE_INTERVAL_MS;
+  let timer = null;
+  const clearTimer = () => {
+    if (timer && typeof window !== "undefined" && window.clearTimeout) {
+      window.clearTimeout(timer);
+    }
+    timer = null;
+  };
+  const scheduleNext = () => {
+    clearTimer();
+    if (stopped || hidden() || pausedByHost) return;
+    if (typeof window !== "undefined" && window.setTimeout) {
+      timer = window.setTimeout(() => {
+        timer = null;
+        void tick(false);
+      }, delayMs);
+    }
+  };
   const hidden = () =>
     typeof document !== "undefined" && document.hidden === true;
   const tick = async (resume = false) => {
     if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || (pausedByHost && !resume)) return;
+    if (resume) delayMs = BASE_INTERVAL_MS;
     inFlight = true;
+    let sawRewind = false;
     // A save, pause or disposal can supersede either in-flight response.
     let revision = runtime?.revision();
     const stale = () => stopped || hidden() || runtime?.revision() !== revision;
@@ -80,6 +102,7 @@ export function installRewindWatch(ctx, runtime) {
         (!runtime.allowed(data.sessionId) || !runtime.allowed(data.parentId))
       )
         return;
+      sawRewind = true;
       noteRewindAt(data.at);
       const current = currentSessionId(sessions);
       if (current && current !== data.parentId) return;
@@ -99,27 +122,30 @@ export function installRewindWatch(ctx, runtime) {
       }
     } finally {
       inFlight = false;
+      if (sawRewind) delayMs = BASE_INTERVAL_MS;
+      else delayMs = Math.min(delayMs * 2, MAX_INTERVAL_MS);
+      scheduleNext();
     }
   };
-  const timer =
-    typeof window !== "undefined" && window.setInterval
-      ? window.setInterval(tick, 1200)
-      : null;
+  scheduleNext();
   let onVisibility = null;
   if (
     typeof document !== "undefined" &&
     typeof document.addEventListener === "function"
   ) {
     onVisibility = () => {
-      if (stopped || hidden()) return;
+      if (stopped) return;
+      if (hidden()) {
+        clearTimer();
+        return;
+      }
       tick(true);
     };
     document.addEventListener("visibilitychange", onVisibility);
   }
   return () => {
     stopped = true;
-    if (timer && typeof window !== "undefined" && window.clearInterval)
-      window.clearInterval(timer);
+    clearTimer();
     if (
       onVisibility &&
       typeof document !== "undefined" &&
