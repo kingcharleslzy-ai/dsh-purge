@@ -119,6 +119,8 @@ export function InjectSettings() {
           throw new Error(t("inject.invalid"));
       }
       applyConfig(confirmed, setters);
+      if (typeof patch.enabled === "boolean")
+        window.dispatchEvent?.(new Event("purge-injection-saved"));
       setNotice({ kind: "ok", text: t("inject.saved") });
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
