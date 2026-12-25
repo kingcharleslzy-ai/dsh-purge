@@ -46,35 +46,19 @@ export function installRewindWatch(ctx, runtime) {
   let pausedByHost = false;
   const BASE_INTERVAL_MS = 1200;
   const MAX_INTERVAL_MS = 5000;
-  let delayMs = BASE_INTERVAL_MS;
+  let interval = 0;
   let timer = null;
-  const clearTimer = () => {
-    if (timer && typeof window !== "undefined" && window.clearTimeout) {
-      window.clearTimeout(timer);
-    }
-    timer = null;
-  };
-  const scheduleNext = () => {
-    clearTimer();
-    if (stopped || hidden() || pausedByHost) return;
-    if (typeof window !== "undefined" && window.setTimeout) {
-      timer = window.setTimeout(() => {
-        timer = null;
-        void tick(false);
-      }, delayMs);
-    }
-  };
   const hidden = () =>
     typeof document !== "undefined" && document.hidden === true;
+  const schedule = (ms) => {
+    if (stopped || hidden() || pausedByHost) ms = 0;
+    if (interval === ms || typeof window === "undefined") return;
+    if (timer !== null) window.clearInterval?.(timer);
+    interval = ms;
+    timer = ms ? window.setInterval?.(tick, ms) : null;
+  };
   const tick = async (resume = false) => {
-    if (resume) delayMs = BASE_INTERVAL_MS;
-    if (runtime) pausedByHost = !runtime.active();
-    if (stopped || inFlight || hidden()) return;
-    if (pausedByHost && !resume) {
-      delayMs = Math.min(delayMs * 2, MAX_INTERVAL_MS);
-      scheduleNext();
-      return;
-    }
+    if (stopped || inFlight || hidden() || (pausedByHost && !resume)) return;
     inFlight = true;
     let sawRewind = false;
     // A save, pause or disposal can supersede either in-flight response.
@@ -90,6 +74,7 @@ export function installRewindWatch(ctx, runtime) {
           state.paused ||
           state.resume_restart_required ||
           state.enabled === false;
+        if (runtime && !runtime.active()) pausedByHost = true;
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
@@ -127,36 +112,34 @@ export function installRewindWatch(ctx, runtime) {
       }
     } finally {
       inFlight = false;
-      if (sawRewind) delayMs = BASE_INTERVAL_MS;
-      else delayMs = Math.min(delayMs * 2, MAX_INTERVAL_MS);
-      scheduleNext();
+      // An old response must not slow down a newly re-enabled instance.
+      if (!stale())
+        schedule(
+          sawRewind || resume
+            ? BASE_INTERVAL_MS
+            : Math.min(interval * 2, MAX_INTERVAL_MS),
+        );
     }
   };
-  scheduleNext();
-  let onVisibility = null;
-  if (
-    typeof document !== "undefined" &&
-    typeof document.addEventListener === "function"
-  ) {
-    onVisibility = () => {
-      if (stopped) return;
-      if (hidden()) {
-        clearTimer();
-        return;
-      }
-      tick(true);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-  }
+  const onActive = (active) => {
+    pausedByHost = !active;
+    schedule(BASE_INTERVAL_MS);
+  };
+  const unsubscribe = runtime?.onActiveChange?.(onActive);
+  onActive(!runtime || runtime.active());
+  const onVisibility = () => {
+    if (stopped) return;
+    schedule(BASE_INTERVAL_MS);
+    if (!hidden()) void tick(true);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener?.("visibilitychange", onVisibility);
   return () => {
     stopped = true;
-    clearTimer();
-    if (
-      onVisibility &&
-      typeof document !== "undefined" &&
-      typeof document.removeEventListener === "function"
-    )
-      document.removeEventListener("visibilitychange", onVisibility);
+    unsubscribe?.();
+    schedule(0);
+    if (typeof document !== "undefined")
+      document.removeEventListener?.("visibilitychange", onVisibility);
   };
 }
 

@@ -17152,14 +17152,22 @@ function createRuntime(initial = {}) {
   let revision = 0;
   let scope = initial;
   const namespace = initial.draft_namespace;
+  const listeners2 = /* @__PURE__ */ new Set();
+  function setActive(next) {
+    if (active === next) return;
+    active = next;
+    for (const listener of listeners2) listener(active);
+  }
   function update(value) {
     revision++;
     if (!value || namespace && namespace !== value.draft_namespace) {
-      active = false;
+      setActive(false);
       return;
     }
-    active = value.enabled !== false && !value.paused && !value.resume_restart_required;
     if (value.preset_mode !== void 0) scope = value;
+    setActive(
+      value.enabled !== false && !value.paused && !value.resume_restart_required
+    );
   }
   function limited() {
     return scope.runtime_only || ![void 0, "all", "exclude"].includes(scope.preset_mode);
@@ -17183,11 +17191,15 @@ function createRuntime(initial = {}) {
     allowed,
     limited,
     active: () => active,
+    onActiveChange(listener) {
+      listeners2.add(listener);
+      return () => listeners2.delete(listener);
+    },
     revision: () => revision,
     update,
     suspend: () => {
       revision++;
-      active = false;
+      setActive(false);
     }
   };
 }
@@ -17233,11 +17245,22 @@ function installRewindWatch(ctx, runtime) {
   let stopped = false;
   let inFlight = false;
   let pausedByHost = false;
+  const BASE_INTERVAL_MS = 1200;
+  const MAX_INTERVAL_MS = 5e3;
+  let interval = 0;
+  let timer = null;
   const hidden = () => typeof document !== "undefined" && document.hidden === true;
+  const schedule = (ms) => {
+    if (stopped || hidden() || pausedByHost) ms = 0;
+    if (interval === ms || typeof window === "undefined") return;
+    if (timer !== null) window.clearInterval?.(timer);
+    interval = ms;
+    timer = ms ? window.setInterval?.(tick, ms) : null;
+  };
   const tick = async (resume = false) => {
-    if (runtime) pausedByHost = !runtime.active();
     if (stopped || inFlight || hidden() || pausedByHost && !resume) return;
     inFlight = true;
+    let sawRewind = false;
     let revision = runtime?.revision();
     const stale = () => stopped || hidden() || runtime?.revision() !== revision;
     try {
@@ -17247,6 +17270,7 @@ function installRewindWatch(ctx, runtime) {
         runtime?.update(state);
         revision = runtime?.revision();
         pausedByHost = state.paused || state.resume_restart_required || state.enabled === false;
+        if (runtime && !runtime.active()) pausedByHost = true;
         if (pausedByHost) return;
       }
       const data = await apiJson("/dsh-purge/rewind");
@@ -17261,6 +17285,7 @@ function installRewindWatch(ctx, runtime) {
         return;
       if (runtime && (!runtime.allowed(data.sessionId) || !runtime.allowed(data.parentId)))
         return;
+      sawRewind = true;
       noteRewindAt2(data.at);
       const current = currentSessionId3(sessions);
       if (current && current !== data.parentId) return;
@@ -17278,23 +17303,31 @@ function installRewindWatch(ctx, runtime) {
       }
     } finally {
       inFlight = false;
+      if (!stale())
+        schedule(
+          sawRewind || resume ? BASE_INTERVAL_MS : Math.min(interval * 2, MAX_INTERVAL_MS)
+        );
     }
   };
-  const timer = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 1200) : null;
-  let onVisibility = null;
-  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-    onVisibility = () => {
-      if (stopped || hidden()) return;
-      tick(true);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-  }
+  const onActive = (active) => {
+    pausedByHost = !active;
+    schedule(BASE_INTERVAL_MS);
+  };
+  const unsubscribe = runtime?.onActiveChange?.(onActive);
+  onActive(!runtime || runtime.active());
+  const onVisibility = () => {
+    if (stopped) return;
+    schedule(BASE_INTERVAL_MS);
+    if (!hidden()) void tick(true);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener?.("visibilitychange", onVisibility);
   return () => {
     stopped = true;
-    if (timer && typeof window !== "undefined" && window.clearInterval)
-      window.clearInterval(timer);
-    if (onVisibility && typeof document !== "undefined" && typeof document.removeEventListener === "function")
-      document.removeEventListener("visibilitychange", onVisibility);
+    unsubscribe?.();
+    schedule(0);
+    if (typeof document !== "undefined")
+      document.removeEventListener?.("visibilitychange", onVisibility);
   };
 }
 function installRewindDraftSync(ctx, runtime) {
@@ -17485,8 +17518,11 @@ function EnvAdaptSendGate({ runtime } = {}) {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const cacheRef = useRef({ at: 0, ready: false });
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     const r = await fetchEnvAdaptStatus();
+    if (id !== request.current) return;
     const ready = !!(r && r.ready);
     cacheRef.current = {
       at: Date.now(),
@@ -17567,59 +17603,62 @@ function EnvAdaptSendGate({ runtime } = {}) {
         shell.actions.submit = info.queue;
       }
     };
+    let timer = null;
+    let lastRefresh = 0;
     const tick = () => {
       try {
         if (!gateActive()) {
           release();
+          setOpen(false);
+          lastRefresh = 0;
           return;
         }
-        const sessions = hostSessions2();
-        const sid = currentSessionId3(sessions);
-        if (!sid) {
+        const sid = currentSessionId3(hostSessions2());
+        const shell = sid && conversationInput2(sid);
+        if (shell !== currentShell) {
           release();
-          return;
+          patchShell(shell);
         }
-        const shell = conversationInput2(sid);
-        if (!shell) {
-          release();
-          return;
+        const now = Date.now();
+        if (now - lastRefresh >= 5e3) {
+          lastRefresh = now;
+          void refresh();
         }
-        if (shell === currentShell) return;
-        release();
-        patchShell(shell);
       } catch {
+        release();
       }
     };
-    tick();
-    const iv = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 400) : null;
-    return () => {
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
-      release();
+    const stop = () => {
+      if (timer != null) window.clearInterval?.(timer);
+      timer = null;
+      request.current++;
+      lastRefresh = 0;
     };
-  }, [mustBlockSubmit, gateActive]);
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (!alive) return;
-      try {
-        if (!gateActive()) {
-          setOpen(false);
-          return;
-        }
-      } catch {
+    const sync = () => {
+      stop();
+      if (runtime && !runtime.active()) {
+        release();
+        cacheRef.current = { at: 0, ready: false };
+        setOpen(false);
         return;
       }
-      refresh();
+      if (typeof document !== "undefined" && document.hidden) return;
+      tick();
+      if (typeof window !== "undefined")
+        timer = window.setInterval?.(tick, 2e3);
     };
-    tick();
-    const iv = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 5e3) : null;
+    const unsubscribe = runtime?.onActiveChange?.(sync);
+    if (typeof document !== "undefined")
+      document.addEventListener?.("visibilitychange", sync);
+    sync();
     return () => {
-      alive = false;
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
+      unsubscribe?.();
+      if (typeof document !== "undefined")
+        document.removeEventListener?.("visibilitychange", sync);
+      stop();
+      release();
     };
-  }, [refresh, gateActive]);
+  }, [mustBlockSubmit, gateActive, refresh, runtime]);
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
       return void 0;

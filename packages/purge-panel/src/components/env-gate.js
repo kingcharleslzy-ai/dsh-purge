@@ -79,8 +79,11 @@ export function EnvAdaptSendGate({ runtime } = {}) {
   const [busy, setBusy] = useState(false);
   const cacheRef = useRef({ at: 0, ready: false });
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     const r = await fetchEnvAdaptStatus();
+    if (id !== request.current) return;
     const ready = !!(r && r.ready);
     cacheRef.current = {
       at: Date.now(),
@@ -175,86 +178,63 @@ export function EnvAdaptSendGate({ runtime } = {}) {
         shell.actions.submit = info.queue;
       }
     };
+    let timer = null;
+    let lastRefresh = 0;
     const tick = () => {
       try {
-        if (typeof document !== "undefined" && document.hidden === true) return;
         if (!gateActive()) {
           release();
-          return;
-        }
-        const sessions = hostSessions();
-        const sid = currentSessionId(sessions);
-        if (!sid) {
-          release();
-          return;
-        }
-        const shell = conversationInput(sid);
-        if (!shell) {
-          release();
-          return;
-        }
-        // Keep only the current session shell patched; switching sessions or
-        // pausing restores the previous one instead of retaining every shell.
-        if (shell === currentShell) return;
-        release();
-        patchShell(shell);
-      } catch {
-        /* ignore */
-      }
-    };
-    tick();
-    const iv =
-      typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 2000)
-        : null;
-    const onVisibility = () => {
-      if (typeof document !== "undefined" && document.hidden !== true) tick();
-    };
-    if (
-      typeof document !== "undefined" &&
-      typeof document.addEventListener === "function"
-    ) {
-      document.addEventListener("visibilitychange", onVisibility);
-    }
-    return () => {
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
-      if (
-        typeof document !== "undefined" &&
-        typeof document.removeEventListener === "function"
-      ) {
-        document.removeEventListener("visibilitychange", onVisibility);
-      }
-      release();
-    };
-  }, [mustBlockSubmit, gateActive]);
-
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (!alive) return;
-      if (typeof document !== "undefined" && document.hidden === true) return;
-      try {
-        if (!gateActive()) {
           setOpen(false);
+          lastRefresh = 0;
           return;
         }
+        const sid = currentSessionId(hostSessions());
+        const shell = sid && conversationInput(sid);
+        if (shell !== currentShell) {
+          release();
+          patchShell(shell);
+        }
+        // Use the same scope check for the shell and the status refresh.
+        const now = Date.now();
+        if (now - lastRefresh >= 5000) {
+          lastRefresh = now;
+          void refresh();
+        }
       } catch {
+        release();
+      }
+    };
+    const stop = () => {
+      if (timer != null) window.clearInterval?.(timer);
+      timer = null;
+      request.current++;
+      lastRefresh = 0;
+    };
+    const sync = () => {
+      stop();
+      if (runtime && !runtime.active()) {
+        release();
+        cacheRef.current = { at: 0, ready: false };
+        setOpen(false);
         return;
       }
-      refresh();
+      if (typeof document !== "undefined" && document.hidden) return;
+      tick();
+      if (typeof window !== "undefined")
+        timer = window.setInterval?.(tick, 2000);
     };
-    tick();
-    const iv =
-      typeof window !== "undefined" && window.setInterval
-        ? window.setInterval(tick, 15000)
-        : null;
+    const unsubscribe = runtime?.onActiveChange?.(sync);
+    if (typeof document !== "undefined")
+      document.addEventListener?.("visibilitychange", sync);
+    sync();
     return () => {
-      alive = false;
-      if (iv && typeof window !== "undefined" && window.clearInterval)
-        window.clearInterval(iv);
+      unsubscribe?.();
+      if (typeof document !== "undefined")
+        document.removeEventListener?.("visibilitychange", sync);
+      stop();
+      release();
     };
-  }, [refresh, gateActive]);
+  }, [mustBlockSubmit, gateActive, refresh, runtime]);
 
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
