@@ -28,6 +28,7 @@
     "bin",
     "docs",
     "!docs/preview/next-host",
+    "vendor",
     "presets",
     "skills",
     "scripts",
