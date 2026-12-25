@@ -91,8 +91,8 @@ function clientGuessSurface() {
     if (typeof location !== "undefined") {
       const port = String(location.port || "");
       if (port === "43120") return "desktop";
-      const host3 = String(location.hostname || "");
-      if (host3 && host3 !== "127.0.0.1" && host3 !== "localhost" && /dsh desktop/i.test(String(location.href || "")))
+      const host2 = String(location.hostname || "");
+      if (host2 && host2 !== "127.0.0.1" && host2 !== "localhost" && /dsh desktop/i.test(String(location.href || "")))
         return "desktop";
     }
   } catch {
@@ -16608,376 +16608,668 @@ var DRAFT_KEY = "dshp-rewind-draft:";
 var ARM_KEY = "dshp-rewind-arm:";
 var FILL_DELAYS = [0, 50, 180, 400, 800];
 var ARM_TTL_MS = 45 * 1e3;
-var seenAt = 0;
-var host2 = null;
-var workspace = null;
-var conversation = null;
-var pendingComposer = { sessionId: "", text: "", at: 0 };
-var armedFill = { sessionId: "", text: "", at: 0 };
-function storage() {
-  try {
-    return typeof window !== "undefined" ? window.sessionStorage : null;
-  } catch {
-    return null;
+function createRewindDraft(allowed = () => true, namespace = "") {
+  const suffix = namespace ? namespace + ":" : "";
+  const draftKey = DRAFT_KEY + suffix;
+  const armKey = ARM_KEY + suffix;
+  let seenAt = 0;
+  let host2 = null;
+  let workspace = null;
+  let conversation = null;
+  let pendingComposer = { sessionId: "", text: "", at: 0 };
+  let armedFill = { sessionId: "", text: "", at: 0 };
+  function storage() {
+    try {
+      return typeof window !== "undefined" ? window.sessionStorage : null;
+    } catch {
+      return null;
+    }
   }
-}
-function bindRewindHost(ctx) {
-  host2 = ctx || null;
-  workspace = ctx && ctx.uiWorkspace || null;
-  conversation = ctx && ctx.conversation || null;
-}
-function hostSessions() {
-  return host2 && host2.sessions || null;
-}
-function getRewindSeenAt() {
-  return seenAt;
-}
-function noteRewindAt(at) {
-  if (at) seenAt = at;
-}
-function currentSessionId2(sessions) {
-  try {
-    const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
-    if (typeof selected === "string" && selected) return selected;
-  } catch {
+  function bindRewindHost2(ctx) {
+    host2 = ctx || null;
+    workspace = ctx && ctx.uiWorkspace || null;
+    conversation = ctx && ctx.conversation || null;
   }
-  try {
-    const snap = (sessions?.list || host2?.sessions?.list)?.getSnapshot?.();
-    if (typeof snap?.current === "string" && snap.current) return snap.current;
-  } catch {
+  function rewindHost2() {
+    return host2;
   }
-  return "";
-}
-function sessionKnown(sessions, sessionId) {
-  try {
-    const snap = sessions?.list?.getSnapshot?.();
-    if (!snap || !sessionId) return false;
-    if (snap.byId && Object.prototype.hasOwnProperty.call(snap.byId, sessionId))
-      return true;
-    if (Array.isArray(snap.ids) && snap.ids.includes(sessionId)) return true;
-  } catch {
+  function hostSessions2() {
+    return host2 && host2.sessions || null;
   }
-  return false;
-}
-function waitMs(ms) {
-  return new Promise((resolve) => {
-    if (typeof window !== "undefined" && window.setTimeout)
-      window.setTimeout(resolve, ms);
-    else setTimeout(resolve, ms);
-  });
-}
-function isPluginDraft(text) {
-  const value = String(text || "").trim();
-  if (!value) return false;
-  return /^\[MNEMON\]/i.test(value) || /MNEMON RUNTIME MEMORY SNAPSHOT/i.test(value) || /^MNEMON VIEW TOOLS/im.test(value);
-}
-function writeDraft(sessionId, text) {
-  if (!sessionId) return;
-  const value = isPluginDraft(text) ? "" : text || "";
-  pendingComposer = { sessionId, text: value, at: Date.now() };
-  try {
-    storage()?.setItem(DRAFT_KEY + sessionId, value);
-  } catch {
+  function rewindWorkspace2() {
+    return workspace;
   }
-}
-function peekDraft(sessionId) {
-  if (!sessionId) return "";
-  if (pendingComposer.sessionId === sessionId && pendingComposer.text)
-    return pendingComposer.text;
-  try {
-    return storage()?.getItem(DRAFT_KEY + sessionId) || "";
-  } catch {
+  function getRewindSeenAt2() {
+    return seenAt;
+  }
+  function noteRewindAt2(at) {
+    if (at) seenAt = at;
+  }
+  function rewindText2(t, key, fallback) {
+    try {
+      if (typeof t === "function") {
+        const value = t(key);
+        if (value && value !== key) return value;
+      }
+    } catch {
+    }
+    return fallback;
+  }
+  function currentSessionId3(sessions) {
+    try {
+      const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
+      if (typeof selected === "string" && selected) return selected;
+    } catch {
+    }
+    try {
+      const snap = (sessions?.list || host2?.sessions?.list)?.getSnapshot?.();
+      if (typeof snap?.current === "string" && snap.current)
+        return snap.current;
+    } catch {
+    }
     return "";
   }
-}
-function clearStoredDraft(sessionId) {
-  if (!sessionId) return;
-  if (pendingComposer.sessionId === sessionId)
-    pendingComposer = { sessionId: "", text: "", at: 0 };
-  try {
-    storage()?.removeItem(DRAFT_KEY + sessionId);
-  } catch {
-  }
-  try {
-    storage()?.removeItem(ARM_KEY + sessionId);
-  } catch {
-  }
-}
-function armComposerFill(sessionId, text) {
-  if (!sessionId || !text || isPluginDraft(text)) return;
-  const at = Date.now();
-  armedFill = { sessionId, text, at };
-  writeDraft(sessionId, text);
-  try {
-    storage()?.setItem(ARM_KEY + sessionId, String(at));
-  } catch {
-  }
-}
-function takeArmedFill(sessionId) {
-  if (!sessionId) return "";
-  let text = "";
-  let at = 0;
-  if (armedFill.sessionId === sessionId && armedFill.text) {
-    text = armedFill.text;
-    at = armedFill.at;
-  } else {
-    text = peekDraft(sessionId);
+  function sessionKnown2(sessions, sessionId) {
     try {
-      at = Number(storage()?.getItem(ARM_KEY + sessionId) || 0);
+      const snap = sessions?.list?.getSnapshot?.();
+      if (!snap || !sessionId) return false;
+      if (snap.byId && Object.prototype.hasOwnProperty.call(snap.byId, sessionId))
+        return true;
+      if (Array.isArray(snap.ids) && snap.ids.includes(sessionId)) return true;
     } catch {
-      at = 0;
     }
+    return false;
   }
-  if (!text || !at || Date.now() - at > ARM_TTL_MS) {
-    if (text && (!at || Date.now() - at > ARM_TTL_MS))
-      clearStoredDraft(sessionId);
-    return "";
+  function waitMs2(ms) {
+    return new Promise((resolve) => {
+      if (typeof window !== "undefined" && window.setTimeout)
+        window.setTimeout(resolve, ms);
+      else setTimeout(resolve, ms);
+    });
   }
-  clearStoredDraft(sessionId);
-  armedFill = { sessionId: "", text: "", at: 0 };
-  return text;
-}
-function conversationFace() {
-  if (conversation) return conversation;
-  if (host2?.conversation) return host2.conversation;
-  if (typeof host2?.get === "function") {
+  function isPluginDraft2(text) {
+    const value = String(text || "").trim();
+    if (!value) return false;
+    return /^\[MNEMON\]/i.test(value) || /MNEMON RUNTIME MEMORY SNAPSHOT/i.test(value) || /^MNEMON VIEW TOOLS/im.test(value);
+  }
+  function writeDraft2(sessionId, text) {
+    if (!sessionId) return;
+    const value = isPluginDraft2(text) ? "" : text || "";
+    pendingComposer = { sessionId, text: value, at: Date.now() };
     try {
-      return host2.get("conversation");
-    } catch {
-      return void 0;
-    }
-  }
-  return void 0;
-}
-function conversationInput(sessionId) {
-  try {
-    const input = conversationFace()?.input;
-    if (!input || !sessionId) return null;
-    if (typeof input.shell === "function") {
-      try {
-        return input.shell(sessionId);
-      } catch {
-      }
-    }
-    const sessions = host2?.sessions;
-    const actx = typeof sessions?.scope === "function" ? sessions.scope(sessionId) : void 0;
-    if (typeof input.for === "function" && actx) return input.for(actx);
-    return null;
-  } catch {
-    return null;
-  }
-}
-function liveDraft(sessionId, inputActions) {
-  try {
-    const fromActions = inputActions?.state?.getSnapshot?.()?.draft;
-    if (typeof fromActions === "string") return fromActions;
-  } catch {
-  }
-  try {
-    const draft = conversationInput(sessionId)?.state?.getSnapshot?.()?.draft;
-    if (typeof draft === "string") return draft;
-  } catch {
-  }
-  return "";
-}
-function hostSetDraft(sessionId, text) {
-  if (!sessionId) return false;
-  try {
-    const input = conversationInput(sessionId);
-    if (input && typeof input.setDraft === "function") {
-      input.setDraft(text || "");
-      return true;
-    }
-  } catch {
-  }
-  return false;
-}
-function fillComposer(inputActions, text) {
-  if (inputActions && typeof inputActions.setDraft === "function") {
-    try {
-      inputActions.setDraft(text || "");
+      storage()?.setItem(draftKey + sessionId, value);
     } catch {
     }
   }
-}
-function scheduleComposerFill(sessionId, text, inputActions) {
-  if (!sessionId || !text || isPluginDraft(text)) return () => {
-  };
-  let stopped = false;
-  let filled = false;
-  const timers = [];
-  const setTimer = typeof window !== "undefined" && window.setTimeout ? (fn, ms) => window.setTimeout(fn, ms) : (fn, ms) => setTimeout(fn, ms);
-  const clearTimer = typeof window !== "undefined" && window.clearTimeout ? (id) => window.clearTimeout(id) : (id) => clearTimeout(id);
-  const tryFill = () => {
-    if (stopped) return;
-    const current = liveDraft(sessionId, inputActions);
-    if (filled && current !== text) {
-      stopped = true;
-      return;
-    }
-    if (current && current !== text) {
-      stopped = true;
-      return;
-    }
-    fillComposer(inputActions, text);
-    hostSetDraft(sessionId, text);
-    filled = true;
-  };
-  for (const ms of FILL_DELAYS) timers.push(setTimer(tryFill, ms));
-  return () => {
-    stopped = true;
-    for (const id of timers) {
-      try {
-        clearTimer(id);
-      } catch {
-      }
-    }
-  };
-}
-function scheduleEchoClear(sessionId, inputActions) {
-  if (!sessionId) return () => {
-  };
-  let last = "";
-  let stopped = false;
-  const timers = [];
-  const setTimer = typeof window !== "undefined" && window.setTimeout ? (fn, ms) => window.setTimeout(fn, ms) : (fn, ms) => setTimeout(fn, ms);
-  const clearTimer = typeof window !== "undefined" && window.clearTimeout ? (id) => window.clearTimeout(id) : (id) => clearTimeout(id);
-  const tryClear = () => {
-    if (stopped || !last) return;
-    const current = String(liveDraft(sessionId, inputActions) || "").trim();
-    if (!current) {
-      stopped = true;
-      return;
-    }
-    if (current !== last) return;
-    fillComposer(inputActions, "");
-    hostSetDraft(sessionId, "");
-    clearStoredDraft(sessionId);
-    stopped = true;
-  };
-  apiJson("/dsh-purge/last-user?sessionId=" + encodeURIComponent(sessionId)).then((data) => {
-    if (stopped) return;
-    last = String(data?.text || "").trim();
-    if (!last || isPluginDraft(last)) return;
-    tryClear();
-    for (const ms of [0, 50, 180, 400]) timers.push(setTimer(tryClear, ms));
-  }).catch(() => {
-  });
-  return () => {
-    stopped = true;
-    for (const id of timers) {
-      try {
-        clearTimer(id);
-      } catch {
-      }
-    }
-  };
-}
-async function dropInheritedQueue(sessions, sessionId) {
-  if (!sessions || !sessionId) return;
-  const drop = async () => {
+  function peekDraft2(sessionId) {
+    if (!sessionId) return "";
+    if (pendingComposer.sessionId === sessionId && pendingComposer.text)
+      return pendingComposer.text;
     try {
-      const actx = typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
-      const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : void 0;
-      const queue = face?.getSnapshot?.()?.queue || [];
-      for (const item of queue) {
-        const id = item?.id || item?.itemId;
-        if (!id) continue;
+      return storage()?.getItem(draftKey + sessionId) || "";
+    } catch {
+      return "";
+    }
+  }
+  function clearStoredDraft2(sessionId) {
+    if (!sessionId) return;
+    if (pendingComposer.sessionId === sessionId)
+      pendingComposer = { sessionId: "", text: "", at: 0 };
+    try {
+      storage()?.removeItem(draftKey + sessionId);
+    } catch {
+    }
+    try {
+      storage()?.removeItem(armKey + sessionId);
+    } catch {
+    }
+  }
+  function armComposerFill2(sessionId, text) {
+    if (!sessionId || !text || isPluginDraft2(text)) return;
+    const at = Date.now();
+    armedFill = { sessionId, text, at };
+    writeDraft2(sessionId, text);
+    try {
+      storage()?.setItem(armKey + sessionId, String(at));
+    } catch {
+    }
+  }
+  function takeArmedFill2(sessionId) {
+    if (!sessionId) return "";
+    let text = "";
+    let at = 0;
+    if (armedFill.sessionId === sessionId && armedFill.text) {
+      text = armedFill.text;
+      at = armedFill.at;
+    } else {
+      text = peekDraft2(sessionId);
+      try {
+        at = Number(storage()?.getItem(armKey + sessionId) || 0);
+      } catch {
+        at = 0;
+      }
+    }
+    if (!text || !at || Date.now() - at > ARM_TTL_MS) {
+      if (text && (!at || Date.now() - at > ARM_TTL_MS))
+        clearStoredDraft2(sessionId);
+      return "";
+    }
+    clearStoredDraft2(sessionId);
+    armedFill = { sessionId: "", text: "", at: 0 };
+    return text;
+  }
+  function conversationFace2() {
+    if (conversation) return conversation;
+    if (host2?.conversation) return host2.conversation;
+    if (typeof host2?.get === "function") {
+      try {
+        return host2.get("conversation");
+      } catch {
+        return void 0;
+      }
+    }
+    return void 0;
+  }
+  function conversationInput2(sessionId) {
+    try {
+      const input = conversationFace2()?.input;
+      if (!input || !sessionId) return null;
+      if (typeof input.shell === "function") {
         try {
-          await face.updateQueue?.(id, { kind: "remove" });
+          return input.shell(sessionId);
         } catch {
         }
       }
+      const sessions = host2?.sessions;
+      const actx = typeof sessions?.scope === "function" ? sessions.scope(sessionId) : void 0;
+      if (typeof input.for === "function" && actx) return input.for(actx);
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  function liveDraft2(sessionId, inputActions) {
+    try {
+      const fromActions = inputActions?.state?.getSnapshot?.()?.draft;
+      if (typeof fromActions === "string") return fromActions;
     } catch {
     }
-  };
-  await drop();
-  if (typeof window !== "undefined" && window.setTimeout)
-    window.setTimeout(() => {
-      drop();
-    }, 80);
-}
-async function openRewoundSession(sessions, sessionId) {
-  if (!sessionId) return;
-  let lastError = null;
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    if (sessions && typeof sessions.refresh === "function" && !sessionKnown(sessions, sessionId)) {
-      try {
-        await sessions.refresh();
-      } catch (error) {
-        lastError = error;
-      }
+    try {
+      const draft = conversationInput2(sessionId)?.state?.getSnapshot?.()?.draft;
+      if (typeof draft === "string") return draft;
+    } catch {
     }
-    const known = sessionKnown(sessions, sessionId);
-    if (known || typeof sessions?.open === "function") {
-      try {
-        if (workspace && typeof workspace.openSession === "function") {
-          workspace.openSession(sessionId);
-        } else if (typeof sessions?.open === "function") {
-          sessions.open(sessionId);
-        } else {
-          throw new Error("\u6253\u4E0D\u5F00\u56DE\u9000\u540E\u7684\u4F1A\u8BDD");
-        }
-        const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
-        if (!workspace || selected === sessionId) {
-          await dropInheritedQueue(sessions, sessionId);
-          if (typeof window !== "undefined" && window.setTimeout)
-            window.setTimeout(() => {
-              dropInheritedQueue(sessions, sessionId);
-            }, 250);
-          return;
-        }
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    await waitMs(120);
+    return "";
   }
-  throw new Error(lastError && lastError.message || "\u56DE\u9000\u540E\u7684\u4F1A\u8BDD\u6CA1\u6709\u6253\u5F00");
+  function hostSetDraft2(sessionId, text) {
+    if (!sessionId) return false;
+    try {
+      const input = conversationInput2(sessionId);
+      if (input && typeof input.setDraft === "function") {
+        input.setDraft(text || "");
+        return true;
+      }
+    } catch {
+    }
+    return false;
+  }
+  function fillComposer2(inputActions, text) {
+    if (inputActions && typeof inputActions.setDraft === "function") {
+      try {
+        inputActions.setDraft(text || "");
+      } catch {
+      }
+    }
+  }
+  function scheduleComposerFill2(sessionId, text, inputActions) {
+    if (!sessionId || !text || isPluginDraft2(text)) return () => {
+    };
+    let stopped = false;
+    let filled = false;
+    const timers = [];
+    const setTimer = typeof window !== "undefined" && window.setTimeout ? (fn, ms) => window.setTimeout(fn, ms) : (fn, ms) => setTimeout(fn, ms);
+    const clearTimer = typeof window !== "undefined" && window.clearTimeout ? (id) => window.clearTimeout(id) : (id) => clearTimeout(id);
+    const tryFill = () => {
+      if (stopped || !allowed(sessionId)) return;
+      const current = liveDraft2(sessionId, inputActions);
+      if (filled && current !== text) {
+        stopped = true;
+        return;
+      }
+      if (current && current !== text) {
+        stopped = true;
+        return;
+      }
+      fillComposer2(inputActions, text);
+      hostSetDraft2(sessionId, text);
+      filled = true;
+    };
+    for (const ms of FILL_DELAYS) timers.push(setTimer(tryFill, ms));
+    return () => {
+      stopped = true;
+      for (const id of timers) {
+        try {
+          clearTimer(id);
+        } catch {
+        }
+      }
+    };
+  }
+  function scheduleEchoClear2(sessionId, inputActions) {
+    if (!sessionId) return () => {
+    };
+    let last = "";
+    let stopped = false;
+    const timers = [];
+    const setTimer = typeof window !== "undefined" && window.setTimeout ? (fn, ms) => window.setTimeout(fn, ms) : (fn, ms) => setTimeout(fn, ms);
+    const clearTimer = typeof window !== "undefined" && window.clearTimeout ? (id) => window.clearTimeout(id) : (id) => clearTimeout(id);
+    const tryClear = () => {
+      if (stopped || !last || !allowed(sessionId)) return;
+      const current = String(liveDraft2(sessionId, inputActions) || "").trim();
+      if (!current) {
+        stopped = true;
+        return;
+      }
+      if (current !== last) return;
+      fillComposer2(inputActions, "");
+      hostSetDraft2(sessionId, "");
+      clearStoredDraft2(sessionId);
+      stopped = true;
+    };
+    apiJson("/dsh-purge/last-user?sessionId=" + encodeURIComponent(sessionId)).then((data) => {
+      if (stopped || !allowed(sessionId)) return;
+      last = String(data?.text || "").trim();
+      if (!last || isPluginDraft2(last)) return;
+      tryClear();
+      for (const ms of [0, 50, 180, 400]) timers.push(setTimer(tryClear, ms));
+    }).catch(() => {
+    });
+    return () => {
+      stopped = true;
+      for (const id of timers) {
+        try {
+          clearTimer(id);
+        } catch {
+        }
+      }
+    };
+  }
+  async function dropInheritedQueue2(sessions, sessionId) {
+    if (!sessions || !sessionId) return;
+    const drop = async () => {
+      if (!allowed(sessionId)) return;
+      try {
+        const actx = typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
+        const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : void 0;
+        const queue = face?.getSnapshot?.()?.queue || [];
+        for (const item of queue) {
+          if (!allowed(sessionId)) return;
+          const id = item?.id || item?.itemId;
+          if (!id) continue;
+          try {
+            await face.updateQueue?.(id, { kind: "remove" });
+          } catch {
+          }
+        }
+      } catch {
+      }
+    };
+    await drop();
+    if (typeof window !== "undefined" && window.setTimeout)
+      window.setTimeout(() => {
+        drop();
+      }, 80);
+  }
+  async function openRewoundSession2(sessions, sessionId) {
+    if (!sessionId) return;
+    let lastError = null;
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      if (sessions && typeof sessions.refresh === "function" && !sessionKnown2(sessions, sessionId)) {
+        try {
+          await sessions.refresh();
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (!allowed(sessionId)) return;
+      const known = sessionKnown2(sessions, sessionId);
+      if (known || typeof sessions?.open === "function") {
+        try {
+          if (workspace && typeof workspace.openSession === "function") {
+            workspace.openSession(sessionId);
+          } else if (typeof sessions?.open === "function") {
+            sessions.open(sessionId);
+          } else {
+            throw new Error("\u6253\u4E0D\u5F00\u56DE\u9000\u540E\u7684\u4F1A\u8BDD");
+          }
+          const selected = workspace?.selection?.getSnapshot?.()?.sessionId;
+          if (!workspace || selected === sessionId) {
+            await dropInheritedQueue2(sessions, sessionId);
+            if (typeof window !== "undefined" && window.setTimeout)
+              window.setTimeout(() => {
+                dropInheritedQueue2(sessions, sessionId);
+              }, 250);
+            return;
+          }
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      await waitMs2(120);
+    }
+    throw new Error(lastError && lastError.message || "\u56DE\u9000\u540E\u7684\u4F1A\u8BDD\u6CA1\u6709\u6253\u5F00");
+  }
+  return {
+    bindRewindHost: bindRewindHost2,
+    rewindHost: rewindHost2,
+    hostSessions: hostSessions2,
+    rewindWorkspace: rewindWorkspace2,
+    getRewindSeenAt: getRewindSeenAt2,
+    noteRewindAt: noteRewindAt2,
+    rewindText: rewindText2,
+    currentSessionId: currentSessionId3,
+    sessionKnown: sessionKnown2,
+    waitMs: waitMs2,
+    isPluginDraft: isPluginDraft2,
+    writeDraft: writeDraft2,
+    peekDraft: peekDraft2,
+    clearStoredDraft: clearStoredDraft2,
+    armComposerFill: armComposerFill2,
+    takeArmedFill: takeArmedFill2,
+    conversationFace: conversationFace2,
+    conversationInput: conversationInput2,
+    liveDraft: liveDraft2,
+    hostSetDraft: hostSetDraft2,
+    fillComposer: fillComposer2,
+    scheduleComposerFill: scheduleComposerFill2,
+    scheduleEchoClear: scheduleEchoClear2,
+    dropInheritedQueue: dropInheritedQueue2,
+    openRewoundSession: openRewoundSession2
+  };
+}
+var legacyDrafts = createRewindDraft();
+var {
+  bindRewindHost,
+  rewindHost,
+  hostSessions,
+  rewindWorkspace,
+  getRewindSeenAt,
+  noteRewindAt,
+  rewindText,
+  currentSessionId: currentSessionId2,
+  sessionKnown,
+  waitMs,
+  isPluginDraft,
+  writeDraft,
+  peekDraft,
+  clearStoredDraft,
+  armComposerFill,
+  takeArmedFill,
+  conversationFace,
+  conversationInput,
+  liveDraft,
+  hostSetDraft,
+  fillComposer,
+  scheduleComposerFill,
+  scheduleEchoClear,
+  dropInheritedQueue,
+  openRewoundSession
+} = legacyDrafts;
+
+// src/state/redteam-mode.js
+function isRedteamPresetId(value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  if (text === "redteam") return true;
+  if (/^red[\s_-]*team$/i.test(text)) return true;
+  const label = text.replace(/不是红队/g, "").replace(/非红队/g, "");
+  if (/红队/.test(label)) return true;
+  return false;
+}
+function readSessionAgentPreset(sess) {
+  if (!sess || typeof sess !== "object") return "";
+  try {
+    const pv = sess.projectionValues;
+    if (pv && typeof pv.agentPreset === "string") return pv.agentPreset;
+  } catch {
+  }
+  try {
+    if (typeof sess.agentPreset === "string") return sess.agentPreset;
+  } catch {
+  }
+  try {
+    const header = sess.header;
+    if (header && typeof header.agentPreset === "string")
+      return header.agentPreset;
+  } catch {
+  }
+  return "";
+}
+function isRedteamModeActive({ currentSessionId: currentSessionId3, hostSessions: hostSessions2 } = legacyDrafts, strict = false) {
+  try {
+    const sessions = hostSessions2();
+    const sid = currentSessionId3(sessions);
+    if (sid && sessions) {
+      try {
+        const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+        const sess = snap && snap.byId ? snap.byId[sid] : null;
+        if (strict) return readSessionAgentPreset(sess) === "redteam";
+        if (isRedteamPresetId(readSessionAgentPreset(sess))) return true;
+      } catch {
+      }
+      try {
+        const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : void 0;
+        const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : void 0;
+        const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
+        if (isRedteamPresetId(readSessionAgentPreset(faceSnap))) return true;
+      } catch {
+      }
+    }
+  } catch {
+  }
+  if (strict || typeof document === "undefined" || !document.querySelector)
+    return false;
+  try {
+    const semantic = document.querySelector(
+      "[data-agent-preset='redteam'], [data-preset-id='redteam'], [data-mode='redteam']"
+    );
+    if (semantic) return true;
+    const nodes = document.querySelectorAll(
+      "[class*='seat' i][class*='label' i], [class*='seatLabel' i], button[class*='seat' i], [role='button'][class*='seat' i]"
+    );
+    for (const el of nodes) {
+      const text = String(el.textContent || "").replace(/\s+/g, " ").trim();
+      if (/红队模式/.test(text) || /^RedTeam\b/i.test(text)) return true;
+    }
+  } catch {
+  }
+  try {
+    const labels = document.querySelectorAll(
+      "[class*='label' i][class*='preset' i], [class*='presetLabel' i], [title*='\u7EA2\u961F'], [title*='RedTeam']"
+    );
+    for (const el of labels) {
+      const text = String(el.textContent || "").trim();
+      if (/红队模式/.test(text) || /^RedTeam\b/i.test(text)) return true;
+      if (isRedteamPresetId(text)) return true;
+    }
+  } catch {
+  }
+  return false;
+}
+function looksLikeSendControl(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const btn = el.closest("button, [role='button']");
+  if (!btn) return false;
+  if (btn.closest(".dshp-dock, .dshp-auth-mask, .rt-dock, .dshp-env-gate"))
+    return false;
+  const label = [
+    btn.getAttribute("aria-label"),
+    btn.getAttribute("title"),
+    btn.getAttribute("data-testid"),
+    btn.textContent
+  ].filter(Boolean).join(" ");
+  if (/停止|Stop/i.test(label) && !/发送|Send/i.test(label)) return false;
+  if (/发送|Submit|Send(?!\s*feedback)/i.test(label)) return true;
+  try {
+    const card = btn.closest("[data-composer-card], [data-composer-seat]");
+    if (card) {
+      const cls = String(btn.className || "");
+      if (/primary/i.test(cls) && btn.querySelector("svg")) return true;
+    }
+  } catch {
+  }
+  if (btn.type === "submit") {
+    const form = btn.closest("form");
+    if (form && form.querySelector("textarea, [contenteditable='true']"))
+      return true;
+  }
+  return false;
+}
+
+// src/state/runtime-lifecycle.js
+function createRuntime(initial = {}) {
+  let active = true;
+  let scope = initial;
+  const namespace = initial.draft_namespace;
+  function update(value) {
+    if (!value || namespace && namespace !== value.draft_namespace) {
+      active = false;
+      return;
+    }
+    active = value.enabled !== false && !value.paused && !value.resume_restart_required;
+    if (value.preset_mode !== void 0) scope = value;
+  }
+  function limited() {
+    return scope.runtime_only || ![void 0, "all", "exclude"].includes(scope.preset_mode);
+  }
+  function allowed(sessionId) {
+    if (!active) return false;
+    if (!limited()) return true;
+    if (!sessionId || scope.preset_mode !== "allowlist") return false;
+    try {
+      const row = drafts.hostSessions()?.list?.getSnapshot()?.byId?.[sessionId];
+      const id = readSessionAgentPreset(row);
+      return !!id && Array.isArray(scope.include_presets) && scope.include_presets.includes(id);
+    } catch {
+      return false;
+    }
+  }
+  const drafts = createRewindDraft(allowed, namespace);
+  update(initial);
+  return {
+    drafts,
+    allowed,
+    limited,
+    active: () => active,
+    update,
+    suspend: () => {
+      active = false;
+    }
+  };
 }
 
 // src/components/rewind.js
-function RewindDraftSync({ sessionId: slotSession, inputActions }) {
-  const sessionId = slotSession || currentSessionId2(hostSessions());
+function RewindDraftSync({
+  sessionId: slotSession,
+  inputActions,
+  runtime
+}) {
+  const {
+    currentSessionId: currentSessionId3,
+    hostSessions: hostSessions2,
+    takeArmedFill: takeArmedFill2,
+    scheduleComposerFill: scheduleComposerFill2,
+    scheduleEchoClear: scheduleEchoClear2
+  } = runtime?.drafts || legacyDrafts;
+  const sessionId = slotSession || currentSessionId3(hostSessions2());
   useEffect(() => {
-    if (!sessionId) return;
-    const armed = takeArmedFill(sessionId);
+    if (!sessionId || runtime && !runtime.allowed(sessionId)) return;
+    const armed = takeArmedFill2(sessionId);
     if (armed) {
-      scheduleComposerFill(sessionId, armed, inputActions);
-      return;
+      return scheduleComposerFill2(sessionId, armed, inputActions);
     }
-    scheduleEchoClear(sessionId, inputActions);
-  }, [sessionId, inputActions]);
+    return scheduleEchoClear2(sessionId, inputActions);
+  }, [sessionId, inputActions, runtime]);
   return null;
 }
-function installRewindWatch(ctx) {
-  const sessions = ctx && ctx.sessions || hostSessions();
+function installRewindWatch(ctx, runtime) {
+  const {
+    armComposerFill: armComposerFill2,
+    currentSessionId: currentSessionId3,
+    getRewindSeenAt: getRewindSeenAt2,
+    hostSessions: hostSessions2,
+    isPluginDraft: isPluginDraft2,
+    noteRewindAt: noteRewindAt2,
+    openRewoundSession: openRewoundSession2,
+    scheduleComposerFill: scheduleComposerFill2
+  } = runtime?.drafts || legacyDrafts;
+  const sessions = ctx && ctx.sessions || hostSessions2();
   if (!sessions) return () => {
   };
-  const tick = async () => {
+  let stopped = false;
+  let inFlight = false;
+  let pausedByHost = false;
+  const hidden = () => typeof document !== "undefined" && document.hidden === true;
+  const tick = async (resume = false) => {
+    if (stopped || inFlight || hidden() || pausedByHost && !resume) return;
+    inFlight = true;
     try {
+      if (pausedByHost) {
+        const state = await apiJson("/dsh-purge/lifecycle");
+        if (stopped || hidden() || !state?.ok) return;
+        runtime?.update(state);
+        pausedByHost = state.paused || state.resume_restart_required || state.enabled === false;
+        if (pausedByHost) return;
+      }
       const data = await apiJson("/dsh-purge/rewind");
-      if (!data || !data.sessionId || !data.at || data.at <= getRewindSeenAt())
+      if (stopped || hidden()) return;
+      runtime?.update(data);
+      if (data?.enabled === false || runtime && !runtime.active()) {
+        pausedByHost = true;
         return;
-      noteRewindAt(data.at);
-      const current = currentSessionId2(sessions);
+      }
+      if (!data || !data.sessionId || !data.at || data.at <= getRewindSeenAt2())
+        return;
+      if (runtime && (!runtime.allowed(data.sessionId) || !runtime.allowed(data.parentId)))
+        return;
+      noteRewindAt2(data.at);
+      const current = currentSessionId3(sessions);
       if (current && current !== data.parentId) return;
-      const text = isPluginDraft(data.text) ? "" : data.text || "";
-      armComposerFill(data.sessionId, text);
-      scheduleComposerFill(data.sessionId, text);
-      await openRewoundSession(sessions, data.sessionId);
-      scheduleComposerFill(data.sessionId, text);
-    } catch {
+      const text = isPluginDraft2(data.text) ? "" : data.text || "";
+      armComposerFill2(data.sessionId, text);
+      scheduleComposerFill2(data.sessionId, text);
+      await openRewoundSession2(sessions, data.sessionId);
+      if (stopped || hidden() || runtime && !runtime.allowed(data.sessionId))
+        return;
+      scheduleComposerFill2(data.sessionId, text);
+    } catch (error) {
+      if (error?.status === 409) {
+        pausedByHost = true;
+        runtime?.suspend();
+      }
+    } finally {
+      inFlight = false;
     }
   };
   const timer = typeof window !== "undefined" && window.setInterval ? window.setInterval(tick, 1200) : null;
+  let onVisibility = null;
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    onVisibility = () => {
+      if (stopped || hidden()) return;
+      tick(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+  }
   return () => {
+    stopped = true;
     if (timer && typeof window !== "undefined" && window.clearInterval)
       window.clearInterval(timer);
+    if (onVisibility && typeof document !== "undefined" && typeof document.removeEventListener === "function")
+      document.removeEventListener("visibilitychange", onVisibility);
   };
 }
-function installRewindDraftSync(ctx) {
-  bindRewindHost(ctx);
+function installRewindDraftSync(ctx, runtime) {
+  runtime.drafts.bindRewindHost(ctx);
   ctx.slots.inject(
     "conversation.input.right",
     () => ctx.slots.register(
@@ -16985,12 +17277,12 @@ function installRewindDraftSync(ctx) {
         name: "conversation.input.right",
         id: "dsh-purge-draft-sync",
         order: 20,
-        inject: (sessionId) => ({ sessionId })
+        inject: (sessionId) => ({ sessionId, runtime })
       },
       RewindDraftSync
     )
   );
-  ctx.effect(() => installRewindWatch(ctx), "dsh-purge: rewind watch");
+  ctx.effect(() => installRewindWatch(ctx, runtime), "dsh-purge: rewind watch");
 }
 
 // src/components/welcome.js
@@ -17116,114 +17408,6 @@ function WelcomeNotice(props = {}) {
   return node;
 }
 
-// src/state/redteam-mode.js
-function isRedteamPresetId(value) {
-  const text = String(value || "").trim();
-  if (!text) return false;
-  if (text === "redteam") return true;
-  if (/^red[\s_-]*team$/i.test(text)) return true;
-  const label = text.replace(/不是红队/g, "").replace(/非红队/g, "");
-  if (/红队/.test(label)) return true;
-  return false;
-}
-function readSessionAgentPreset(sess) {
-  if (!sess || typeof sess !== "object") return "";
-  try {
-    const pv = sess.projectionValues;
-    if (pv && typeof pv.agentPreset === "string") return pv.agentPreset;
-  } catch {
-  }
-  try {
-    if (typeof sess.agentPreset === "string") return sess.agentPreset;
-  } catch {
-  }
-  try {
-    const header = sess.header;
-    if (header && typeof header.agentPreset === "string")
-      return header.agentPreset;
-  } catch {
-  }
-  return "";
-}
-function isRedteamModeActive() {
-  try {
-    const sessions = hostSessions();
-    const sid = currentSessionId2(sessions);
-    if (sid && sessions) {
-      try {
-        const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-        const sess = snap && snap.byId ? snap.byId[sid] : null;
-        if (isRedteamPresetId(readSessionAgentPreset(sess))) return true;
-      } catch {
-      }
-      try {
-        const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : void 0;
-        const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : void 0;
-        const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
-        if (isRedteamPresetId(readSessionAgentPreset(faceSnap))) return true;
-      } catch {
-      }
-    }
-  } catch {
-  }
-  if (typeof document === "undefined" || !document.querySelector) return false;
-  try {
-    const semantic = document.querySelector(
-      "[data-agent-preset='redteam'], [data-preset-id='redteam'], [data-mode='redteam']"
-    );
-    if (semantic) return true;
-    const nodes = document.querySelectorAll(
-      "[class*='seat' i][class*='label' i], [class*='seatLabel' i], button[class*='seat' i], [role='button'][class*='seat' i]"
-    );
-    for (const el of nodes) {
-      const text = String(el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/红队模式/.test(text) || /^RedTeam\b/i.test(text)) return true;
-    }
-  } catch {
-  }
-  try {
-    const labels = document.querySelectorAll(
-      "[class*='label' i][class*='preset' i], [class*='presetLabel' i], [title*='\u7EA2\u961F'], [title*='RedTeam']"
-    );
-    for (const el of labels) {
-      const text = String(el.textContent || "").trim();
-      if (/红队模式/.test(text) || /^RedTeam\b/i.test(text)) return true;
-      if (isRedteamPresetId(text)) return true;
-    }
-  } catch {
-  }
-  return false;
-}
-function looksLikeSendControl(el) {
-  if (!el || el.nodeType !== 1) return false;
-  const btn = el.closest("button, [role='button']");
-  if (!btn) return false;
-  if (btn.closest(".dshp-dock, .dshp-auth-mask, .rt-dock, .dshp-env-gate"))
-    return false;
-  const label = [
-    btn.getAttribute("aria-label"),
-    btn.getAttribute("title"),
-    btn.getAttribute("data-testid"),
-    btn.textContent
-  ].filter(Boolean).join(" ");
-  if (/停止|Stop/i.test(label) && !/发送|Send/i.test(label)) return false;
-  if (/发送|Submit|Send(?!\s*feedback)/i.test(label)) return true;
-  try {
-    const card = btn.closest("[data-composer-card], [data-composer-seat]");
-    if (card) {
-      const cls = String(btn.className || "");
-      if (/primary/i.test(cls) && btn.querySelector("svg")) return true;
-    }
-  } catch {
-  }
-  if (btn.type === "submit") {
-    const form = btn.closest("form");
-    if (form && form.querySelector("textarea, [contenteditable='true']"))
-      return true;
-  }
-  return false;
-}
-
 // src/components/env-gate.js
 function fetchEnvAdaptStatus() {
   return fetch(apiUrl("/redteam/api"), {
@@ -17258,7 +17442,14 @@ function EnvironmentDialog({ title, onDismiss, children }) {
     )
   );
 }
-function EnvAdaptSendGate() {
+function EnvAdaptSendGate({ runtime } = {}) {
+  const drafts = runtime?.drafts || legacyDrafts;
+  const { conversationInput: conversationInput2, currentSessionId: currentSessionId3, hostSessions: hostSessions2 } = drafts;
+  const gateActive = useCallback(() => {
+    if (runtime && !runtime.allowed(currentSessionId3(hostSessions2())))
+      return false;
+    return isRedteamModeActive(drafts, runtime?.limited());
+  }, [runtime, drafts]);
   const t = useT();
   const [open, setOpen] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
@@ -17288,7 +17479,7 @@ function EnvAdaptSendGate() {
     return true;
   }, [refresh]);
   const mustBlockSubmit = useCallback(() => {
-    if (!isRedteamModeActive()) return false;
+    if (!gateActive()) return false;
     const cached = cacheRef.current;
     if (!cached.at || Date.now() - cached.at > 2500) {
       refresh().catch(() => {
@@ -17297,35 +17488,76 @@ function EnvAdaptSendGate() {
     if (cached.ready) return false;
     blockAndOpen();
     return true;
-  }, [blockAndOpen, refresh]);
+  }, [blockAndOpen, refresh, gateActive]);
   useEffect(() => {
     const patched = /* @__PURE__ */ new WeakMap();
-    const patchedShells = [];
+    let currentShell = null;
+    const restore = (shell) => {
+      const info = shell && patched.get(shell);
+      if (!info) return;
+      patched.delete(shell);
+      try {
+        if (shell.submit === info.wrapper) shell.submit = info.origSubmit;
+      } catch {
+      }
+      if (info.queue && shell.actions?.submit === info.queue) {
+        try {
+          if (info.hadSubmit) shell.actions.submit = info.origActionsSubmit;
+          else delete shell.actions.submit;
+        } catch {
+        }
+      }
+    };
+    const release = () => {
+      restore(currentShell);
+      currentShell = null;
+    };
     const patchShell = (shell) => {
       if (!shell || patched.has(shell)) return;
       if (typeof shell.submit !== "function") return;
       const origSubmit = shell.submit;
-      const origActionsSubmit = shell.actions && typeof shell.actions.submit === "function" ? shell.actions.submit : null;
-      patched.set(shell, { origSubmit, origActionsSubmit });
-      patchedShells.push(shell);
+      const info = {
+        origSubmit,
+        origActionsSubmit: shell.actions?.submit,
+        hadSubmit: !!shell.actions && Object.hasOwn(shell.actions, "submit")
+      };
       const bound2 = origSubmit.bind(shell);
-      shell.submit = function gatedSubmit(mode) {
+      info.wrapper = function gatedSubmit(...args) {
         try {
-          if (mustBlockSubmit()) return;
+          if (currentShell === shell && conversationInput2(currentSessionId3(hostSessions2())) === shell && mustBlockSubmit())
+            return;
         } catch {
         }
-        return bound2(mode);
+        return bound2(...args);
       };
+      shell.submit = info.wrapper;
+      patched.set(shell, info);
+      currentShell = shell;
       if (shell.actions && typeof shell.actions === "object") {
-        shell.actions.submit = () => shell.submit("queue");
+        info.queue = () => shell.submit("queue");
+        shell.actions.submit = info.queue;
       }
     };
     const tick = () => {
       try {
-        const sessions = hostSessions();
-        const sid = currentSessionId2(sessions);
-        if (!sid) return;
-        patchShell(conversationInput(sid));
+        if (!gateActive()) {
+          release();
+          return;
+        }
+        const sessions = hostSessions2();
+        const sid = currentSessionId3(sessions);
+        if (!sid) {
+          release();
+          return;
+        }
+        const shell = conversationInput2(sid);
+        if (!shell) {
+          release();
+          return;
+        }
+        if (shell === currentShell) return;
+        release();
+        patchShell(shell);
       } catch {
       }
     };
@@ -17334,29 +17566,18 @@ function EnvAdaptSendGate() {
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
-      for (const shell of patchedShells) {
-        const info = patched.get(shell);
-        if (!info) continue;
-        try {
-          shell.submit = info.origSubmit;
-        } catch {
-        }
-        if (info.origActionsSubmit && shell.actions) {
-          try {
-            shell.actions.submit = info.origActionsSubmit;
-          } catch {
-          }
-        }
-      }
-      patchedShells.length = 0;
+      release();
     };
-  }, [mustBlockSubmit]);
+  }, [mustBlockSubmit, gateActive]);
   useEffect(() => {
     let alive = true;
     const tick = () => {
       if (!alive) return;
       try {
-        if (!isRedteamModeActive()) return;
+        if (!gateActive()) {
+          setOpen(false);
+          return;
+        }
       } catch {
         return;
       }
@@ -17369,7 +17590,7 @@ function EnvAdaptSendGate() {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
     };
-  }, [refresh]);
+  }, [refresh, gateActive]);
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
       return void 0;
@@ -17571,7 +17792,7 @@ function DetailSettings({ view } = {}) {
     return h("span", null, "Purge \xB7 1.8.24");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
-function PanelOverlays() {
+function PanelOverlays({ runtime } = {}) {
   const st = useDock();
   const compact = useCompactNotice();
   return h(
@@ -17581,7 +17802,7 @@ function PanelOverlays() {
     compact ? null : h(WelcomeNotice, {
       repo: true ? "https://github.com/kingcharleslzy-ai/dsh-purge" : void 0
     }),
-    h(EnvAdaptSendGate),
+    h(EnvAdaptSendGate, { runtime }),
     h(CompactionGuardNotice),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null
   );
@@ -17595,8 +17816,9 @@ function apply(ctx) {
     ctx.effect(() => {
       let alive = true;
       apiJson("/dsh-purge/lifecycle").then((result) => {
-        if (alive && result?.ok && !result.paused && !result.resume_restart_required)
-          installRuntime(ctx);
+        if (!alive) return;
+        if (result?.ok && result.enabled !== false && !result.paused && !result.resume_restart_required)
+          installRuntime(ctx, result);
       }).catch((error) => {
         if (alive && error.status === 404) installRuntime(ctx);
       });
@@ -17652,21 +17874,23 @@ function apply(ctx) {
     )
   );
 }
-function installRuntime(ctx) {
-  ctx.inject(["sessions", "uiWorkspace"], (host3) => {
-    host3.effect(() => bindSessionContext(host3), "panel session context");
+function installRuntime(ctx, initial) {
+  const runtime = createRuntime(initial);
+  ctx.effect(() => runtime.suspend, "panel runtime");
+  ctx.inject(["sessions", "uiWorkspace"], (host2) => {
+    host2.effect(() => bindSessionContext(host2), "panel session context");
   });
   ctx.inject(
     ["remote", "remote.agentPresets"],
-    (host3) => host3.effect(
-      () => bindPresetMenu(document, () => host3.remote.agentPresets.list()),
+    (host2) => host2.effect(
+      () => bindPresetMenu(document, () => host2.remote.agentPresets.list()),
       "preset menu aliases"
     )
   );
   ctx.effect(startGrantSync, "panel grant sync");
   ctx.inject(
     ["sessions", "uiWorkspace", "conversation"],
-    (host3) => installRewindDraftSync(host3)
+    (host2) => installRewindDraftSync(host2, runtime)
   );
   ctx.slots.inject(
     "shell.overlay",
@@ -17674,7 +17898,8 @@ function installRuntime(ctx) {
       {
         name: "shell.overlay",
         id: "dsh-purge-panel-overlays",
-        order: 60
+        order: 60,
+        inject: () => ({ runtime })
       },
       PanelOverlays
     )

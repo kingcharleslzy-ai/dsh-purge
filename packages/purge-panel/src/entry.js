@@ -14,6 +14,7 @@ import sidebarGlyph from "./assets/sidebar-glyph.png";
 import { bindSessionContext } from "./state/session-context.js";
 import { bindPresetMenu } from "./state/preset-menu.js";
 import { installLegacyVisibility } from "./state/legacy-visibility.js";
+import { createRuntime } from "./state/runtime-lifecycle.js";
 import { installRewindDraftSync } from "./components/rewind.js";
 import { WelcomeNotice } from "./components/welcome.js";
 import { EnvAdaptSendGate } from "./components/env-gate.js";
@@ -96,7 +97,7 @@ function DetailSettings({ view } = {}) {
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 
-export function PanelOverlays() {
+export function PanelOverlays({ runtime } = {}) {
   const st = useDock();
   const compact = useCompactNotice();
   return h(
@@ -110,7 +111,7 @@ export function PanelOverlays() {
             ? "https://github.com/kingcharleslzy-ai/dsh-purge"
             : undefined,
         }),
-    h(EnvAdaptSendGate),
+    h(EnvAdaptSendGate, { runtime }),
     h(CompactionGuardNotice),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null,
   );
@@ -126,13 +127,14 @@ export function apply(ctx) {
       let alive = true;
       apiJson("/dsh-purge/lifecycle")
         .then((result) => {
+          if (!alive) return;
           if (
-            alive &&
             result?.ok &&
+            result.enabled !== false &&
             !result.paused &&
             !result.resume_restart_required
           )
-            installRuntime(ctx);
+            installRuntime(ctx, result);
         })
         .catch((error) => {
           // An older backend does not have a lifecycle endpoint.
@@ -188,7 +190,9 @@ export function apply(ctx) {
   );
 }
 
-function installRuntime(ctx) {
+function installRuntime(ctx, initial) {
+  const runtime = createRuntime(initial);
+  ctx.effect(() => runtime.suspend, "panel runtime");
   ctx.inject(["sessions", "uiWorkspace"], (host) => {
     host.effect(() => bindSessionContext(host), "panel session context");
   });
@@ -201,7 +205,7 @@ function installRuntime(ctx) {
   ctx.effect(startGrantSync, "panel grant sync");
   // Legacy API callers can still restore a composer draft. This slot renders nothing.
   ctx.inject(["sessions", "uiWorkspace", "conversation"], (host) =>
-    installRewindDraftSync(host),
+    installRewindDraftSync(host, runtime),
   );
   ctx.slots.inject("shell.overlay", () =>
     ctx.slots.register(
@@ -209,6 +213,7 @@ function installRuntime(ctx) {
         name: "shell.overlay",
         id: "dsh-purge-panel-overlays",
         order: 60,
+        inject: () => ({ runtime }),
       },
       PanelOverlays,
     ),

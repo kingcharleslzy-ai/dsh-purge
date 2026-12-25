@@ -12,11 +12,7 @@ import {
 } from "../shared/react.js";
 import { useT } from "../shared/locale.js";
 import { readDrillAuth, requestDrillEnv } from "../state/dock.js";
-import {
-  conversationInput,
-  currentSessionId,
-  hostSessions,
-} from "../state/rewind-draft.js";
+import { legacyDrafts } from "../state/rewind-draft.js";
 import {
   isRedteamModeActive,
   looksLikeSendControl,
@@ -68,7 +64,14 @@ export function EnvironmentDialog({ title, onDismiss, children }) {
 }
 
 /** 红队发送前门禁：未就绪 → 授权并打开环境适配；可确认跳过。 */
-export function EnvAdaptSendGate() {
+export function EnvAdaptSendGate({ runtime } = {}) {
+  const drafts = runtime?.drafts || legacyDrafts;
+  const { conversationInput, currentSessionId, hostSessions } = drafts;
+  const gateActive = useCallback(() => {
+    if (runtime && !runtime.allowed(currentSessionId(hostSessions())))
+      return false;
+    return isRedteamModeActive(drafts, runtime?.limited());
+  }, [runtime, drafts]);
   const t = useT();
   const [open, setOpen] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
@@ -103,7 +106,7 @@ export function EnvAdaptSendGate() {
   }, [refresh]);
 
   const mustBlockSubmit = useCallback(() => {
-    if (!isRedteamModeActive()) return false;
+    if (!gateActive()) return false;
     const cached = cacheRef.current;
     /* cache 过期时触发异步刷新;本次调用按最后一次 cache 判断,未知保守 block */
     if (!cached.at || Date.now() - cached.at > 2500) {
@@ -112,42 +115,88 @@ export function EnvAdaptSendGate() {
     if (cached.ready) return false;
     blockAndOpen();
     return true;
-  }, [blockAndOpen, refresh]);
+  }, [blockAndOpen, refresh, gateActive]);
 
   /* 挂住宿主 SessionInputShell.submit —— 比点按钮启发式可靠。
    * patch 必须可逆:存 origSubmit 到 WeakMap,unmount / 依赖变更时恢复。 */
   useEffect(() => {
     const patched = new WeakMap();
-    const patchedShells = [];
+    let currentShell = null;
+    const restore = (shell) => {
+      const info = shell && patched.get(shell);
+      if (!info) return;
+      patched.delete(shell);
+      try {
+        if (shell.submit === info.wrapper) shell.submit = info.origSubmit;
+      } catch {
+        /* ignore */
+      }
+      if (info.queue && shell.actions?.submit === info.queue) {
+        try {
+          if (info.hadSubmit) shell.actions.submit = info.origActionsSubmit;
+          else delete shell.actions.submit;
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+    const release = () => {
+      restore(currentShell);
+      currentShell = null;
+    };
     const patchShell = (shell) => {
       if (!shell || patched.has(shell)) return;
       if (typeof shell.submit !== "function") return;
       const origSubmit = shell.submit;
-      const origActionsSubmit =
-        shell.actions && typeof shell.actions.submit === "function"
-          ? shell.actions.submit
-          : null;
-      patched.set(shell, { origSubmit, origActionsSubmit });
-      patchedShells.push(shell);
+      const info = {
+        origSubmit,
+        origActionsSubmit: shell.actions?.submit,
+        hadSubmit: !!shell.actions && Object.hasOwn(shell.actions, "submit"),
+      };
       const bound = origSubmit.bind(shell);
-      shell.submit = function gatedSubmit(mode) {
+      info.wrapper = function gatedSubmit(...args) {
         try {
-          if (mustBlockSubmit()) return;
+          if (
+            currentShell === shell &&
+            conversationInput(currentSessionId(hostSessions())) === shell &&
+            mustBlockSubmit()
+          )
+            return;
         } catch {
           /* 门禁异常时不吞掉发送 */
         }
-        return bound(mode);
+        return bound(...args);
       };
+      shell.submit = info.wrapper;
+      patched.set(shell, info);
+      currentShell = shell;
       if (shell.actions && typeof shell.actions === "object") {
-        shell.actions.submit = () => shell.submit("queue");
+        info.queue = () => shell.submit("queue");
+        shell.actions.submit = info.queue;
       }
     };
     const tick = () => {
       try {
+        if (!gateActive()) {
+          release();
+          return;
+        }
         const sessions = hostSessions();
         const sid = currentSessionId(sessions);
-        if (!sid) return;
-        patchShell(conversationInput(sid));
+        if (!sid) {
+          release();
+          return;
+        }
+        const shell = conversationInput(sid);
+        if (!shell) {
+          release();
+          return;
+        }
+        // Keep only the current session shell patched; switching sessions or
+        // pausing restores the previous one instead of retaining every shell.
+        if (shell === currentShell) return;
+        release();
+        patchShell(shell);
       } catch {
         /* ignore */
       }
@@ -160,32 +209,19 @@ export function EnvAdaptSendGate() {
     return () => {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
-      for (const shell of patchedShells) {
-        const info = patched.get(shell);
-        if (!info) continue;
-        try {
-          shell.submit = info.origSubmit;
-        } catch {
-          /* ignore */
-        }
-        if (info.origActionsSubmit && shell.actions) {
-          try {
-            shell.actions.submit = info.origActionsSubmit;
-          } catch {
-            /* ignore */
-          }
-        }
-      }
-      patchedShells.length = 0;
+      release();
     };
-  }, [mustBlockSubmit]);
+  }, [mustBlockSubmit, gateActive]);
 
   useEffect(() => {
     let alive = true;
     const tick = () => {
       if (!alive) return;
       try {
-        if (!isRedteamModeActive()) return;
+        if (!gateActive()) {
+          setOpen(false);
+          return;
+        }
       } catch {
         return;
       }
@@ -201,7 +237,7 @@ export function EnvAdaptSendGate() {
       if (iv && typeof window !== "undefined" && window.clearInterval)
         window.clearInterval(iv);
     };
-  }, [refresh]);
+  }, [refresh, gateActive]);
 
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener)
