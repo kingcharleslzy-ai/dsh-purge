@@ -9557,12 +9557,12 @@ var panelZh = {
   "diagnostic.mode": "mode \u53EA\u80FD\u662F {modes}",
   "diagnostic.setting": "\u4E0D\u652F\u6301\u8BE5\u538B\u7F29\u8BBE\u7F6E",
   "diagnostic.paused": "Purge \u5DF2\u6682\u505C\uFF0C\u8BF7\u5728\u9762\u677F\u67E5\u770B\u72B6\u6001\u3002",
-  "diagnostic.mixed": "\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u4E0D\u4E00\u81F4\uFF08agent-loop \u4E0E system-prompt \u4E0D\u540C\u7248\uFF09\uFF1A\u4ECD\u6309\u8865\u4E01\u8868\u5199\u5165\uFF0C\u9010\u6761\u72B6\u6001\u4E3A\u51C6\uFF1B\u5EFA\u8BAE\u4FEE\u597D\u5B89\u88C5\u3002",
-  "diagnostic.missing": "\u672A\u5B9A\u4F4D\u5230\u5BBF\u4E3B\u76EE\u5F55\u3002\u8BF7\u5728\u8BCA\u65AD\u4E2D\u6838\u5BF9\u684C\u9762\u53D1\u884C\u65B9\u5F0F\u3001\u8FD0\u884C\u5165\u53E3\u548C profile\u3002Tauri \u6258\u7BA1\u6838\u5FC3\u4E0E Electron \u5F52\u6863\u4F7F\u7528\u4E0D\u540C\u5E03\u5C40\u3002",
+  "diagnostic.mixed": "agent-loop \u548C system-prompt \u7248\u672C\u4E0D\u4E00\u81F4\u3002\u5EFA\u8BAE\u5148\u4FEE\u590D DSH \u5B89\u88C5\uFF0C\u518D\u70B9\u300C\u5E94\u7528\u300D\u3002",
+  "diagnostic.missing": "\u627E\u4E0D\u5230 DSH \u5B89\u88C5\u76EE\u5F55\u3002\u8BF7\u5728\u300C\u5BBF\u4E3B\u8BCA\u65AD\u300D\u6838\u5BF9\u542F\u52A8\u8DEF\u5F84\u548C\u5F53\u524D\u914D\u7F6E\u76EE\u5F55\u3002",
   "diagnostic.unknown": "\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u672A\u6838\u5B9E\u3002\u8BF7\u67E5\u770B agent-loop \u4E0E system-prompt \u7684\u9010\u9879\u7248\u672C\u3002",
   "diagnostic.qualified": "DSH {version}\uFF1A\u9010\u6761\u8865\u4E01\u951A\u70B9\u5DF2\u56DE\u5F52\u9A8C\u8BC1\uFF0C\u53EF\u76F4\u63A5\u5E94\u7528\uFF1B\u5199\u5165\u524D\u81EA\u52A8\u5907\u4EFD\u3002",
-  "diagnostic.kernel": "DSH {version} \u5185\u6838\u7248\u672C\u5DF2\u9010\u6761\u56DE\u5F52\uFF1B\u4F46 {family} \u5BBF\u4E3B\u5BB6\u65CF\u7684\u6574\u4F53\u5B89\u88C5\u4E0E\u6362\u5305\u8DEF\u5F84\u5C1A\u672A\u9A8C\u8BC1\uFF0C\u4E0D\u4F5C\u4E3A\u5DF2\u56DE\u5F52\u7248\u672C\u62A5\u544A\u3002\u4ECD\u53EF\u5E94\u7528\uFF0C\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u7ED3\u679C\u4EE5\u9010\u6761\u8BCA\u65AD\u4E3A\u51C6\u3002",
-  "diagnostic.untested": "DSH {version} \u672A\u5728\u5DF2\u9A8C\u8BC1\u6E05\u5355\u5185\uFF1A\u4ECD\u53EF\u5E94\u7528\uFF0C\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u5E94\u7528\u540E\u8BF7\u770B\u9010\u6761\u8BCA\u65AD\u786E\u8BA4\u951A\u70B9\u662F\u5426\u6F02\u79FB\u3002",
+  "diagnostic.kernel": "DSH {version} \u5185\u6838\u7248\u672C\u5DF2\u9010\u6761\u56DE\u5F52\u3002{family} \u7684\u5B89\u88C5\u548C\u6362\u5305\u5C1A\u672A\u9A8C\u8BC1\u3002\u53EF\u70B9\u300C\u5E94\u7528\u300D\uFF0C\u5199\u5165\u524D\u4F1A\u81EA\u52A8\u5907\u4EFD\u3002",
+  "diagnostic.untested": "DSH {version} \u5C1A\u672A\u6D4B\u8BD5\u3002\u53EF\u70B9\u300C\u5E94\u7528\u300D\uFF0C\u5199\u5165\u524D\u4F1A\u81EA\u52A8\u5907\u4EFD\u3002\u5B8C\u6210\u540E\u8BF7\u67E5\u770B\u300C\u8865\u4E01\u660E\u7EC6\u300D\u3002",
   "diagnostic.cliError": "DSH {version} \u7684 Web CLI \u7248\u672C\u672A\u6838\u5B9E\uFF08{reason}\uFF09\u3002\u8BF7\u6838\u5BF9\u5F53\u524D\u542F\u52A8\u76EE\u5F55\u7684 @deepseek-ai/dsh \u5305\u3002",
   "diagnostic.cliMismatch": "DSH {version} \u7684 Web CLI \u7248\u672C\u4E3A {cli}\uFF0C\u4E0E\u7EC4\u4EF6\u4E0D\u4E00\u81F4\u3002\u8BF7\u6838\u5BF9\u5F53\u524D\u542F\u52A8\u76EE\u5F55\u7684 @deepseek-ai/dsh \u5305\u3002",
   "diagnostic.wrongPackage": "\u5305\u540D\u4E0D\u5339\u914D",
@@ -9606,7 +9606,7 @@ var panelZh = {
   "page.readError": "\u8BFB\u53D6\u5931\u8D25",
   "page.checking": "\u68C0\u6D4B\u4E2D",
   "page.compatHelp": "\u517C\u5BB9\u7EA7\u522B",
-  "page.compatHint": "\u8BFB\u53D6\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u540E\u7ED9\u51FA\u7ED3\u8BBA\u3002qualified \u8868\u793A\u8BE5 DSH \u7248\u672C\u7684\u8865\u4E01\u951A\u70B9\u5DF2\u9010\u6761\u56DE\u5F52\u3002",
+  "page.compatHint": "\u300C\u5DF2\u56DE\u5F52\u9A8C\u8BC1\u300D\u8868\u793A\u8FD9\u4E2A DSH \u7248\u672C\u7684\u8865\u4E01\u5DF2\u9010\u6761\u6D4B\u8BD5\u3002",
   "page.written": "\u78C1\u76D8\u5199\u5165\u8BA1\u6570 ",
   "page.hostPatches": "\u5BBF\u4E3B\u8865\u4E01",
   "page.writtenHint": "\u4EC5\u6709\u9010\u6761\u660E\u7EC6\u65F6\u7EDF\u8BA1\u5B9E\u9645\u5199\u5165\u6570\u3002\u90E8\u5206\u751F\u6548\u3001\u7F3A\u5931\u6216\u65E0\u6CD5\u8BFB\u53D6\u5747\u4E0D\u7B97\u5DF2\u5199\u5165\u3002",
@@ -9650,8 +9650,8 @@ var panelZh = {
   "page.windowsError": "\uFF08Windows \u9519\u8BEF {code}\uFF09",
   "page.detail": " \u8BE6\u60C5\uFF1A",
   "page.unavailable": "\u63A5\u53E3\u4E0D\u53EF\u7528",
-  "page.error": "\u72B6\u6001\u8BFB\u53D6\u5931\u8D25\uFF1A{error}\u3002\u5F53\u524D\u5BBF\u4E3B\u4E0E\u8865\u4E01\u72B6\u6001\u672A\u77E5\uFF0C\u8BF7\u70B9\u300C\u5237\u65B0\u300D\u91CD\u8BD5\uFF1B\u6301\u7EED\u5931\u8D25\u65F6\u8BF7\u63D0\u4F9B\u64CD\u4F5C\u7CFB\u7EDF\u3001DSH/\u63D2\u4EF6\u7248\u672C\u548C\u6B64\u9519\u8BEF\u3002",
-  "page.mismatch": "\u5B98\u65B9\u7248\u672C {backend}\uFF1B\u754C\u9762 {panel}\u3002\u4E24\u8005\u4E0D\u4E00\u81F4\u65F6\u8BBE\u7F6E\u53EF\u80FD\u4E0D\u751F\u6548\uFF0C\u8BF7\u66F4\u65B0\u5230\u540C\u4E00\u7248\u672C\u540E\u91CD\u542F DSH\u3002",
+  "page.error": "\u72B6\u6001\u8BFB\u53D6\u5931\u8D25\uFF1A{error}\u3002\u8BF7\u70B9\u300C\u5237\u65B0\u300D\u3002\u82E5\u4ECD\u5931\u8D25\uFF0C\u8BF7\u53CD\u9988\u6B64\u9519\u8BEF\u3001\u64CD\u4F5C\u7CFB\u7EDF\u53CA DSH \u548C\u63D2\u4EF6\u7248\u672C\u3002",
+  "page.mismatch": "\u5B98\u65B9\u7248\u672C {backend} \u4E0E\u754C\u9762\u7248\u672C {panel} \u4E0D\u4E00\u81F4\uFF0C\u8BBE\u7F6E\u53EF\u80FD\u65E0\u6CD5\u751F\u6548\u3002\u8BF7\u7EDF\u4E00\u7248\u672C\u540E\u91CD\u542F DSH\u3002",
   "panel.switchCheck": "\u5DF2\u5199\u5165\u78C1\u76D8\u3002\u6B63\u5728\u6838\u5BF9\u6362\u5305\u72B6\u6001\uFF0C\u8BF7\u5148\u4E0D\u8981\u9000\u51FA\u3002",
   "panel.saveError": "\u4FDD\u5B58\u5931\u8D25",
   "panel.editsPending": "\u5DF2\u4FDD\u5B58\u63D0\u4EA4\u7684\u7248\u672C\uFF1B\u5F53\u524D\u4FEE\u6539\u5C1A\u672A\u4FDD\u5B58\u3002",
@@ -10364,12 +10364,12 @@ var panelEn = {
   "diagnostic.mode": "Allowed modes are {modes}.",
   "diagnostic.setting": "Unsupported compaction setting.",
   "diagnostic.paused": "Purge is paused. Check its status in the panel.",
-  "diagnostic.mixed": "The agent-loop and system-prompt versions differ. The patch list still applies. Check each result and repair the installation.",
-  "diagnostic.missing": "Host directory not found. Check the desktop distribution, entry point and profile in diagnostics. Tauri and Electron use different layouts.",
+  "diagnostic.mixed": "The agent-loop and system-prompt versions differ. Repair the DSH installation before applying patches.",
+  "diagnostic.missing": "DSH installation not found. Check the launch path and active profile in host diagnostics.",
   "diagnostic.unknown": "Host component versions are unverified. Check the individual agent-loop and system-prompt versions.",
   "diagnostic.qualified": "DSH {version} passed regression tests for each patch anchor. You can apply now. A backup is created automatically before writing.",
   "diagnostic.kernel": "The DSH {version} core passed regression tests. Installation and archive replacement for {family} remain unverified. You can still apply with an automatic backup. Check each diagnostic result.",
-  "diagnostic.untested": "DSH {version} is outside the verified list. You can still apply with an automatic backup. Check each diagnostic for anchor drift afterward.",
+  "diagnostic.untested": "DSH {version} has not been tested. Apply creates a backup first. Check patch details afterward.",
   "diagnostic.cliError": "Could not verify the Web CLI version for DSH {version} ({reason}). Check @deepseek-ai/dsh in the launch directory.",
   "diagnostic.cliMismatch": "Web CLI {cli} does not match the DSH {version} components. Check @deepseek-ai/dsh in the launch directory.",
   "diagnostic.wrongPackage": "Package name mismatch",
@@ -10457,7 +10457,7 @@ var panelEn = {
   "page.windowsError": " (Windows error {code})",
   "page.detail": " Details \xB7 ",
   "page.unavailable": "Service unavailable",
-  "page.error": "Could not read status. {error}. Host and patch status are unknown. Select Refresh to retry. If this persists, include your OS, DSH and plugin versions and this error in your report.",
+  "page.error": "Could not read status. {error}. Host and patch status unknown. Select Refresh. If it fails again, report this error, your OS, and the DSH and plugin versions.",
   "page.mismatch": "Backend {backend} and panel {panel} differ. Settings may not take effect. Update both to the same version and restart DSH.",
   "panel.switchCheck": "Files written. Checking the archive switch. Keep DSH open.",
   "panel.saveError": "Save failed",
@@ -11176,8 +11176,26 @@ var diagnosticFields = {
   agent: "(?:\u7F3A\u5931/\u672A\u77E5|[\\w.+-]+)",
   prompt: "(?:\u7F3A\u5931/\u672A\u77E5|[\\w.+-]+)"
 };
-for (const key of diagnosticKeys) {
-  const template = panelZh[key];
+var diagnosticTemplates = diagnosticKeys.map((key) => [key, panelZh[key]]);
+diagnosticTemplates.push(
+  [
+    "diagnostic.mixed",
+    "\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u4E0D\u4E00\u81F4\uFF08agent-loop \u4E0E system-prompt \u4E0D\u540C\u7248\uFF09\uFF1A\u4ECD\u6309\u8865\u4E01\u8868\u5199\u5165\uFF0C\u9010\u6761\u72B6\u6001\u4E3A\u51C6\uFF1B\u5EFA\u8BAE\u4FEE\u597D\u5B89\u88C5\u3002"
+  ],
+  [
+    "diagnostic.missing",
+    "\u672A\u5B9A\u4F4D\u5230\u5BBF\u4E3B\u76EE\u5F55\u3002\u8BF7\u5728\u8BCA\u65AD\u4E2D\u6838\u5BF9\u684C\u9762\u53D1\u884C\u65B9\u5F0F\u3001\u8FD0\u884C\u5165\u53E3\u548C profile\u3002Tauri \u6258\u7BA1\u6838\u5FC3\u4E0E Electron \u5F52\u6863\u4F7F\u7528\u4E0D\u540C\u5E03\u5C40\u3002"
+  ],
+  [
+    "diagnostic.kernel",
+    "DSH {version} \u5185\u6838\u7248\u672C\u5DF2\u9010\u6761\u56DE\u5F52\uFF1B\u4F46 {family} \u5BBF\u4E3B\u5BB6\u65CF\u7684\u6574\u4F53\u5B89\u88C5\u4E0E\u6362\u5305\u8DEF\u5F84\u5C1A\u672A\u9A8C\u8BC1\uFF0C\u4E0D\u4F5C\u4E3A\u5DF2\u56DE\u5F52\u7248\u672C\u62A5\u544A\u3002\u4ECD\u53EF\u5E94\u7528\uFF0C\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u7ED3\u679C\u4EE5\u9010\u6761\u8BCA\u65AD\u4E3A\u51C6\u3002"
+  ],
+  [
+    "diagnostic.untested",
+    "DSH {version} \u672A\u5728\u5DF2\u9A8C\u8BC1\u6E05\u5355\u5185\uFF1A\u4ECD\u53EF\u5E94\u7528\uFF0C\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u5E94\u7528\u540E\u8BF7\u770B\u9010\u6761\u8BCA\u65AD\u786E\u8BA4\u951A\u70B9\u662F\u5426\u6F02\u79FB\u3002"
+  ]
+);
+for (const [key, template] of diagnosticTemplates) {
   if (!template.includes("{")) {
     exactDiagnostics.set(template, key);
     continue;
