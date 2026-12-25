@@ -12126,6 +12126,57 @@ function ScopeRestart({ result, onClose }) {
     )
   );
 }
+function LiangShenControl({ active }) {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const load = () => apiJson("/dsh-purge/liangshen").then(setState).catch((e) => setNotice(e.message));
+  useEffect(() => {
+    if (active) load();
+  }, [active]);
+  async function toggle() {
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await apiJson("/dsh-purge/liangshen", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: !state?.installed })
+      });
+      setState(next);
+      setNotice(
+        next.installed ? "\u5DF2\u5B89\u88C5/\u542F\u7528\uFF0C\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u751F\u6548\uFF1B\u4E0D\u4F1A\u6210\u4E3A\u9ED8\u8BA4\u6A21\u5F0F" : "\u5DF2\u505C\u7528/\u5378\u8F7D\uFF0C\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u4ECE\u5217\u8868\u79FB\u9664"
+      );
+    } catch (e) {
+      setNotice(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!state && !notice) return null;
+  const label = !state ? "\u8BFB\u53D6\u4E2D\u2026" : state.state === "enabled" ? "\u5DF2\u542F\u7528\uFF08\u72EC\u7ACB\u9884\u8BBE\uFF09" : state.state === "enabled-restart-pending" ? "\u5DF2\u542F\u7528\uFF0C\u5F85\u5B8C\u6574\u91CD\u5F00" : state.state === "disabled-restart-pending" ? "\u5DF2\u505C\u7528\uFF0C\u5F85\u5B8C\u6574\u91CD\u5F00" : "\u672A\u542F\u7528";
+  return h(
+    "div",
+    { className: "dshpp-scope-info", style: { marginTop: "16px" } },
+    h("strong", null, "\u6881\u795E\u6A21\u5F0F\uFF08\u5B9E\u9A8C\uFF0C\u72EC\u7ACB\u5916\u90E8\u9884\u8BBE\uFF09"),
+    h(
+      "p",
+      null,
+      "\u56FA\u5B9A\u7248\u672C 0.4.35 \xB7 Apache-2.0\u3002\u53EA\u5B89\u88C5\u4E3A\u72EC\u7ACB\u9884\u8BBE\uFF0C\u53EF\u5728\u65B0\u4F1A\u8BDD\u4E0B\u62C9\u4E3B\u52A8\u9009\u62E9\uFF1B\u4E0D\u8BBE\u4E3A\u9ED8\u8BA4\u3001\u4E0D\u6539\u63A8\u7406\u6863/\u63D0\u793A\u8BCD\uFF0C\u4E5F\u4E0D\u5F71\u54CD\u5DF2\u6709\u5BF9\u8BDD\u4E0E\u6807\u51C6\u6A21\u5F0F\u3002"
+    ),
+    h(
+      "p",
+      { role: "status" },
+      "\u72B6\u6001\uFF1A" + label + (state?.restartRequired ? " \xB7 \u9700\u8981\u5B8C\u6574\u9000\u51FA\u91CD\u5F00" : "")
+    ),
+    h(
+      Btn,
+      { tiny: true, disabled: busy || !state, onClick: toggle },
+      busy ? "\u5904\u7406\u4E2D\u2026" : state?.installed ? "\u505C\u7528\u6881\u795E\u6A21\u5F0F" : "\u542F\u7528\u6881\u795E\u6A21\u5F0F"
+    ),
+    notice && h("p", { className: "dshpp-scope-muted" }, notice)
+  );
+}
 function PresetSettings({ active, onStatus }) {
   const t = useT();
   const modes = modesFor(t);
@@ -12206,6 +12257,8 @@ function PresetSettings({ active, onStatus }) {
     setNotice(null);
   }
   const roster = saved?.presets || [];
+  const isInternalPreset = (row) => /-child-|:child:/.test(String(row.id || ""));
+  const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => allow ? row.id : row.id.toLowerCase();
   const available = new Set(roster.map(idOf));
   const missing = (showList ? selected : []).filter((id) => !available.has(id)).map((id) => ({ id, name: id, broken: t("scope.removed") }));
@@ -12299,7 +12352,7 @@ function PresetSettings({ active, onStatus }) {
           { className: "dshpp-scope-muted" },
           showList ? (allow ? t("scope.selected") : t("scope.excluded")) + roster.filter(
             (row) => selected.includes(idOf(row)) && !row.broken
-          ).length + " / " + roster.length : t("scope.total", { n: roster.length })
+          ).length + " / " + primaryCount + (roster.length > primaryCount ? `\uFF08\u53E6 ${roster.length - primaryCount} \u4E2A\u5185\u90E8\u5B50\u9884\u8BBE\uFF09` : "") : t("scope.total", { n: primaryCount }) + (roster.length > primaryCount ? ` \xB7 \u53E6 ${roster.length - primaryCount} \u4E2A\u5185\u90E8\u5B50\u9884\u8BBE` : "")
         ),
         h("input", {
           type: "search",
@@ -12343,6 +12396,7 @@ function PresetSettings({ active, onStatus }) {
               )
             ),
             row.isDefault && h("span", { className: "dshpp-chip" }, t("scope.default")),
+            isInternalPreset(row) && h("span", { className: "dshpp-chip" }, "\u5185\u90E8\u517C\u5BB9"),
             row.broken && h("span", { className: "dshpp-scope-muted" }, row.broken)
           );
         }),
@@ -12356,7 +12410,8 @@ function PresetSettings({ active, onStatus }) {
         "p",
         { className: "dshpp-scope-muted" },
         allow ? t("scope.noneAllowed") : t("scope.noneExcluded")
-      )
+      ),
+      h(LiangShenControl, { active })
     )
   );
 }
@@ -16266,7 +16321,7 @@ function StatusStrip({ info }) {
       "span",
       { className: "dshpp-strip-item" },
       t("page.plugin"),
-      h("b", null, info?.plugin_version || "1.8.26")
+      h("b", null, info?.plugin_version || "1.8.27")
     )
   );
 }
@@ -16390,11 +16445,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.8.26") return null;
+  if (!backend || backend === "1.8.27") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.8.26" })
+    t("page.mismatch", { backend, panel: "1.8.27" })
   );
 }
 function PurgePage() {
@@ -16436,7 +16491,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + "1.8.26"
+            t("page.community") + "1.8.27"
           ) : null
         )
       )
@@ -17886,7 +17941,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.8.26");
+    return h("span", null, "Purge \xB7 1.8.27");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime } = {}) {
