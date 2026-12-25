@@ -9995,7 +9995,9 @@ var zh = {
   "inject.sessionsHint": "\u586B\u4F1A\u8BDD ID\uFF0C\u9017\u53F7\u5206\u9694\u3002\u7559\u7A7A\u8868\u793A\u4E0D\u6392\u9664\u3002",
   "inject.sessionsPlaceholder": "\u4F1A\u8BDD ID",
   "inject.routes": "\u6309\u4F9B\u5E94\u5546\u6216\u6A21\u578B\u63A7\u5236\u6CE8\u5165",
-  "inject.routesHint": "\u6A21\u578B\u767D\u540D\u5355\u652F\u6301 * \u901A\u914D\uFF0C\u4E0D\u533A\u5206\u5927\u5C0F\u5199\uFF08\u4F8B\u5982 deepseek-v4.1-flash*\u3001deepseek-v4-pro*\uFF09\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u9650\u5236\u3002\u672A\u547D\u4E2D\u767D\u540D\u5355\u3001\u547D\u4E2D\u6392\u9664\u9879\u6216\u65E0\u6CD5\u8BC6\u522B\u5F53\u524D\u6A21\u578B\u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u6392\u9664\u9879\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\uFF0C\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.routesHint": "\u6A21\u578B\u767D\u540D\u5355\u652F\u6301 * \u901A\u914D\uFF0C\u4E0D\u533A\u5206\u5927\u5C0F\u5199\uFF08\u4F8B\u5982 deepseek-v4.1-flash*\u3001deepseek-v4-pro*\uFF09\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u9650\u5236\u3002\u9884\u8BBE\u4E0E\u6A21\u578B\u767D\u540D\u5355\u9700\u540C\u65F6\u6EE1\u8DB3\u3002\u672A\u547D\u4E2D\u3001\u547D\u4E2D\u6392\u9664\u9879\u6216\u65E0\u6CD5\u6838\u5BF9\u6240\u9700 ID \u65F6\uFF0C\u4FDD\u7559\u539F\u751F\u63D0\u793A\u8BCD\u3002\u6392\u9664\u9879\u586B\u5199 DSH \u7684\u5B8C\u6574 ID\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\uFF0C\u79FB\u5F00\u7126\u70B9\u540E\u4FDD\u5B58\u3002\u7EC4\u8DEF\u7531\u8BF7\u586B\u5199\u6574\u4E2A\u7EC4\u7684\u6A21\u578B ID\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BC6\u522B\u9690\u85CF\u6210\u5458\u3002\u5DF2\u6709\u5386\u53F2\u6D88\u606F\u548C\u5168\u5C40\u5BBF\u4E3B\u8865\u4E01\u4E0D\u53D8\u3002",
+  "inject.badModels": "\u6A21\u578B\u767D\u540D\u5355\u683C\u5F0F\u65E0\u6548\uFF0C\u5DF2\u6682\u505C\u63D0\u793A\u8BCD\u6CE8\u5165\u3002\u8BF7\u91CD\u65B0\u586B\u5199\uFF0C\u6216\u6E05\u7A7A\u767D\u540D\u5355\u4EE5\u89E3\u9664\u6A21\u578B\u9650\u5236\u3002",
+  "inject.clearModels": "\u6E05\u7A7A\u6A21\u578B\u767D\u540D\u5355",
   "inject.includeModels": "\u6A21\u578B\u767D\u540D\u5355\uFF08* \u901A\u914D\uFF0C\u7559\u7A7A\u4E0D\u9650\uFF09",
   "inject.excludeProviders": "\u4F9B\u5E94\u5546 ID",
   "inject.excludeModels": "\u6A21\u578B\u6216\u8DEF\u7531\u7EC4 ID",
@@ -10803,7 +10805,9 @@ var en = {
   "inject.sessionsHint": "Session IDs, comma separated. Empty means no exclusion.",
   "inject.sessionsPlaceholder": "session id",
   "inject.routes": "Control injection by provider or model",
-  "inject.routesHint": "The model allowlist supports case-insensitive * wildcards (for example deepseek-v4.1-flash* or deepseek-v4-pro*); an empty list adds no restriction. The native prompt is kept when the allowlist does not match, an exclusion matches, or the current model cannot be identified. Exclusions use exact, case-sensitive DSH IDs. Separate entries with commas or newlines and blur to save. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.routesHint": "The model allowlist supports case-insensitive * wildcards (for example deepseek-v4.1-flash* or deepseek-v4-pro*); an empty list adds no restriction. Both preset and model restrictions apply. The native prompt is kept when the allowlist does not match, an exclusion matches, or the current model cannot be identified. Exclusions use exact, case-sensitive DSH IDs. Separate entries with commas or newlines and blur to save. For routing groups use the group model ID, since individual members are hidden. History and global host patches stay unchanged.",
+  "inject.badModels": "The model allowlist is invalid. Prompt injection is paused. Enter valid IDs or clear the list to remove the model restriction.",
+  "inject.clearModels": "Clear model allowlist",
   "inject.includeModels": "Model allowlist (* wildcard, empty = no limit)",
   "inject.excludeProviders": "Provider IDs",
   "inject.excludeModels": "Model or routing group IDs",
@@ -12369,6 +12373,7 @@ function applyConfig(cfg, setters) {
   const sessions = listText(cfg.excludeSessions);
   setters.setEnabled(cfg.enabled !== false);
   setters.setSessionsText(sessions);
+  setters.setInvalidModels(cfg.includeModels === null);
   setters.setRoutes({
     includeModels: listText(cfg.includeModels),
     excludeProviders: listText(cfg.excludeProviders),
@@ -12391,6 +12396,7 @@ function InjectSettings() {
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
   const [enabled, setEnabled] = useState(false);
   const [sessionsText, setSessionsText] = useState("");
+  const [invalidModels, setInvalidModels] = useState(false);
   const [routes, setRoutes] = useState({});
   const [layers, setLayers] = useState({
     main: true,
@@ -12405,6 +12411,7 @@ function InjectSettings() {
     setEnabled,
     setSessionsText,
     setRoutes,
+    setInvalidModels,
     setLayers,
     setLayered,
     lastSavedSessions
@@ -12448,7 +12455,7 @@ function InjectSettings() {
         "excludeProviders",
         "excludeModels"
       ]) {
-        if (patch[field] && listText(confirmed[field]) !== listText([...new Set(patch[field])]))
+        if (patch[field] && (!Array.isArray(confirmed[field]) || listText(confirmed[field]) !== listText([...new Set(patch[field])])))
           throw new Error(t("inject.invalid"));
       }
       applyConfig(confirmed, setters);
@@ -12549,6 +12556,21 @@ function InjectSettings() {
     }),
     h("h4", { style: { margin: "14px 0 6px" } }, t("inject.routes")),
     h("p", { className: "dshpp-hint" }, t("inject.routesHint")),
+    invalidModels && h(
+      "div",
+      { role: "alert" },
+      t("inject.badModels"),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "dshpp-btn dshpp-btn-ghost",
+          disabled,
+          onClick: () => save({ includeModels: [] })
+        },
+        t("inject.clearModels")
+      )
+    ),
     ...Object.entries(routes).map(
       ([field, value]) => h(
         "label",
