@@ -23,13 +23,12 @@ export async function checkPresetMenu(doc) {
   rows[2].isDefault = true;
   const menu = doc.createElement("div");
   menu.setAttribute("role", "menu");
-  function render() {
+  function render(prefix = "picker") {
     menu.replaceChildren(
       ...rows.map((row) => {
         const b = doc.createElement("button");
         b.setAttribute("role", "menuitem");
-        b.innerHTML =
-          '<span class="scope_itemName"></span><span class="scope_itemDesc"></span>';
+        b.innerHTML = `<span class="${prefix}_itemName"></span><span class="${prefix}_itemDesc"></span>`;
         b.firstChild.textContent = row.name;
         b.lastChild.textContent = row.description;
         return b;
@@ -59,8 +58,33 @@ export async function checkPresetMenu(doc) {
     await tick();
     if (hidden.disabled)
       throw Error("only available alias hidden after refresh");
-    render();
+    render("scope"); // Old hosts shared a CSS module with the trigger.
     await tick();
+    if (!menu.children[1].disabled)
+      throw Error("legacy picker left the historical row selectable");
+    menu.children[0].setAttribute("aria-disabled", "true");
+    await tick();
+    if (menu.children[1].disabled)
+      throw Error("disabled replacement hid the alias");
+    menu.children[0].removeAttribute("aria-disabled");
+    await tick();
+    if (!menu.children[1].disabled)
+      throw Error("alias not collapsed after recovery");
+    const detach = bindPresetMenu(doc, () => {
+      throw Error("ambiguous connection");
+    });
+    try {
+      if (menu.children[1].disabled)
+        throw Error("previous connection kept a row hidden");
+    } finally {
+      detach();
+    }
+    trigger.setAttribute("aria-expanded", "false");
+    menu.remove();
+    trigger.click();
+    await tick();
+    if (!menu.children[1].disabled)
+      throw Error("remaining connection failed to rebind");
     stop();
     if (menu.querySelector("button:disabled, [data-purge-collapsed-alias]"))
       throw Error("disposal did not restore menu");

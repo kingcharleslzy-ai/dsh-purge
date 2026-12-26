@@ -15,12 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        # Keep temporary host and Electron downloads out of the lockfile cache.
+        env: &npm-ci-cache
+          npm_config_cache: ${{ runner.temp }}/purge-npm-ci
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: packages/purge-panel/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            packages/purge-panel/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - run: npm run check:client && npm run test:ui
       - run: npm run check:docs
       - run: npm --prefix packages/purge-panel test
@@ -153,9 +160,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Build Windows installer worker
         if: runner.os == 'Windows'
         run: node scripts/build-official-installer.mjs

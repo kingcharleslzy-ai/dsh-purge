@@ -12,12 +12,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        # Keep temporary host and Electron downloads out of the lockfile cache.
+        env: &npm-ci-cache
+          npm_config_cache: ${{ runner.temp }}/purge-npm-ci
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: packages/purge-panel/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            packages/purge-panel/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - run: npm run check:docs
       - run: node scripts/update-contributors.mjs --check
       - run: npm test
@@ -45,9 +52,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 24
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Toggle injection and reload the shipped panel in an isolated official DSH profile
         env:
           DSH_VERSION: ${{ matrix.dsh }}
@@ -65,10 +75,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            test/fixtures/rewind-session/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Verify legacy rewind history against the published DSH session runtime
+        env: *npm-ci-cache
         run: |
           npm ci --prefix test/fixtures/rewind-session --ignore-scripts
           node --test test/fixtures/rewind-session/rewind.mjs
@@ -153,9 +170,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Actual Linux npm host installation and rollback
         shell: bash
         run: |
@@ -177,9 +197,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Actual official host upgrade, rollback and failed rollback recovery
         shell: bash
         env:
@@ -224,9 +247,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Official prompt and persona services in isolated Electron
         shell: bash
         run: |
@@ -262,10 +288,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
+        env: *npm-ci-cache
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            packages/purge-panel/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
+        env: *npm-ci-cache
       - name: Install isolated official host and published rewind client
         shell: bash
         run: |
