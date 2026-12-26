@@ -9866,14 +9866,16 @@ var panelZh = {
   "maint.verified": "\u542F\u52A8\u5DF2\u6838\u5BF9",
   "maint.awaitRestart": "\u5F85\u5B8C\u6574\u91CD\u5F00",
   "maint.legacy": "\u65E7\u8BB0\u5F55\u672A\u5E26\u91CD\u542F\u8BC1\u636E",
+  "maint.stampRenewed": "\u7248\u672C\u8BB0\u5F55\u5DF2\u66F4\u65B0",
   "maint.none": "\u5C1A\u65E0",
   "maint.evidence": "\u8865\u4E01\u8FD0\u884C\u8BC1\u636E",
   "maint.checked": "\u672C\u6B21\u542F\u52A8\u5DF2\u6838\u5BF9",
   "maint.written": "\u5DF2\u5199\u76D8\uFF0C\u5F85\u5B8C\u6574\u9000\u51FA\u91CD\u5F00",
   "maint.previous": "\u65E7\u8FDB\u7A0B\u542F\u52A8\u8BB0\u5F55\uFF0C\u672C\u6B21\u5C1A\u672A\u6838\u5BF9",
-  "maint.different": "\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u672A\u52A0\u8F7D",
+  "maint.different": "\u8BB0\u5F55\u7248\u672C\u4E0D\u540C\uFF0C\u5C1A\u672A\u786E\u8BA4\u52A0\u8F7D",
   "maint.pending": "\u65B0\u8FDB\u7A0B\u5C1A\u672A\u6838\u5BF9",
   "maint.previousWrite": "\u53EA\u6709\u65E7\u5199\u76D8\u8BB0\u5F55\uFF0C\u91CD\u5F00\u5E76\u5E94\u7528\u540E\u53EF\u6838\u5BF9",
+  "maint.stampRenewedNote": "\u5BBF\u4E3B\u6587\u4EF6\u65E0\u9700\u6539\u52A8\uFF0C\u5F85\u4E0B\u6B21\u542F\u52A8\u6838\u5BF9\u52A0\u8F7D\u72B6\u6001",
   "maint.notApplied": "\u5C1A\u672A\u5E94\u7528",
   "maint.probeResult": "\u63A2\u9488\u56DE\u663E",
   "maint.pendingProbe": "\u7B49\u5F85\u6A21\u578B\u56DE\u590D\u4E2D\u7684 exact nonce",
@@ -10764,14 +10766,16 @@ var panelEn = {
   "maint.verified": "Verified at startup",
   "maint.awaitRestart": "Restart required",
   "maint.legacy": "No restart evidence in the old record",
+  "maint.stampRenewed": "Version record updated",
   "maint.none": "None",
   "maint.evidence": "Patch verification",
   "maint.checked": "Verified during this startup",
   "maint.written": "Written to disk. Quit and reopen DSH.",
   "maint.previous": "Verified in a previous process only",
-  "maint.different": "Version mismatch. Not loaded.",
+  "maint.different": "Version mismatch. Loading not verified.",
   "maint.pending": "Not verified in this process",
   "maint.previousWrite": "Only a previous write was recorded. Restart and apply to verify.",
+  "maint.stampRenewedNote": "No host changes needed. Loading will be checked at the next startup.",
   "maint.notApplied": "Not yet applied",
   "maint.probeResult": "Probe response",
   "maint.pendingProbe": "Waiting for the exact probe text in the response",
@@ -13289,6 +13293,7 @@ function safeDiagnostics(state, versions) {
       "pending_reload",
       "stale_record",
       "version_mismatch",
+      "stamp_renewed",
       "unconfirmed_after_reload",
       "legacy_unverified",
       "not_applied"
@@ -16217,11 +16222,11 @@ function StatusExtras({ status = null, onStatus = () => {
     ],
     [
       translate("maint.record"),
-      evidence.applied ? `${evidence.applied.version || translate("maint.unknown")} \xB7 ${evidence.applied.phase === "boot-verified" ? translate("maint.verified") : evidence.applied.phase === "pending-reload" ? translate("maint.awaitRestart") : translate("maint.legacy")}` : translate("maint.none")
+      evidence.applied ? `${evidence.applied.version || translate("maint.unknown")} \xB7 ${evidence.applied.phase === "boot-verified" ? translate("maint.verified") : evidence.applied.phase === "pending-reload" ? translate("maint.awaitRestart") : evidence.applied.phase === "stamp-renewed" ? translate("maint.stampRenewed") : translate("maint.legacy")}` : translate("maint.none")
     ],
     [
       translate("maint.evidence"),
-      evidence.host_patches?.state === "loaded_observed" ? translate("maint.checked") : evidence.host_patches?.state === "pending_reload" ? translate("maint.written") : evidence.host_patches?.state === "stale_record" ? translate("maint.previous") : evidence.host_patches?.state === "version_mismatch" ? translate("maint.different") : evidence.host_patches?.state === "unconfirmed_after_reload" ? translate("maint.pending") : evidence.host_patches?.state === "legacy_unverified" ? translate("maint.previousWrite") : translate("maint.notApplied")
+      evidence.host_patches?.state === "loaded_observed" ? translate("maint.checked") : evidence.host_patches?.state === "pending_reload" ? translate("maint.written") : evidence.host_patches?.state === "stale_record" ? translate("maint.previous") : evidence.host_patches?.state === "version_mismatch" ? translate("maint.different") : evidence.host_patches?.state === "stamp_renewed" ? translate("maint.stampRenewedNote") : evidence.host_patches?.state === "unconfirmed_after_reload" ? translate("maint.pending") : evidence.host_patches?.state === "legacy_unverified" ? translate("maint.previousWrite") : translate("maint.notApplied")
     ],
     [
       translate("maint.probeResult"),

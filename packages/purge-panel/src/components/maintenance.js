@@ -176,7 +176,7 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
         [
           t("maint.record"),
           evidence.applied
-            ? `${evidence.applied.version || t("maint.unknown")} · ${evidence.applied.phase === "boot-verified" ? t("maint.verified") : evidence.applied.phase === "pending-reload" ? t("maint.awaitRestart") : t("maint.legacy")}`
+            ? `${evidence.applied.version || t("maint.unknown")} · ${evidence.applied.phase === "boot-verified" ? t("maint.verified") : evidence.applied.phase === "pending-reload" ? t("maint.awaitRestart") : evidence.applied.phase === "stamp-renewed" ? t("maint.stampRenewed") : t("maint.legacy")}`
             : t("maint.none"),
         ],
         [
@@ -189,11 +189,14 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                 ? t("maint.previous")
                 : evidence.host_patches?.state === "version_mismatch"
                   ? t("maint.different")
-                  : evidence.host_patches?.state === "unconfirmed_after_reload"
-                    ? t("maint.pending")
-                    : evidence.host_patches?.state === "legacy_unverified"
-                      ? t("maint.previousWrite")
-                      : t("maint.notApplied"),
+                  : evidence.host_patches?.state === "stamp_renewed"
+                    ? t("maint.stampRenewedNote")
+                    : evidence.host_patches?.state ===
+                        "unconfirmed_after_reload"
+                      ? t("maint.pending")
+                      : evidence.host_patches?.state === "legacy_unverified"
+                        ? t("maint.previousWrite")
+                        : t("maint.notApplied"),
         ],
         [
           t("maint.probeResult"),
