@@ -97,7 +97,7 @@ function DetailSettings({ view } = {}) {
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 
-export function PanelOverlays({ runtime } = {}) {
+export function PanelOverlays({ runtime, namespace } = {}) {
   const st = useDock();
   const compact = useCompactNotice();
   return h(
@@ -112,7 +112,7 @@ export function PanelOverlays({ runtime } = {}) {
             : undefined,
         }),
     h(EnvAdaptSendGate, { runtime }),
-    h(CompactionGuardNotice),
+    h(CompactionGuardNotice, { namespace }),
     st.authOpen ? h(AuthGate, { pending: st.pending }) : null,
   );
 }
@@ -210,7 +210,10 @@ function installRuntime(ctx, initial) {
   const runtime = createRuntime(initial);
   ctx.effect(() => runtime.suspend, "panel runtime");
   ctx.inject(["sessions", "uiWorkspace"], (host) => {
-    host.effect(() => bindSessionContext(host), "panel session context");
+    host.effect(
+      () => bindSessionContext(host, initial?.draft_namespace),
+      "panel session context",
+    );
   });
   ctx.inject(["remote", "remote.agentPresets"], (host) =>
     host.effect(
@@ -229,7 +232,7 @@ function installRuntime(ctx, initial) {
         name: "shell.overlay",
         id: "dsh-purge-panel-overlays",
         order: 60,
-        inject: () => ({ runtime }),
+        inject: () => ({ runtime, namespace: initial?.draft_namespace }),
       },
       PanelOverlays,
     ),

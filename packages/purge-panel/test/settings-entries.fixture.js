@@ -43,6 +43,19 @@ window.testEntries = async () => {
   const sidebar = entry("sidebar", "main:dsh-purge");
   const bundle = entry("bundle", "plugins.bundle.config:dsh-purge-community");
   const row = entry("row", "plugins.row.config:dsh-purge-community#dsh-purge");
+  // Narrow WebViews and touch PCs must accept the inline notice before settings mount.
+  if (matchMedia("(max-width: 720px), (pointer: coarse)").matches) {
+    root.render(sidebar);
+    const notice = () =>
+      document.querySelector("#sidebar .dshpp-welcome-mask.is-inline");
+    await until(notice, "first-use notice");
+    const confirm = notice().querySelector("button");
+    if (!confirm.disabled) throw Error("missing first-use consent");
+    notice().querySelector("input").click();
+    await until(() => !confirm.disabled, "enable confirmation");
+    confirm.click();
+    await until(() => !notice(), "dismiss first-use notice");
+  }
   root.render([sidebar, bundle]);
   await until(
     () => select("sidebar")?.value === "6" && select("bundle")?.value === "6",

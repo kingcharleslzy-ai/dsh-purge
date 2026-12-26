@@ -1,6 +1,7 @@
 // Read-only bridge to DSH session/workspace stores. No chat hooks or DOM scans.
 import { useSyncExternalStore } from "react";
 let host = null;
+const instances = new Map();
 const listeners = new Set();
 function notify() {
   for (const listener of listeners) listener();
@@ -10,18 +11,19 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-export function bindSessionContext(ctx) {
+export function bindSessionContext(ctx, namespace) {
   host = ctx;
+  if (namespace) instances.set(namespace, ctx);
   const dispose = [ctx.uiWorkspace?.selection, ctx.sessions?.list]
     .filter((store) => typeof store?.subscribe === "function")
     .map((store) => store.subscribe(notify));
   notify();
   return () => {
     for (const fn of dispose) if (typeof fn === "function") fn();
-    if (host === ctx) {
-      host = null;
-      notify();
-    }
+    if (host === ctx) host = null;
+    if (namespace && instances.get(namespace) === ctx)
+      instances.delete(namespace);
+    notify();
   };
 }
 
@@ -70,14 +72,29 @@ export function useCurrentCwd() {
   return useSyncExternalStore(subscribe, clientCurrentCwd, () => "");
 }
 
-function currentSessionId() {
-  const selection = host?.uiWorkspace?.selection;
-  const id = selection?.getSnapshot
-    ? selection.getSnapshot()?.sessionId
-    : host?.sessions?.list?.getSnapshot?.()?.current;
-  return typeof id === "string" ? id : "";
+function currentSessionId(owner) {
+  try {
+    const selection = owner?.uiWorkspace?.selection;
+    const id = selection?.getSnapshot
+      ? selection.getSnapshot()?.sessionId
+      : owner?.sessions?.list?.getSnapshot?.()?.current;
+    if (typeof id !== "string" || id.length > 512 || id.trim() !== id)
+      return "";
+    // The ID must be safe to encode as a request header.
+    encodeURIComponent(id);
+    return id;
+  } catch {
+    return "";
+  }
 }
 
-export function useCurrentSessionId() {
-  return useSyncExternalStore(subscribe, currentSessionId, () => "");
+export function useCurrentSessionId(namespace) {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      currentSessionId(
+        namespace === undefined ? host : instances.get(namespace),
+      ),
+    () => "",
+  );
 }

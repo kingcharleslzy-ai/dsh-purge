@@ -54,6 +54,14 @@ const server = createServer(async (req, res) => {
       done(body);
       return res.end();
     }
+    if (req.url === "/dsh-purge/notice-v1") {
+      if (req.method === "POST")
+        assert.equal(req.headers["x-purge-notice"], "v1");
+      return send(
+        "application/json",
+        JSON.stringify({ ok: true, accepted: false }),
+      );
+    }
     if (req.url === "/dsh-purge/presets") {
       if (req.method === "POST") {
         const { base, presetMode, includePresets, applyScope } =
@@ -120,6 +128,8 @@ try {
     process.env.CHROME_BIN || "google-chrome",
     [
       "--headless",
+      // Exercise the dsh-go WebView layout on Linux, keep native pointer detection elsewhere.
+      ...(process.platform === "linux" ? ["--window-size=390,844"] : []),
       "--disable-extensions",
       "--disable-background-networking",
       "--no-first-run",

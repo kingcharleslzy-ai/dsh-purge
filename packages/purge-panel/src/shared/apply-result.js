@@ -47,6 +47,11 @@ export function incompleteApplyDetail(result, t) {
 export function restoreFailure(result, t) {
   if (result?.error) return result.error;
   const failures = Array.isArray(result?.failed) ? [...result.failed] : [];
+  if (Array.isArray(result?.errors)) failures.push(...result.errors);
+  for (const error of Array.isArray(result?.patches?.errors)
+    ? result.patches.errors
+    : [])
+    failures.push(Array.isArray(error) ? error.join(" · ") : error);
   function inspect(value, path) {
     if (
       typeof value === "string" &&
@@ -62,10 +67,13 @@ export function restoreFailure(result, t) {
       inspect(item, path + "/" + key);
   }
   inspect(result?.shim, "shim");
+  inspect(result?.flash, "flash");
   if (
     result?.ok !== true ||
     result.complete === false ||
+    result.failed > 0 ||
     result.errors > 0 ||
+    result.patches?.errors > 0 ||
     failures.length
   )
     return t("revert.failed", {

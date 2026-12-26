@@ -116,11 +116,12 @@ export function apiJson(p, init) {
   const method = String(init?.method || "GET").toUpperCase();
   if (method !== "GET") pendingStatus = null;
   if (p !== "/dsh-purge/status" || init) return requestJson(p, init);
-  if (pendingStatus) return pendingStatus;
+  const url = apiUrl(p);
+  if (pendingStatus?.url === url) return pendingStatus.request;
   const request = requestJson(p, init);
-  pendingStatus = request;
+  pendingStatus = { url, request };
   const clear = () => {
-    if (pendingStatus === request) pendingStatus = null;
+    if (pendingStatus?.request === request) pendingStatus = null;
   };
   request.then(clear, clear);
   return request;
@@ -131,9 +132,9 @@ export function unavailableStatus(error) {
     error: String(error?.message || error || "bad response"),
   };
 }
-async function requestJson(p, init) {
+async function requestJson(p, init, timeout = apiTimeoutMs(p, init)) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), apiTimeoutMs(p, init));
+  const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     const r = await fetch(
       apiUrl(p),
@@ -157,6 +158,7 @@ async function requestJson(p, init) {
         apiError([message, ...runtimeDetails].join("\n"), r.status),
         {
           runtimeDetails,
+          explicitFailure: data?.ok === false,
           needPrompt: responseNeedsPrompt(data),
           hostBusy: data?.code === "host_busy",
         },
@@ -164,14 +166,87 @@ async function requestJson(p, init) {
     }
     return data;
   } catch (e) {
-    if (isAbortError(e)) throw new Error("timeout");
+    if (!e?.status && (ctrl.signal.aborted || isAbortError(e)))
+      throw Object.assign(new Error("timeout"), { disconnected: true });
     const msg = String((e && e.message) || e || "");
     if (!e?.status && /failed to fetch|networkerror|load failed/i.test(msg)) {
-      throw new Error("连不上接口，请确认 dsh 还在跑后 Ctrl+F5");
+      throw Object.assign(
+        new Error("连不上接口，请确认 dsh 还在跑后 Ctrl+F5"),
+        { disconnected: true },
+      );
     }
     throw e;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+// A timeout may happen after the server committed the write. Never replay a
+// POST or infer the outcome from an unrelated patch count or a new process.
+export async function hostAction(action, body, state, current, checking) {
+  const path = "/dsh-purge/" + action;
+  const headers = { "content-type": "application/json" };
+  const instance = state?.draft_namespace;
+  let id;
+  if (
+    state?.action_receipts &&
+    instance &&
+    globalThis.crypto?.getRandomValues
+  ) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    headers["x-purge-action-id"] = id;
+    headers["x-purge-instance"] = instance;
+  }
+  try {
+    return await apiJson(path, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    if (
+      error.explicitFailure ||
+      (!error.disconnected && ![408, 502, 504].includes(error.status))
+    )
+      throw error;
+    if (id && current()) {
+      checking();
+      const deadline = Date.now() + 15000;
+      for (const wait of [0, 600, 1200, 2400, 3600]) {
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!current() || Date.now() >= deadline) break;
+        const result = await requestJson(
+          "/dsh-purge/lifecycle",
+          { headers },
+          Math.min(3000, deadline - Date.now()),
+        ).catch(() => null);
+        if (!current()) break;
+        if (!result) continue;
+        const receipt = result.receipt;
+        if (
+          result.ok !== true ||
+          result.draft_namespace !== instance ||
+          receipt?.id !== id ||
+          receipt.path !== path
+        )
+          break;
+        if (receipt.state === "done")
+          return {
+            ok: true,
+            complete: true,
+            resumed: receipt.resumed,
+            manualQuit: receipt.manualQuit,
+            fullApp: receipt.fullApp,
+            needs_full_quit: receipt.needs_full_quit,
+          };
+        if (receipt.state === "failed")
+          throw Object.assign(error, { confirmedFailure: true });
+        if (receipt.state !== "running") break;
+      }
+    }
+    throw Object.assign(error, { unconfirmed: true });
   }
 }
 

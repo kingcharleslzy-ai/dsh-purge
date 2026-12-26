@@ -723,39 +723,166 @@
 }
 
 .dshpp-health {
-  border: 1px solid var(--dshpp-line);
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-top: 12px;
-  background: var(--dshpp-bg);
   min-width: 0;
+  margin: 16px 0 12px;
 }
-.dshpp-health-top {
+.dshpp-verdict p,
+.dshpp-scope-values,
+.dshpp-versions,
+.dshpp-copy {
+  color: var(--dshpp-mute);
+  font-size: 12.5px;
+}
+.dshpp-verdict p {
+  margin: 3px 0 0;
+}
+.dshpp-status-title,
+.dshpp-versions,
+.dshpp-admin-actions,
+.dshpp-copy,
+.dshpp-scope-title,
+.dshpp-scope-values {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 6px 12px;
   flex-wrap: wrap;
 }
-.dshpp-health-big {
-  font-size: 26px;
-  font-weight: 660;
-  letter-spacing: -0.3px;
-  font-variant-numeric: tabular-nums;
+.dshpp-status-title .dshpp-dot {
+  width: 10px;
+  height: 10px;
 }
-.dshpp-health-big small {
+.dshpp-status-title .dshpp-dot.is-ok {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dshpp-ok) 12%, transparent);
+}
+.dshpp-versions {
+  font-size: inherit;
+  gap: 6px 18px;
+}
+.dshpp-strip-item,
+.dshpp-versions,
+.dshpp-copy,
+.dshpp-scope,
+.dshpp-status-body,
+.dshpp-tools {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dshpp-strip-item {
+  flex-wrap: wrap;
+}
+.dshpp-snapshot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--dshpp-line);
+}
+.dshpp-scope {
+  flex: 1 1 320px;
+}
+.dshpp-shared {
+  margin-bottom: 10px;
+}
+.dshpp-shared p {
   font-size: 13px;
+  margin: 6px 0 12px;
+  line-height: 1.6;
+}
+.dshpp-scope-title {
+  gap: 6px;
+  font-size: 13px;
+}
+.dshpp-scope-title b {
+  margin-left: 4px;
   font-weight: 500;
   color: var(--dshpp-mute);
-  letter-spacing: 0;
 }
-.dshpp-health-verdict {
-  font-size: 12.5px;
-  color: var(--dshpp-mute);
+.dshpp-scope-values {
+  margin-top: 4px;
+  column-gap: 20px;
+}
+.dshpp-scope-values b {
+  color: var(--dshpp-fg);
+  font-weight: 500;
+}
+.dshpp-status-body .dshpp-notice {
+  display: block;
+  white-space: pre-wrap;
+  margin: 10px 0;
+}
+.dshpp-notice.is-wait {
+  color: var(--dshpp-warn);
+}
+.dshpp-copy:has(textarea) {
+  flex-basis: 100%;
+}
+.dshpp-copy label,
+.dshpp-copy textarea {
+  display: block;
+  width: 100%;
+}
+.dshpp-copy textarea {
+  margin-top: 6px;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  color: var(--dshpp-fg);
+  background: var(--dshpp-bg-2);
+  padding: 10px;
+  border: 1px solid var(--dshpp-line);
+  border-radius: 8px;
+}
+.dshpp-admin {
+  margin-top: 12px;
+}
+.dshpp-page .dshpp-tools[open],
+.dshpp-page .dshpp-admin[open] {
+  padding-bottom: 14px;
+}
+.dshpp-tools > :not(summary) {
+  margin-top: 10px;
+}
+.dshpp-scope-values > span,
+.dshpp-status-ops {
   min-width: 0;
+}
+.dshpp-page :is(.dshpp-tools, .dshpp-admin, .dshpp-patch-details) > summary {
+  min-height: 42px;
+  font-weight: 550;
+}
+.dshpp-admin-actions {
+  margin: 5px 0;
+}
+.dshpp-page .dshpp-table .dshpp-id {
+  padding-inline: 7px;
+  white-space: nowrap;
+  width: 52px;
+}
+.dshpp-options > * {
+  min-width: 0;
+}
+@container purge-page (min-width: 740px) {
+  .dshpp-options.is-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .dshpp-options.is-pair:has(.dshpp-cg-section details[open]) {
+    display: block;
+  }
+  .dshpp-options.is-pair .dshpp-sw {
+    min-height: 128px;
+  }
+}
+.dshpp-page .dshpp-status-body :is(button, summary):focus-visible {
+  outline: 2px solid var(--dshpp-accent);
+  outline-offset: 3px;
 }
 .dshpp-bar {
   display: flex;
-  height: 7px;
+  height: 5px;
   border-radius: 99px;
   overflow: hidden;
   background: var(--dshpp-bg-2);
@@ -771,9 +898,11 @@
 .dshpp-bar .is-wait {
   background: var(--dshpp-warn);
 }
-.dshpp-bar .is-off {
-  background: var(--dshpp-mute);
-  opacity: 0.45;
+.dshpp-bar .is-bad {
+  background: var(--dshpp-bad);
+}
+.dshpp-tile.is-bad .dshpp-tile-v {
+  color: var(--dshpp-bad);
 }
 .dshpp-tiles {
   display: grid;
@@ -781,14 +910,10 @@
   gap: 10px;
 }
 .dshpp-tile {
-  border: 1px solid var(--dshpp-line);
-  border-radius: 10px;
-  padding: 8px 11px;
+  padding: 6px 10px;
   background: var(--dshpp-bg-2);
+  border-radius: 8px;
   min-width: 0;
-}
-.dshpp-tile.is-na {
-  border-style: dashed;
 }
 .dshpp-tile-k {
   display: flex;
@@ -810,8 +935,7 @@
 .dshpp-tile.is-wait .dshpp-tile-v {
   color: var(--dshpp-warn);
 }
-.dshpp-tile.is-off .dshpp-tile-v,
-.dshpp-tile.is-na .dshpp-tile-v {
+.dshpp-tile.is-off .dshpp-tile-v {
   color: var(--dshpp-mute);
 }
 
@@ -1026,8 +1150,12 @@
 
 /* 窄屏：两列 → 单列，四格 → 2×2，开关加大触摸目标 */
 @container purge-page (max-width: 640px) {
-  .dshpp-health-big {
-    font-size: 22px;
+  .dshpp-page .dshpp-status-ops :is(button, .dshpp-scan),
+  .dshpp-page .dshpp-copy button {
+    min-height: 40px;
+  }
+  .dshpp-status-ops {
+    width: 100%;
   }
   .dshpp-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1105,12 +1233,9 @@
   .dshpp-sw {
     padding: 11px 12px;
   }
-  .dshpp-health {
-    padding: 12px;
-  }
 }
 
-/* 补丁明细改成常显区块（不再是折叠壳） */
+/* 补丁明细 */
 .dshpp-patch-details {
   display: block;
 }
@@ -1118,7 +1243,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin: 18px 0 6px;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1141,7 +1266,7 @@
 /* 标题行：页面名 + 操作组 + 扫描时间 */
 .dshpp-status-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
@@ -1173,21 +1298,6 @@
   line-height: 1.2;
 }
 
-/* 健康度：主数字与四格 */
-.dshpp-health {
-  padding: 18px 20px;
-  border-radius: 12px;
-}
-.dshpp-health-big {
-  font-size: 30px;
-  font-weight: 680;
-}
-.dshpp-health-big small {
-  font-size: 15px;
-}
-.dshpp-tile {
-  padding: 10px 12px;
-}
 .dshpp-tile-k {
   font-size: 11.5px;
 }
@@ -1262,32 +1372,6 @@
 }
 .dshpp-step span {
   font-size: 12.5px;
-}
-
-/* 维护区头部的版本号 */
-.dshpp-maint-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.dshpp-maint-head h3 {
-  margin: 0;
-}
-.dshpp-maint-ver {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--dshpp-mute);
-}
-.dshpp-maint-ver b {
-  font-weight: 600;
-  color: var(--pg-ok);
-  border: 1px solid color-mix(in srgb, var(--pg-ok) 40%, transparent);
-  border-radius: 99px;
-  padding: 0 6px;
-  font-size: 11px;
 }
 
 /* 明细表第二行：英文标识符（对齐样稿的两行结构） */
