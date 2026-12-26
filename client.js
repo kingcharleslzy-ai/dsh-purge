@@ -13271,7 +13271,7 @@ function ScopeSummary({ state, active }) {
 function safeDiagnostics(state, versions) {
   const version = (v) => typeof v === "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:rc|alpha|beta)\.\d{1,5})?$/.test(v) ? v : "?";
   const known = (v, values) => values.includes(v) ? v : "?";
-  const panel = true ? "1.9.0" : "";
+  const panel = true ? "1.9.1" : "";
   const info = state?.ok === true ? state : {};
   const update = (versions ?? info.versions)?.available;
   const lines = [
@@ -17185,11 +17185,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.9.0") return null;
+  if (!backend || backend === "1.9.1") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.9.0" })
+    t("page.mismatch", { backend, panel: "1.9.1" })
   );
 }
 function PurgePage() {
@@ -17254,7 +17254,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.0")
+            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.1")
           ) : null
         )
       )
@@ -18740,7 +18740,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.9.0");
+    return h("span", null, "Purge \xB7 1.9.1");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime, namespace } = {}) {
