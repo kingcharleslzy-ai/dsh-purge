@@ -11470,9 +11470,9 @@ function diagnosticPart(message) {
     if (!params) continue;
     const reasonKey = exactDiagnostics.get(params.reason);
     if (cliReasons.has(reasonKey)) params.reason = translate(reasonKey);
-    for (const field of ["agent", "prompt"]) {
-      if (params[field] === panelZh["diagnostic.unknownVersion"])
-        params[field] = translate("diagnostic.unknownVersion");
+    for (const field2 of ["agent", "prompt"]) {
+      if (params[field2] === panelZh["diagnostic.unknownVersion"])
+        params[field2] = translate("diagnostic.unknownVersion");
     }
     return translate(key, params);
   }
@@ -12846,12 +12846,12 @@ function InjectSettings() {
         body: JSON.stringify({ ...patch, expectedRevision: revision.current })
       });
       const confirmed = verifiedConfig(d);
-      for (const field of [
+      for (const field2 of [
         "includeModels",
         "excludeProviders",
         "excludeModels"
       ]) {
-        if (patch[field] && (!Array.isArray(confirmed[field]) || listText(confirmed[field]) !== listText([...new Set(patch[field])])))
+        if (patch[field2] && (!Array.isArray(confirmed[field2]) || listText(confirmed[field2]) !== listText([...new Set(patch[field2])])))
           throw new Error(t("inject.invalid"));
       }
       applyConfig(confirmed, setters);
@@ -12968,19 +12968,19 @@ function InjectSettings() {
       )
     ),
     ...Object.entries(routes).map(
-      ([field, value]) => h(
+      ([field2, value]) => h(
         "label",
-        { key: field },
-        t("inject." + field),
+        { key: field2 },
+        t("inject." + field2),
         h("textarea", {
-          key: JSON.stringify([field, value]),
+          key: JSON.stringify([field2, value]),
           rows: 2,
           className: "dshpp-textarea",
           disabled,
           defaultValue: value,
           onBlur: (event) => {
             const next = parseList(event.target.value);
-            if (listText(next) !== value) save({ [field]: next });
+            if (listText(next) !== value) save({ [field2]: next });
           }
         })
       )
@@ -13149,7 +13149,7 @@ function VersionSummary({ info }) {
   const loaded = info.runtime_evidence?.loaded?.version || info.plugin_version;
   const installed = disk?.installed;
   const same = installed && installed === loaded;
-  const field = (label, value) => h(
+  const field2 = (label, value) => h(
     "span",
     { className: "dshpp-strip-item" },
     t("overview." + label),
@@ -13158,14 +13158,14 @@ function VersionSummary({ info }) {
   return h(
     "div",
     { className: "dshpp-versions" },
-    same ? field("identical", installed) : field("loaded", loaded || t("overview.unverified")),
-    !same && field(
+    same ? field2("identical", installed) : field2("loaded", loaded || t("overview.unverified")),
+    !same && field2(
       "installed",
       installed || t(
         disk?.error === "missing" ? "overview.notFound" : "overview.unverified"
       )
     ),
-    disk?.available ? field("update", disk.available) : h(
+    disk?.available ? field2("update", disk.available) : h(
       "span",
       null,
       t(
@@ -13271,7 +13271,7 @@ function ScopeSummary({ state, active }) {
 function safeDiagnostics(state, versions) {
   const version = (v) => typeof v === "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:rc|alpha|beta)\.\d{1,5})?$/.test(v) ? v : "?";
   const known = (v, values) => values.includes(v) ? v : "?";
-  const panel = true ? "1.9.0" : "";
+  const panel = true ? "1.9.1" : "";
   const info = state?.ok === true ? state : {};
   const update = (versions ?? info.versions)?.available;
   const lines = [
@@ -16160,16 +16160,16 @@ function StatusExtras({ status = null, onStatus = () => {
       setBusy(false);
     }
   }
-  async function switchSetting(field) {
+  async function switchSetting(field2) {
     try {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          [field]: !(field === "rescue" ? rescue : thinkingOff)
+          [field2]: !(field2 === "rescue" ? rescue : thinkingOff)
         })
       });
-      if (field === "rescue") {
+      if (field2 === "rescue") {
         setRescue(r.refusalRetryEffort === "off");
         setNotice(
           r.refusalRetryEffort === "off" ? translate("maint.rescueOn") : translate("maint.rescueOff")
@@ -17185,11 +17185,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.9.0") return null;
+  if (!backend || backend === "1.9.1") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.9.0" })
+    t("page.mismatch", { backend, panel: "1.9.1" })
   );
 }
 function PurgePage() {
@@ -17254,7 +17254,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.0")
+            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.1")
           ) : null
         )
       )
@@ -17373,23 +17373,39 @@ function PurgePage() {
 var sidebar_glyph_default = "data:image/png;base64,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";
 
 // src/state/preset-menu.js
+var bindings = /* @__PURE__ */ new WeakMap();
+function field(root, suffix) {
+  const element = root.querySelector(`[class*="${suffix}"]`);
+  const token = element && [...element.classList].find((x) => x.endsWith(suffix));
+  if (token && token.length > suffix.length)
+    return { element, prefix: token.slice(0, -suffix.length) };
+}
 function bindPresetMenu(doc, listPresets) {
   let turn = 0;
   let cleanup = () => {
   };
+  function cancel() {
+    turn++;
+    cleanup();
+  }
+  const owners = bindings.get(doc) ?? /* @__PURE__ */ new Set();
+  for (const reset of owners) reset();
+  owners.add(cancel);
+  bindings.set(doc, owners);
   function open(event) {
+    if (owners.size !== 1) return;
     const trigger = event.target.closest?.('button[aria-haspopup="menu"]');
-    const label = trigger?.querySelector('[class$="_seatLabel"]');
-    if (!label || trigger.getAttribute("aria-expanded") !== "false") return;
-    const prefix = [...label.classList].find((x) => x.endsWith("_seatLabel"))?.slice(0, -"_seatLabel".length);
-    if (!prefix || !trigger.classList.contains(prefix + "_seat")) return;
+    if (trigger?.getAttribute("aria-expanded") !== "false") return;
+    const seat = field(trigger, "_seatLabel");
+    if (!seat || !trigger.classList.contains(seat.prefix + "_seat")) return;
+    const previous = new Set(doc.querySelectorAll('[role="menu"]'));
     const revision = ++turn;
     cleanup();
+    const active = () => revision === turn && trigger.isConnected && trigger.getAttribute("aria-expanded") === "true";
     doc.defaultView.setTimeout(async () => {
-      if (revision !== turn || trigger.getAttribute("aria-expanded") !== "true")
-        return;
+      if (!active()) return;
       const menus = [...doc.querySelectorAll('[role="menu"]')].filter(
-        (menu2) => menu2.getElementsByClassName(prefix + "_itemName").length
+        (menu2) => !previous.has(menu2) && field(menu2, "_itemName")
       );
       if (menus.length !== 1) return;
       const menu = menus[0];
@@ -17399,8 +17415,7 @@ function bindPresetMenu(doc, listPresets) {
       } catch {
         return;
       }
-      if (!Array.isArray(rows) || revision !== turn || !menu.isConnected || trigger.getAttribute("aria-expanded") !== "true")
-        return;
+      if (!Array.isArray(rows) || !active() || !menu.isConnected) return;
       const hidden = /* @__PURE__ */ new Set();
       function restore(button) {
         button.disabled = false;
@@ -17410,12 +17425,18 @@ function bindPresetMenu(doc, listPresets) {
       function reconcile() {
         const rendered = /* @__PURE__ */ new Map();
         for (const button of menu.querySelectorAll('button[role="menuitem"]')) {
-          const name2 = button.getElementsByClassName(prefix + "_itemName")[0]?.textContent;
+          if (button.closest('[role="menu"]') !== menu) continue;
+          const title = field(button, "_itemName");
+          if (!title || button.getAttribute("aria-disabled") === "true")
+            continue;
+          const name2 = title.element.textContent;
           const description = button.getElementsByClassName(
-            prefix + "_itemDesc"
+            title.prefix + "_itemDesc"
           )[0]?.textContent;
+          if (!name2 || !description || button.disabled && !hidden.has(button))
+            continue;
           const matches = rows.filter(
-            (row) => row.name === name2 && row.description === description
+            (row) => row?.name === name2 && row.description === description
           );
           if (matches.length === 1) rendered.set(button, matches[0]);
         }
@@ -17425,7 +17446,7 @@ function bindPresetMenu(doc, listPresets) {
             row.id
           )?.[1];
           const marker = "\uFF08\u5386\u53F2\u517C\u5BB9 \xB7 " + suffix + "\uFF09";
-          if (!suffix || !row.name?.endsWith(marker) || row.broken !== void 0 || row.isDefault || row.name === label.textContent || button.contains(doc.activeElement) || button.disabled && !hidden.has(button))
+          if (!suffix || !row.name?.endsWith(marker) || row.broken !== void 0 || row.isDefault || row.name === seat.element.textContent || button.contains(doc.activeElement))
             continue;
           const canonical = row.name.slice(0, -marker.length);
           if (canonical.endsWith(" \xB7 \u5B50\u4EFB\u52A1") && [...rendered.values()].some(
@@ -17435,21 +17456,22 @@ function bindPresetMenu(doc, listPresets) {
         }
         for (const button of hidden) if (!collapse.has(button)) restore(button);
         for (const button of collapse) {
-          button.disabled = true;
+          if (!button.disabled) button.disabled = true;
           button.setAttribute("data-purge-collapsed-alias", "");
           hidden.add(button);
         }
       }
       reconcile();
       const observer = new doc.defaultView.MutationObserver(() => {
-        if (!menu.isConnected || trigger.getAttribute("aria-expanded") !== "true")
-          cleanup();
+        if (!active() || !menu.isConnected) cleanup();
         else reconcile();
       });
       observer.observe(menu, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["disabled", "aria-disabled"]
       });
       observer.observe(trigger, {
         attributes: true,
@@ -17466,8 +17488,8 @@ function bindPresetMenu(doc, listPresets) {
   }
   doc.addEventListener("click", open, true);
   return () => {
-    turn++;
-    cleanup();
+    cancel();
+    owners.delete(cancel);
     doc.removeEventListener("click", open, true);
   };
 }
@@ -18718,7 +18740,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.9.0");
+    return h("span", null, "Purge \xB7 1.9.1");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime, namespace } = {}) {
