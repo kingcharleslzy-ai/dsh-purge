@@ -62,6 +62,70 @@ test('mergeInjectConfig：layers 的非法键被丢弃', () => {
   assert.deepEqual(next.layers, { main: false });
 });
 
+test('mergeInjectConfig：includeModels 白名单去空白、去重，可清空，非法类型不覆盖', () => {
+  const current = { enabled: true, includeModels: ['old-*'] };
+  const next = mergeInjectConfig(current, {
+    includeModels: [
+      ' deepseek-v4.1-flash* ',
+      'deepseek-v4-pro*',
+      'deepseek-v4.1-flash*',
+      '',
+    ],
+  });
+  assert.deepEqual(next.includeModels, ['deepseek-v4.1-flash*', 'deepseek-v4-pro*']);
+  assert.deepEqual(mergeInjectConfig(next, { includeModels: [] }).includeModels, []);
+  assert.deepEqual(
+    mergeInjectConfig(next, { includeModels: 'not-array' }).includeModels,
+    ['deepseek-v4.1-flash*', 'deepseek-v4-pro*'],
+  );
+  assert.deepEqual(
+    mergeInjectConfig(next, { includeModels: [123] }).includeModels,
+    ['deepseek-v4.1-flash*', 'deepseek-v4-pro*'],
+  );
+  assert.deepEqual(
+    mergeInjectConfig(next, { enabled: false }).includeModels,
+    ['deepseek-v4.1-flash*', 'deepseek-v4-pro*'],
+    '保存其它字段不丢白名单',
+  );
+});
+
+test('describeInjectConfig：呈现 includeModels 并纳入 revision', () => {
+  const described = describeInjectConfig({ enabled: true, includeModels: ['deepseek-v4.1-flash*'] });
+  assert.deepEqual(described.includeModels, ['deepseek-v4.1-flash*']);
+  assert.deepEqual(describeInjectConfig(undefined).includeModels, []);
+  const revA = describeInjectConfig({ enabled: true, includeModels: ['deepseek-v4.1-flash*'] }).revision;
+  const revB = describeInjectConfig({ enabled: true, includeModels: ['deepseek-v4-pro*'] }).revision;
+  assert.notEqual(revA, revB, '修改白名单会使旧 revision 失效');
+});
+
+test('writeInjectConfig：白名单经 configEditor 保存，过期 revision 被拒', async () => {
+  const entry = { options: { name: 'dsh-purge-community' } };
+  let stored = { enabled: true, includeModels: [] };
+  const editor = {
+    entries: () => [entry],
+    async edit(_entry, change) {
+      stored = change(stored);
+    },
+  };
+  const ctx = {
+    fiber: { entry },
+    get: (name) =>
+      name === 'loader' ? { entries: () => [entry] } : name === 'configEditor' ? editor : undefined,
+  };
+  const saved = await writeInjectConfig(ctx, {
+    includeModels: ['deepseek-v4.1-flash*', 'deepseek-v4-pro*'],
+  });
+  assert.equal(saved.ok, true);
+  assert.deepEqual(saved.config.includeModels, ['deepseek-v4.1-flash*', 'deepseek-v4-pro*']);
+  assert.deepEqual(stored.includeModels, ['deepseek-v4.1-flash*', 'deepseek-v4-pro*']);
+  const stale = await writeInjectConfig(ctx, {
+    includeModels: [],
+    expectedRevision: 'stale-revision',
+  }).catch((error) => error);
+  assert.equal(stale.code, 'PURGE_SETTINGS_CONFLICT');
+  assert.deepEqual(stored.includeModels, ['deepseek-v4.1-flash*', 'deepseek-v4-pro*']);
+});
+
 test('mergeInjectConfig：cur 为空或非法时返回干净对象', () => {
   assert.deepEqual(mergeInjectConfig(null, { excludeSessions: ['a'] }), { excludeSessions: ['a'] });
   assert.deepEqual(mergeInjectConfig('bad', {}), {});

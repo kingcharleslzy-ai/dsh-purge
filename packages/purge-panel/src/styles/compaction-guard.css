@@ -1,0 +1,48 @@
+/* Compaction guard notice (global shell overlay) and status-page section. */
+.dshpp-cg-notice {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147482900;
+  width: min(680px, calc(100vw - 24px));
+  box-sizing: border-box;
+  color: var(--dsw-alias-label-primary, #171717);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+.dshpp-cg-notice .dshpp-cg-card {
+  max-height: 82vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid
+    color-mix(in srgb, var(--dshpp-warn, #8a5a12) 45%, var(--dshpp-line, #ddd));
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);
+}
+.dshpp-cg-section {
+  margin-top: 12px;
+}
+.dshpp-cg-section > details {
+  margin-top: 10px;
+}
+.dshpp-cg-diagnostics,
+.dshpp-cg-row {
+  padding: 10px 0;
+}
+.dshpp-cg-row {
+  border-top: 1px solid var(--dshpp-line);
+  margin-top: 8px;
+}
+.dshpp-cg-error {
+  color: var(--dshpp-warn);
+}
+.dshpp-cg-note {
+  color: var(--dshpp-mute);
+  margin: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

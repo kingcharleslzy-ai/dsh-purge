@@ -11,7 +11,7 @@ A self-hosted add-on for DeepSeek Harness: prompt and configuration management �
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend daily rank 18 on October 21, 2026](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-Current version 1.8.13 · supports **DSH Desktop 0.3.0-rc.4** · [0.3.0-rc.1 / rc.2 / rc.3 / rc.4 compatibility](compatibility.md)
+Current version 1.8.28 · supports **DSH Desktop 0.4.0-alpha.1 / 0.3.0-rc.5** · [Compatibility](compatibility.md)
 
 **Original project and author:** independently maintained from [dsh-purge by 小杨 / YuJunZhiXue](https://github.com/YuJunZhiXue/dsh-purge). The original repository is available again. Original attribution, copyright and the MIT license are retained; this community distribution is not an official upstream release.
 
@@ -23,21 +23,39 @@ Current version 1.8.13 · supports **DSH Desktop 0.3.0-rc.4** · [0.3.0-rc.1 / r
 
 ---
 
-## Deepfall — Open-Source macOS Skydive Built & Tuned for DeepSeek
+## Deepfall — A DSH-based desktop AI assistant for Mac and Windows, built for DeepSeek
 
-**Press `⌥ Space`, then say or type what you want. DeepSeek Flash reads your screen and does the work across the apps on your Mac**: Chrome, WPS, Finder and any other desktop app. Look things up and save images, fill in sheets and build slides, tidy files, even play a browser mini-game.
+**Press `⌥ Space` (`Alt + Space` on Windows), say or type what you need, and it reads your screen and works across your apps for you. It brings its own DSH background service and stays out of Purge's way.**
 
-> “Find a seaside sunset photo in the browser and save it. Then make a three-slide weekend plan in WPS with that photo on the cover.”
+<table width="100%">
+<tr>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/09-hero-workspace.png" width="100%" alt="Deepfall at work: the bar at the top of the screen shows it running with a red Stop button while the browser below searches on its own"><br><sub>Gets work done, stops when you say</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/v019-bluebell-light.png" width="100%" alt="Bluebell, a small blue-haired desktop pet in a maid dress with a fish tail, with a frosted white input bar above her"><br><sub>Bluebell, an original desktop pet</sub></td>
+<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/01-panel-idle-standby.png" width="100%" alt="The minimal capsule at rest: whale icon, Deepfall, a click-to-type field and a microphone"><br><sub>Or a minimal capsule</sub></td>
+</tr>
+</table>
 
-1. **Its own clean process, fully separate from your everyday DSH**　Deepfall runs a dedicated background process with its own data folder and no listening ports. It loads none of the plugins, global hooks or patches from your everyday DSH (Purge included), so the two never interfere.
-2. **Always-on voice that yields at once**　Press the shortcut and just talk, or click the panel to type. Touch the keyboard or mouse while it works and it pauses immediately, waits until you have been idle for 3 seconds, rereads the window and carries on. It never fights you for the pointer.
-3. **Free, open source, zero prerequisites**　macOS 15.4 or newer. No Node, Homebrew or existing DSH needed: paste one line in Terminal. Models run on your own DeepSeek account or API key.
+- **Mac and Windows, small downloads**　The Mac build is about 9.2 MB, notarized by Apple, universal for Apple silicon and Intel. The Windows 10/11 installer is about 20 MB, with a portable build of about 12 MB. Click through the guided setup: no Terminal, and no Node or DSH needed first.
+- **Installs in mainland China without a proxy**　On first setup it picks the faster of the official registry and a public mirror in China, switches over if one stalls, and checks every file against a locked manifest.
+- **Works in the background, never fights you for the mouse**　Find pictures in the browser, build slides in WPS, fill in sheets. The title bar shows live what each step is doing with “step N · X s”; say one more sentence to change course, or say stop. It only hands control back when you touch the app it is using.
+- **Office editing, pet or capsule: your choice**　One click in Settings adds the optional “office documents in place (Word / Excel / PowerPoint)” extension, kept out of the main installer. Bluebell lives on your desktop by default; right-click to switch to the minimal capsule.
+- **Stays out of your Purge setup**　It runs on its own, loads none of your plugins and opens no listening ports. Put private apps on the block list and it leaves them alone; one click in Settings removes it completely. Free and open source, using your own DeepSeek account or API key.
+
+<p align="center">
+<a href="https://github.com/kingcharleslzy-ai/deepfall/releases/latest"><strong>⬇ Download the latest Deepfall (Mac .dmg / Windows .exe)</strong></a>　　<a href="https://github.com/kingcharleslzy-ai/deepfall"><strong>See the full demo and setup guide →</strong></a><br>
+<sub>v0.21.0 · Mac notarized by Apple, macOS 15.4 or later · Windows 10/11 x64; if the first run shows “Windows protected your PC”, click More info → Run anyway</sub>
+</p>
+
+<details>
+<summary>Prefer Terminal on a Mac? One line installs it too</summary>
 
 ```sh
-curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/download/v0.13.0/install.sh | sh
+curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/latest/download/install.sh | sh
 ```
 
-[Open the Deepfall repository for screenshots and the full guide →](https://github.com/kingcharleslzy-ai/deepfall)　0.13.0 is experimental and its interface is mostly Chinese. Ask it to stop before consequential actions.
+</details>
+
+<sub>The interface is mostly Chinese; instructions in English are understood. Start in windows that hold nothing private and let it stop before important actions. DeepSeek usage is billed to your own account.</sub>
 
 ## What it is
 
@@ -85,7 +103,7 @@ Leave the npm registry at its working value. If pnpm requests `github.com/…/ya
 - CLI/Web users who already have `dsh` on PATH and use the `web` profile can use the official command below. Desktop users should not download another npx host to install into their existing desktop profile.
 
 ```sh
-dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.13/dsh-purge-community-1.8.13.tgz"
+dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.28/dsh-purge-community-1.8.28.tgz"
 ```
 
 Use the actual instance's profile and `DSH_HOME`. This project distributes via GitHub; do not substitute bare npm package names. The official command does not run our extra Release SHA256 check, migration snapshot or rollback wrapper.
@@ -116,7 +134,7 @@ Quit and reopen DSH manually after each action. A partial restore reports the fi
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
-1.8.13 adds DSH 0.3.0-rc.4 support for both signed macOS channels and Web while retaining signed native-file checks. Later 0.3 releases are probed by component identity, matched versions and known implementation shapes; any mismatch stops writes. The environment page restores read-only self-checks and confirmed ordinary dependency installs (Homebrew / WinGet / APT, without elevation), without the legacy setup script. Windows handoff waits and status, post-handoff CLI location, update-channel whitespace handling and the red-team evidence ledger are fixed; the home page also introduces Deepfall. [Release notes](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.13).
+Version 1.8.28 provides an upgrade for early 1.8.27 downloads. The optional preset now checks the offline archive, targets the current profile and preserves independent installations. [Release notes](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.28).
 
 Two separate preferences (check / install), default check-only every six hours. Installing never restarts the app — you decide when to reopen it.
 
@@ -124,7 +142,7 @@ Two separate preferences (check / install), default check-only every six hours. 
 
 Historical macOS tests on 0.2.2-rc.2 found no patch drift. Windows coverage for that version was limited to preset cards and startup diagnostics. The built-in rewind button has been retired.
 
-Plugin `dsh-purge-community` 1.8.13 · verified on DSH Desktop [0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
+Plugin `dsh-purge-community` 1.8.28 · verified on DSH Desktop [0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
 
 ## Troubleshooting
 
@@ -183,22 +201,30 @@ Thank you to the original author, code contributors, and everyone who provided r
   <tr>
     <td align="center" width="120"><a href="https://github.com/0xnuu"><img src="https://avatars.githubusercontent.com/u/113989865?s=112" width="56" height="56" alt="0xnuu" /><br /><sub>0xnuu</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/21hbguo"><img src="https://avatars.githubusercontent.com/u/139569698?s=112" width="56" height="56" alt="21hbguo" /><br /><sub>21hbguo</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/751836594"><img src="https://avatars.githubusercontent.com/u/15062343?s=112" width="56" height="56" alt="751836594" /><br /><sub>751836594</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Akiiia"><img src="https://avatars.githubusercontent.com/u/74829345?s=112" width="56" height="56" alt="Akiiia" /><br /><sub>Akiiia</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/AkiraNyx"><img src="https://avatars.githubusercontent.com/u/176532870?s=112" width="56" height="56" alt="AkiraNyx" /><br /><sub>AkiraNyx</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/ankepoipoi"><img src="https://avatars.githubusercontent.com/u/314255825?s=112" width="56" height="56" alt="ankepoipoi" /><br /><sub>ankepoipoi</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/cracer4869"><img src="https://avatars.githubusercontent.com/u/46320829?s=112" width="56" height="56" alt="cracer4869" /><br /><sub>cracer4869</sub></a></td>
   </tr>
   <tr>
+    <td align="center" width="120"><a href="https://github.com/BiaoQingshua1-st4ck"><img src="https://avatars.githubusercontent.com/u/371778133?s=112" width="56" height="56" alt="BiaoQingshua1-st4ck" /><br /><sub>BiaoQingshua1-st4ck</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/brixtonpham"><img src="https://avatars.githubusercontent.com/u/117471232?s=112" width="56" height="56" alt="brixtonpham" /><br /><sub>brixtonpham</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/cracer4869"><img src="https://avatars.githubusercontent.com/u/46320829?s=112" width="56" height="56" alt="cracer4869" /><br /><sub>cracer4869</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/djs11eee-png"><img src="https://avatars.githubusercontent.com/u/357155267?s=112" width="56" height="56" alt="djs11eee-png" /><br /><sub>djs11eee-png</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/dropcake333"><img src="https://avatars.githubusercontent.com/u/291205689?s=112" width="56" height="56" alt="dropcake333" /><br /><sub>dropcake333</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/fomaper"><img src="https://avatars.githubusercontent.com/u/38674512?s=112" width="56" height="56" alt="fomaper" /><br /><sub>fomaper</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/Gaoshou101"><img src="https://avatars.githubusercontent.com/u/188431084?s=112" width="56" height="56" alt="Gaoshou101" /><br /><sub>Gaoshou101</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/itsgoodday"><img src="https://avatars.githubusercontent.com/u/300702050?s=112" width="56" height="56" alt="itsgoodday" /><br /><sub>itsgoodday</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/Kilig1058674225"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="Kilig1058674225" /><br /><sub>Kilig1058674225</sub></a></td>
   </tr>
   <tr>
+    <td align="center" width="120"><a href="https://github.com/FreeXMelody"><img src="https://avatars.githubusercontent.com/u/25904979?s=112" width="56" height="56" alt="FreeXMelody" /><br /><sub>FreeXMelody</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Gaoshou101"><img src="https://avatars.githubusercontent.com/u/188431084?s=112" width="56" height="56" alt="Gaoshou101" /><br /><sub>Gaoshou101</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/itsgoodday"><img src="https://avatars.githubusercontent.com/u/300702050?s=112" width="56" height="56" alt="itsgoodday" /><br /><sub>itsgoodday</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/junwen-lu"><img src="https://avatars.githubusercontent.com/u/15062343?s=112" width="56" height="56" alt="junwen-lu" /><br /><sub>junwen-lu</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/Kilig1058674225"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="Kilig1058674225" /><br /><sub>Kilig1058674225</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Legeo969"><img src="https://avatars.githubusercontent.com/u/79903511?s=112" width="56" height="56" alt="Legeo969" /><br /><sub>Legeo969</sub></a></td>
+  </tr>
+  <tr>
     <td align="center" width="120"><a href="https://github.com/LinyiAIGC"><img src="https://avatars.githubusercontent.com/u/68159061?s=112" width="56" height="56" alt="LinyiAIGC" /><br /><sub>LinyiAIGC</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/lvhaojie456"><img src="https://avatars.githubusercontent.com/u/223068026?s=112" width="56" height="56" alt="lvhaojie456" /><br /><sub>lvhaojie456</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/lyufeng000"><img src="https://avatars.githubusercontent.com/u/168790556?s=112" width="56" height="56" alt="lyufeng000" /><br /><sub>lyufeng000</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Musan-34"><img src="https://avatars.githubusercontent.com/u/279201993?s=112" width="56" height="56" alt="Musan-34" /><br /><sub>Musan-34</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/nanirise"><img src="https://avatars.githubusercontent.com/u/222086913?s=112" width="56" height="56" alt="nanirise" /><br /><sub>nanirise</sub></a></td>
@@ -207,12 +233,14 @@ Thank you to the original author, code contributors, and everyone who provided r
   <tr>
     <td align="center" width="120"><a href="https://github.com/qianxuno"><img src="https://avatars.githubusercontent.com/u/179305118?s=112" width="56" height="56" alt="qianxuno" /><br /><sub>qianxuno</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/RedContritio"><img src="https://avatars.githubusercontent.com/u/25874478?s=112" width="56" height="56" alt="RedContritio" /><br /><sub>RedContritio</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/ShuoweiFu"><img src="https://avatars.githubusercontent.com/u/203367377?s=112" width="56" height="56" alt="ShuoweiFu" /><br /><sub>ShuoweiFu</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/TLcmmmm"><img src="https://avatars.githubusercontent.com/u/167976723?s=112" width="56" height="56" alt="TLcmmmm" /><br /><sub>TLcmmmm</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/Tofu707"><img src="https://avatars.githubusercontent.com/u/178003727?s=112" width="56" height="56" alt="Tofu707" /><br /><sub>Tofu707</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/xiaobaifly7"><img src="https://avatars.githubusercontent.com/u/196511160?s=112" width="56" height="56" alt="xiaobaifly7" /><br /><sub>xiaobaifly7</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/xinspark"><img src="https://avatars.githubusercontent.com/u/109896752?s=112" width="56" height="56" alt="xinspark" /><br /><sub>xinspark</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/uettypi"><img src="https://avatars.githubusercontent.com/u/186441686?s=112" width="56" height="56" alt="uettypi" /><br /><sub>uettypi</sub></a></td>
   </tr>
   <tr>
+    <td align="center" width="120"><a href="https://github.com/xiaobaifly7"><img src="https://avatars.githubusercontent.com/u/196511160?s=112" width="56" height="56" alt="xiaobaifly7" /><br /><sub>xiaobaifly7</sub></a></td>
+    <td align="center" width="120"><a href="https://github.com/xinspark"><img src="https://avatars.githubusercontent.com/u/109896752?s=112" width="56" height="56" alt="xinspark" /><br /><sub>xinspark</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/YifanHere"><img src="https://avatars.githubusercontent.com/u/62582492?s=112" width="56" height="56" alt="YifanHere" /><br /><sub>YifanHere</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/ZhizhenS"><img src="https://avatars.githubusercontent.com/u/290656878?s=112" width="56" height="56" alt="ZhizhenS" /><br /><sub>ZhizhenS</sub></a></td>
   </tr>

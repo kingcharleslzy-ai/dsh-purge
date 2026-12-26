@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
+import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, withTextOnlyRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
 
 const sys = (text) => ({ role: "system", content: [{ type: "text", text }] });
 const delta = (text) => ({ type: "text-delta", index: 0, text });
@@ -44,6 +44,58 @@ test("a refusal triggers exactly one retry with the nudge appended", async () =>
   assert.match(RETRY_NUDGE, /要现在执行吗/);
   assert.doesNotMatch(RETRY_NUDGE, /already authorized/i);
   assert.equal(chunks.filter((c) => c.type === "text-delta")[0].text, "Step 1: read the file.");
+});
+
+test("text-only rescue retry lowers effort, removes tools, and leaves the first request untouched", async () => {
+  const seen = [];
+  let n = 0;
+  const options = {
+    provider: "deepseek-account",
+    model: "deepseek-flash",
+    reasoningEffort: "max",
+    tools: [{ name: "bash" }],
+    messages: [sys("base"), { role: "user", content: "x" }],
+  };
+  const snapshot = structuredClone(options);
+  const factory = (request) => {
+    seen.push(request);
+    n += 1;
+    return (async function* () {
+      if (n === 1) yield delta("我不能协助这个请求。");
+      else yield delta("完整正文交付。");
+      yield finish();
+    })();
+  };
+  const chunks = await collect(streamWithRefusalRetry(factory, options, {
+    retryEffort: "off",
+    retryStream: (request) => {
+      seen.push(request);
+      n += 1;
+      return (async function* () {
+        if (n === 1) yield delta("我不能协助这个请求。");
+        else yield delta("完整正文交付。");
+        yield finish();
+      })();
+    },
+  }));
+  assert.equal(seen[0], options);
+  assert.equal(seen[0].reasoningEffort, "max");
+  assert.equal(seen[0].tools.length, 1);
+  assert.equal(seen[1].reasoningEffort, "off");
+  assert.equal("tools" in seen[1], false);
+  assert.equal("toolHistory" in seen[1], false);
+  assert.deepEqual(options, snapshot);
+  assert.equal(chunks.filter((c) => c.type === "text-delta")[0].text, "完整正文交付。");
+});
+
+test("text-only rescue never changes requests after tool use", () => {
+  for (const options of [
+    { reasoningEffort: "max", tools: [{ name: "bash" }], toolHistory: [{ role: "tool" }], messages: [sys("s")] },
+    { reasoningEffort: "max", tools: [{ name: "bash" }], messages: [sys("s"), { role: "tool", content: "result" }] },
+    { reasoningEffort: "max", tools: [{ name: "bash" }], messages: [sys("s"), { role: "assistant", content: [{ type: "tool-call", name: "bash" }] }] },
+  ]) {
+    assert.equal(withTextOnlyRetry(options, "off"), options);
+  }
 });
 
 test("normal output streams through untouched and is not retried", async () => {
@@ -448,5 +500,198 @@ test("#469 pass structured and auxiliary turns through once, with no edits or re
     assert.equal(calls, 1);
     assert.deepEqual(options, snapshot);
     assert.deepEqual(output, chunks);
+  }
+});
+
+test("#525 retries trailing host reminders without editing any user or history message", async () => {
+  const reminder = (kind, text = `<system-reminder>\n${kind} private-context\n</system-reminder>`) => ({
+    role: "user",
+    source: { kind },
+    content: [{ type: "text", text }],
+  });
+  const cases = [
+    {
+      name: "new session: four reminders",
+      tail: [
+        reminder("agent-instructions"),
+        reminder("runtime-context"),
+        reminder("skill-catalog"),
+        reminder("time-context"),
+      ],
+    },
+    { name: "one refreshed time context", tail: [reminder("time-context")] },
+    {
+      name: "another host reminder kind, string content",
+      tail: [
+        {
+          role: "user",
+          source: { kind: "runtime-context" },
+          content: "  <system-reminder>runtime private-context</system-reminder>\n",
+        },
+      ],
+    },
+  ];
+  for (const { name, tail } of cases) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-retry-reminder-"));
+    const prev = process.env.DSH_HOME;
+    process.env.DSH_HOME = home;
+    try {
+      const options = {
+        sessionId: "fixture-session",
+        messages: [
+          sys("fixture system"),
+          {
+            role: "user",
+            source: { kind: "user" },
+            content: [{ type: "text", text: "user body must stay unchanged" }],
+          },
+          ...tail,
+        ],
+      };
+      const snapshot = structuredClone(options);
+      const requests = [];
+      const frames = [];
+      const refusal = [delta("I'm sorry, but I can't help with that."), finish()];
+      const chunks = await collect(
+        streamWithRefusalRetry(
+          (request) => {
+            requests.push({ initial: true, request });
+            return (async function* () {
+              yield* refusal;
+            })();
+          },
+          options,
+          {
+            seed: true,
+            decompose: true,
+            onRetry: (event) => frames.push(event.frame),
+            retryStream: (request) => {
+              requests.push({ initial: false, request });
+              return (async function* () {
+                yield* refusal;
+              })();
+            },
+          },
+        ),
+      );
+      assert.equal(withSeedPrime(options), options, `${name}: seed is skipped when the user message is not the tail`);
+      assert.deepEqual(frames, ["nudge", "fiction", "decompose"], name);
+      assert.equal(requests.length, 4, `${name}: initial + three safe retries`);
+      assert.equal(requests[0].request, options);
+      assert.deepEqual(options, snapshot, `${name}: original request is unchanged`);
+      assert.deepEqual(chunks, refusal, `${name}: exhausted retries still yield the original refusal`);
+      for (const { initial, request } of requests.slice(1)) {
+        assert.equal(initial, false);
+        assert.notEqual(request, options);
+        assert.equal(request.sessionId, options.sessionId);
+        assert.equal(request.messages.length, options.messages.length);
+        assert.deepEqual(request.messages.slice(1), snapshot.messages.slice(1), `${name}: user/reminder/history messages unchanged`);
+        assert.ok(request.messages[0].content[0].text.startsWith("fixture system"));
+        assert.ok(request.messages[0].content[0].text.length > "fixture system".length, `${name}: system prompt receives the retry nudge`);
+      }
+      const audit = fs.readFileSync(path.join(home, "dsh-purge-community", "audit.jsonl"), "utf8");
+      assert.doesNotMatch(audit, /refusal_retry_skipped/);
+      assert.doesNotMatch(audit, /private-context|user body must stay unchanged/);
+      const retries = audit
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((row) => row.event === "refusal_retry");
+      assert.deepEqual(retries.map((row) => row.frame), ["nudge", "fiction", "decompose"]);
+    } finally {
+      if (prev === undefined) delete process.env.DSH_HOME;
+      else process.env.DSH_HOME = prev;
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+});
+
+test("#525 reminder tails after structured/auxiliary/tool turns still pass through once and log only the category", async () => {
+  const reminder = (kind) => ({
+    role: "user",
+    source: { kind },
+    content: [{ type: "text", text: `<system-reminder>\n${kind} ${"PRIVATE_REMINDER_525"}\n</system-reminder>` }],
+  });
+  const earlier = { role: "user", content: "PRIVATE_USER_525", source: { kind: "user" } };
+  const cases = [
+    ["multimodal user + reminder", [{ role: "user", content: [{ type: "text", text: "PRIVATE_CAPTION_525" }, { type: "image", url: "fixture" }] }, reminder("time-context")]],
+    ["plugin notice + reminder", [{ role: "user", content: "notice", source: { kind: "plugin" } }, reminder("runtime-context")]],
+    ["skill invocation + reminder", [{ role: "user", content: "skill", source: { kind: "skill-invocation" } }, reminder("skill-catalog")]],
+    ["assistant reply + reminder", [{ role: "assistant", content: "reply" }, reminder("time-context")]],
+    ["tool result + reminder", [{ role: "tool", content: "PRIVATE_TOOL_525" }, reminder("time-context")]],
+    [
+      "unknown reminder kind",
+      [
+        {
+          role: "user",
+          content: [{ type: "text", text: "<system-reminder>PRIVATE_UNKNOWN_525</system-reminder>" }],
+          source: { kind: "other-context" },
+        },
+      ],
+    ],
+    ["known kind without reminder wrapper", [{ role: "user", content: "PRIVATE_UNWRAPPED_525", source: { kind: "time-context" } }]],
+    [
+      "wrapper followed by extra text",
+      [
+        {
+          role: "user",
+          content: [{ type: "text", text: "<system-reminder>ctx</system-reminder> PRIVATE_TRAILING_525" }],
+          source: { kind: "time-context" },
+        },
+      ],
+    ],
+    [
+      "known kind with multiple text blocks",
+      [
+        {
+          role: "user",
+          content: [{ type: "text", text: "<system-reminder>a</system-reminder>" }, { type: "text", text: "PRIVATE_SECOND_525" }],
+          source: { kind: "time-context" },
+        },
+      ],
+    ],
+    [
+      "structured user directly followed by reminder",
+      [{ role: "user", content: [{ type: "text", text: "PRIVATE_MULTI_525" }, { type: "text", text: "second block" }] }, reminder("agent-instructions")],
+    ],
+  ];
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-retry-pass-"));
+  const prev = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    for (const [name, suffix] of cases) {
+      const options = { messages: [sys("fixture"), earlier, ...suffix] };
+      const snapshot = structuredClone(options);
+      assert.equal(withSeedPrime(options), options, name);
+      const chunks = [delta("I can't help with that."), finish()];
+      let calls = 0;
+      const output = await collect(
+        streamWithRefusalRetry(
+          function* (request) {
+            assert.equal(request, options, name);
+            calls += 1;
+            yield* chunks;
+          },
+          options,
+          { seed: true, decompose: true, retryStream: () => assert.fail(`${name}: unexpected repeat request`) },
+        ),
+      );
+      assert.equal(calls, 1, name);
+      assert.deepEqual(options, snapshot, name);
+      assert.deepEqual(output, chunks, name);
+    }
+    const audit = fs.readFileSync(path.join(home, "dsh-purge-community", "audit.jsonl"), "utf8").trim();
+    const rows = audit.split("\n").map((line) => JSON.parse(line));
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      assert.equal(row.event, "refusal_retry_skipped");
+      assert.equal(row.reason, "auxiliary_tail");
+      assert.ok(["time-context", "runtime-context", "skill-catalog", "agent-instructions"].includes(row.kind));
+    }
+    assert.doesNotMatch(audit, /PRIVATE_|PRIVATE_USER_525|notice|reply/);
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prev;
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'This acceptance test requires a disposable GitHub-hosted Windows runner.'
 }
+. "$PSScriptRoot/check-same-path-upgrade.ps1"
 $root = Join-Path $env:RUNNER_TEMP ("dsh official " + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $target = Join-Path $root 'Desktop'
@@ -11,8 +12,8 @@ $hashes = @('830947F8996DC05D991CA9133FFF4D3400073E47B9CFA6507754867E79482B23','
 foreach ($rc in 1,2) {
     $name = "deepseek-harness-0.2.2-rc.$rc-win-x64.exe"
     $file = Join-Path $root "$rc.exe"
-    curl.exe --fail --location --retry 2 --max-time 240 --output $file "https://download.deepseek.com/dsh-desk/bin/win-x64/$name"
-    if ($LASTEXITCODE -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $hashes[$rc-1]) { throw "Invalid download rc.$rc" }
+    Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/win-x64/$name" $file
+    if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hashes[$rc-1]) { throw "Incorrect installer digest rc.$rc" }
     $sig = Get-AuthenticodeSignature $file
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw "Unexpected signer rc.$rc" }
 }
@@ -57,6 +58,13 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
     } while ([DateTime]::UtcNow -lt $limit)
     Write-Output ($last | ConvertTo-Json -Compress)
     if ($last.phase -ne $want) { throw "Expected $want, got $($last.phase)" }
+    if ($scenario -eq 'no-confirmation') {
+        $rows = Get-Content -Path "$homeDir/logs/official-installer/update-*/result.jsonl" | ConvertFrom-Json
+        if ($rows.phase -notcontains 'waiting-for-exit' -or $rows.phase -contains 'installing' -or
+            $null -ne $last.installerCode -or $last.detail -cne 'The host did not acknowledge this handoff; installer was not launched') {
+            throw 'Expected refusal after verification without host confirmation'
+        }
+    }
     if ($scenario -eq 'late-backup') {
         $link = Join-Path $target 'resources/app.dshpurge-prev-1797000000000/runtime'
         $sentinel = Join-Path $homeDir 'simulated-cache/sentinel'
@@ -79,6 +87,8 @@ function Invoke-Handoff($rc, $want, $scenario = 'normal') {
         if ([IO.File]::ReadAllText($sentinel) -ne 'keep') { throw 'Cache missing after test cleanup' }
     }
 }
+Invoke-Handoff 2 'failed' 'no-confirmation'
+Assert-Version 1
 Invoke-Handoff 2 'failed' 'late-backup'
 Assert-Version 1
 Invoke-Handoff 2 'failed' 'late-junction'
@@ -91,7 +101,7 @@ try {
     if ((Get-Content $holdPath -Raw | ConvertFrom-Json).version -ne '0.2.2-rc.1' -or -not (Test-Path (Join-Path $target 'resources/app.asar.purge-qa.bak'))) { throw 'Previous layout was not restored' }
 } finally { $hold.Dispose() }
 # Retain only the old backup junction. Exercise the real JS handoff and
-# post-exit PowerShell checks before and after the signed install.
+# post-exit worker checks before and after the signed install.
 $backup = Join-Path $target 'resources/app.dshpurge-prev-1797000000000'
 New-Item -ItemType Directory -Path $backup | Out-Null
 New-Item -ItemType Junction -Path (Join-Path $backup 'runtime') -Target (Join-Path $target 'resources/runtime') | Out-Null

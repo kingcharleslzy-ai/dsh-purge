@@ -134,7 +134,10 @@
 }
 .dshpp-native .dshpp-btn-primary {
   background: var(--dsw-alias-label-primary, #171717);
-  color: var(--dsw-alias-bg-base, #fff);
+  color: var(
+    --dsw-alias-label-primary-inverted,
+    var(--dsw-alias-bg-layer-1, #fff)
+  );
   border-color: transparent;
 }
 .dshpp-native .dshpp-btn-primary:hover:not(:disabled) {

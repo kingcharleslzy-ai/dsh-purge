@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { NEW_TOOL_PATCHES } from "../lib/patches/new-tools.mjs";
 import { applyReplacementsToText } from "../lib/core/verify.mjs";
@@ -9,7 +10,17 @@ import { applyReplacementsToText } from "../lib/core/verify.mjs";
 if (process.env.RUNNER_ENVIRONMENT !== "github-hosted" || process.env.RUNNER_OS !== "Windows") {
   throw new Error("This installer test requires a disposable Windows runner");
 }
-const [home, rc, installer] = process.argv.slice(2);
+// Restrict only this disposable desktop and its children. Check the effective
+// Windows PowerShell policy, including any higher-priority machine policy.
+process.env.PSExecutionPolicyPreference = "Restricted";
+const powershell = path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+const flags = ["-NoProfile", "-NonInteractive", "-Command"];
+// The runner's pwsh modules cannot be loaded by Windows PowerShell 5.1.
+const policy = execFileSync(powershell, [...flags, "Get-ExecutionPolicy"], {
+  encoding: "utf8", env: {...process.env, PSModulePath:path.join(path.dirname(powershell), "Modules")},
+}).trim();
+if (policy !== "Restricted") throw new Error("Expected Restricted, got " + policy);
+const [home, rc, installer, scenario] = process.argv.slice(2);
 const version = "0.2.2-rc." + rc;
 const disk = createRequire(import.meta.url)("original-fs");
 const resources = path.join(path.dirname(process.execPath), "resources");
@@ -56,11 +67,32 @@ Object.assign(owner, {
 });
 const state = await owner.install(version);
 if (!quit || state.phase !== "installing") throw new Error(state.message || "Host did not authorize a normal exit");
-if (["late-junction", "late-backup"].includes(process.argv[5])) {
+if (scenario === "no-confirmation") {
+  // Withdraw the acknowledgement while the verified worker still waits for this PID.
+  const logs = path.join(home, "logs", "official-installer");
+  const updates = disk.readdirSync(logs);
+  if (updates.length !== 1) throw new Error("Expected one handoff");
+  disk.unlinkSync(path.join(logs, updates[0], "result.jsonl.confirmed"));
+  // Request access only. Never write, rename or delete the signed installer.
+  execFileSync(powershell, [...flags, `
+    $ErrorActionPreference = 'Stop'
+    foreach ($access in 'WriteData', 'Delete') {
+      $rights = [Security.AccessControl.FileSystemRights]$access
+      try {
+        [IO.FileStream]::new($env:QA_INSTALLER, [IO.FileMode]::Open, $rights, [IO.FileShare]'ReadWrite, Delete', 4096, [IO.FileOptions]::None).Dispose()
+        throw "Installer allowed $access while waiting for desktop exit"
+      } catch [IO.IOException] {
+        if (($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw } # ERROR_SHARING_VIOLATION
+      }
+    }
+    exit 0
+  `], {env:{...process.env, QA_INSTALLER:installer}});
+}
+if (["late-junction", "late-backup"].includes(scenario)) {
   // The verified worker has acknowledged the handoff but is still waiting for
   // this process to exit. Reproduce a layout change during that wait.
   const cache = path.join(home, "simulated-cache");
-  const link = process.argv[5] === "late-backup"
+  const link = scenario === "late-backup"
     ? path.join(resources, "app.dshpurge-prev-1797000000000", "runtime")
     : path.join(resources, "runtime", "purge-qa-late", "dependencies", "pnpm");
   disk.mkdirSync(cache);

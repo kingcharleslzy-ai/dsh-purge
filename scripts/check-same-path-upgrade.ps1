@@ -1,7 +1,48 @@
 # Both the real installer and the legacy junction are confined to a fresh hosted VM.
-param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard')][string]$Mode)
+param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard','candidate')][string]$Mode,
+      [string]$Candidate)
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -notin 'Windows','macOS') { throw 'Hosted desktop checks only' }
+
+# Shared by the hosted pwsh desktop checks. Retry only interrupted ranges.
+# Callers still verify the complete file and publisher before execution.
+function Save-DesktopInstaller([string]$Url, [string]$Path) {
+    $client = if ($env:RUNNER_OS -eq 'Windows') { 'curl.exe' } else { '/usr/bin/curl' }
+    $discard = if ($env:RUNNER_OS -eq 'Windows') { 'NUL' } else { '/dev/null' }
+    $headers = & $client -fsSL --retry 2 --retry-all-errors --max-time 30 --range 0-0 --max-filesize 1 -D - -o $discard $Url
+    if ($LASTEXITCODE -or ($headers -join "`n") -notmatch '(?im)^content-range:\s*bytes 0-0/(\d+)\s*$') {
+        throw "Cannot determine installer download size for $Url (curl $LASTEXITCODE)"
+    }
+    $size = [long]$Matches[1]
+    if ($size -le 0 -or $size -gt 512MB) { throw "Unexpected installer size $size for $Url" }
+    $chunk = 16MB
+    $parts = 0..([int][Math]::Ceiling($size / $chunk) - 1)
+    $parts | ForEach-Object -ThrottleLimit 4 -Parallel {
+        $first = $_ * $using:chunk
+        $last = [Math]::Min([long]($first + $using:chunk - 1), $using:size - 1)
+        $part = "$using:Path.part$_"
+        # Parallel forwards native stderr as PowerShell errors. Let curl finish its
+        # bounded retries before deciding, and retain diagnostics even on recovery.
+        $messages = & $using:client -fsSL --retry 2 --retry-all-errors --max-time 120 --range "$first-$last" --max-filesize $using:chunk -o $part $using:Url 2>&1
+        $status = $LASTEXITCODE
+        if ($status -or (Get-Item -LiteralPath $part).Length -ne ($last - $first + 1)) {
+            throw "Installer download failed for $using:Url bytes $first-$last (curl $status) $messages"
+        }
+        if ($messages) { Write-Warning "Recovered installer bytes $first-$last after retry. $messages" }
+    }
+    $output = [IO.File]::Create($Path)
+    try {
+        foreach ($i in $parts) {
+            $part = "$Path.part$i"
+            $inputFile = [IO.File]::OpenRead($part)
+            try { $inputFile.CopyTo($output) } finally { $inputFile.Dispose() }
+            [IO.File]::Delete($part)
+        }
+    } finally { $output.Dispose() }
+}
+if ($MyInvocation.InvocationName -eq '.') { return }
+if ($env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
+
 $root = Join-Path $env:RUNNER_TEMP ('same-path-' + [guid]::NewGuid())
 New-Item -ItemType Directory $root | Out-Null
 $target = Join-Path $root 'DSH'
@@ -10,14 +51,33 @@ $runtime = Join-Path $resources 'runtime'
 $link = Join-Path $resources 'app/runtime'
 $exe = Join-Path $target 'DeepSeek Harness.exe'
 $env:DSH_HOME = Join-Path $root 'profile'
-function Install-Signed([string]$Version,[string]$Channel,[string]$Hash,[string]$Flags) {
+function Install-Signed([string]$Version,[string]$Channel,[string[]]$Hash,[string]$Flags) {
     $file = Join-Path $root "$Version.exe"
-    curl.exe -fsSL --retry 2 --max-time 300 -o $file "https://download.deepseek.com/dsh-desk/bin/win-x64/${Channel}deepseek-harness-$Version-win-x64.exe"
-    if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $Hash) { throw "Incorrect installer digest $Version" }
+    Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/win-x64/${Channel}deepseek-harness-$Version-win-x64.exe" $file
+    if ((Get-FileHash $file).Hash -notin $Hash) { throw "Incorrect installer digest $Version" }
     $sig = Get-AuthenticodeSignature $file
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Unexpected signer' }
     $proc = Start-Process $file -ArgumentList ("${Flags}/S /D=" + $target) -Wait -PassThru
     if ($proc.ExitCode -ne 0 -or (Get-Item $exe).VersionInfo.FileVersion -ne $Version) { throw "Installer failed $Version" }
+}
+if ($Mode -eq 'candidate') {
+    $pkg = (Resolve-Path -LiteralPath $Candidate).Path
+    $baseline = Join-Path $root 'baseline.tgz'
+    curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.17/dsh-purge-community-1.8.17.tgz
+    if ($LASTEXITCODE) { throw 'Historical plugin download failed' }
+    $builds = node --input-type=module -e "import {windowsRuntimes} from './lib/windows-runtime-releases.mjs'; console.log(JSON.stringify(Object.fromEntries(windowsRuntimes)))" | ConvertFrom-Json
+    if ($LASTEXITCODE) { throw 'Missing official build information' }
+    $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+    foreach ($step in 'before','after') {
+        $release = if ($step -eq 'before') { '0.2.2-rc.5' } else { '0.3.0-rc.4' }
+        $flags = if ($step -eq 'before') { '' } else { '--updated ' }
+        $build = $builds.$release
+        $hashes = @($build.installer) + @($build.alternateInstallers | ForEach-Object { $_.installer })
+        Install-Signed $release $build.channel $hashes $flags
+        node test/fixtures/windows-lifecycle.mjs $step $root $pkg
+        if ($LASTEXITCODE) { throw "Desktop lifecycle failed on $release" }
+    }
+    return
 }
 if ($Mode -eq 'dual' -or $Mode -like 'rc5-*') {
     Install-Signed '0.2.1-rc.2' '' '72e4a8579f11b5428dd0a1506532777924adba7ecaacc710a7e429085796537f' ''

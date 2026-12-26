@@ -640,6 +640,25 @@ test("failed migration restores exact disabled profile and dependency: "+source,
   assert.equal(fs.readFileSync(path.join(fixture.profile, "cordis.patch.yml"), "utf8"), "PRIVATE CURRENT SETTINGS");
 });
 
+test("a repeated local archive upgrade preserves disabled state and other bundles", async t => {
+  const fixture = setup();
+  t.after(fixture.close);
+  const file = path.join(fixture.profile, "package.json");
+  const previous = JSON.parse(fs.readFileSync(file));
+  previous.dsh.profile.bundles = ["unrelated-plugin"];
+  fs.writeFileSync(file, JSON.stringify(previous));
+  // DSH add may enable the bundle. The original user choice must win.
+  fixture.manager.installer = async () => {
+    const current = JSON.parse(fs.readFileSync(file));
+    current.dsh.profile.bundles.push(PACKAGE);
+    fs.writeFileSync(file, JSON.stringify(current));
+  };
+  for (let i=0; i<2; i++) {
+    await fixture.manager.install(fixture.candidate);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file)),previous);
+  }
+});
+
 test("an installer can initialize a fresh profile manifest", async t => {
   const fixture = setup();
   t.after(fixture.close);
@@ -694,18 +713,18 @@ test('backup copy failure preserves file error and never starts the installer', 
   assert.equal(fs.readFileSync(source,'utf8'),'original client');
   assert.equal(f.manager.list().length,0);
 });
-test("Web rc.2 through rc.4 qualification requires the matching CLI and components, and excludes untested newer builds", () => {
+test("Web rc.2 through rc.5 qualification requires the matching CLI and components, and excludes untested newer builds", () => {
   const f = setup();
   try {
     fs.mkdirSync(path.join(f.aiBase, "dsh"));
-    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0-rc.4", "0.3.0-rc.5"]) {
+    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0-rc.5", "0.3.0-rc.6"]) {
       for (const pkg of ["dsh-agent-loop", "dsh-system-prompt", "dsh"]) {
         fs.writeFileSync(path.join(f.aiBase, pkg, "package.json"), JSON.stringify({
           name: "@deepseek-ai/" + pkg, version,
         }));
         if (pkg === "dsh-system-prompt") assert.equal(compatibility(f.aiBase).qualified, false);
       }
-      assert.equal(compatibility(f.aiBase).qualified, version !== "0.3.0-rc.5");
+      assert.equal(compatibility(f.aiBase).qualified, version !== "0.3.0-rc.6");
     }
   } finally {
     f.close();

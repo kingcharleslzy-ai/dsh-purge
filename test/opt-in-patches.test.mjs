@@ -44,6 +44,16 @@ function fixture() {
 
 const patch18 = ALL_PATCHES.find((p) => p.id === 18);
 
+const PRUNER_040_SOURCE = [
+  "\tpruneContent(blocks, limits) {",
+  "\t\tconst config = limits === void 0 ? this.config : resolveConfig(limits);",
+  "\t\tconst totalChars = this.measureContent(blocks);",
+  "\t\tif (totalChars <= config.thresholdChars) return null;",
+  "\t\treturn blocks;",
+  "\t}",
+  "",
+].join("\n");
+
 test("#18/#19 are opt-in and off by default", () => {
   assert.equal(patch18.disabledByDefault, true);
   assert.equal(ALL_PATCHES.find((p) => p.id === 19).disabledByDefault, true);
@@ -135,6 +145,36 @@ test("enabling writes the patch and flips the status to applied", async () => {
     assert.equal(status[18], "applied");
   } finally {
     f.close();
+  }
+});
+
+test("#19 disables both legacy and 0.4.0-alpha.1 pruneContent shapes", async () => {
+  const patch19 = ALL_PATCHES.find((p) => p.id === 19);
+  for (const [label, source] of [
+    ["legacy", `${patch19.replacements[0].pattern}\n\t}\n`],
+    ["0.4.0-alpha.1", PRUNER_040_SOURCE],
+  ]) {
+    const f = fixture();
+    try {
+      const dir = path.join(f.host, "dsh-compaction-tool-result-pruner", "lib");
+      fs.mkdirSync(dir, { recursive: true });
+      const fp = path.join(dir, "index.js");
+      fs.writeFileSync(fp, source);
+      const opts = { dshHome: f.home, surface: "desktop", extraPatches: [19] };
+
+      const report = await applyPatches(f.host, [patch19], opts);
+      assert.equal(report[0].status, "applied", label);
+      const patched = fs.readFileSync(fp, "utf8");
+      assert.match(patched, /\[dsh-purge\] tool-result pruning disabled/, label);
+      assert.doesNotMatch(patched, /resolveConfig\(limits\)/, label);
+      assert.equal((await patchStatus(f.host, [patch19], opts))[19], "applied", label);
+      assert.equal((await applyPatches(f.host, [patch19], opts))[0].status, "already", label);
+
+      assert.deepEqual((await revertAll(f.host, opts)).errors, [], label);
+      assert.equal(fs.readFileSync(fp, "utf8"), source, label);
+    } finally {
+      f.close();
+    }
   }
 });
 

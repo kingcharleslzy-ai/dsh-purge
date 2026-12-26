@@ -69,3 +69,15 @@ export function clientCurrentCwd() {
 export function useCurrentCwd() {
   return useSyncExternalStore(subscribe, clientCurrentCwd, () => "");
 }
+
+function currentSessionId() {
+  const selection = host?.uiWorkspace?.selection;
+  const id = selection?.getSnapshot
+    ? selection.getSnapshot()?.sessionId
+    : host?.sessions?.list?.getSnapshot?.()?.current;
+  return typeof id === "string" ? id : "";
+}
+
+export function useCurrentSessionId() {
+  return useSyncExternalStore(subscribe, currentSessionId, () => "");
+}

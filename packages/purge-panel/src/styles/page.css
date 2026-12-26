@@ -1165,21 +1165,12 @@
   color: var(--dshpp-mute);
 }
 
-/* 按钮：样稿的 9px 圆角 / 13px 字 / 主按钮反色 */
+/* 主按钮沿用上面的实心配色，宿主页面背景可能透明。 */
 .dshpp-page .dshpp-btn {
   font-size: 13px;
   padding: 7px 13px;
   border-radius: 9px;
   line-height: 1.2;
-}
-.dshpp-page .dshpp-btn.dshpp-btn-apply {
-  background: var(--dshpp-fg);
-  border-color: var(--dshpp-fg);
-  color: var(--dshpp-bg, #fff);
-  font-weight: 560;
-}
-.dshpp-page .dshpp-btn.dshpp-btn-apply:not(:disabled):hover {
-  opacity: 0.88;
 }
 
 /* 健康度：主数字与四格 */

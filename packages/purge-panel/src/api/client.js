@@ -83,6 +83,7 @@ export function apiTimeoutMs(p, init) {
     return method === "POST" ? 600000 : 20000;
   if (path.indexOf("/dsh-purge/update") !== -1)
     return method === "POST" ? 180000 : 45000;
+  if (path.includes("/dsh-purge/liangshen") && method === "POST") return 210000;
   if (path.indexOf("/dsh-purge/uninstall") !== -1) return 90000;
   if (path.indexOf("/dsh-purge/skill") !== -1)
     return method === "POST" ? 120000 : 20000;
