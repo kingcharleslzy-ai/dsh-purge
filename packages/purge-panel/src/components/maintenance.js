@@ -5,7 +5,7 @@ import {
   useCallback,
   useRef,
 } from "../shared/react.js";
-import { apiJson } from "../api/client.js";
+import { apiJson, hostText } from "../api/client.js";
 import { useT, translate as t } from "../shared/locale.js";
 import { Btn, HelpTip } from "./primitives.js";
 /**
@@ -30,11 +30,17 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
     const id = ++checkRequest.current;
     try {
       const result = await apiJson("/dsh-purge/selfcheck");
+      // selfCheck.ok is the aggregate verdict. A complete pending, broken or
+      // uncertain report legitimately returns false on an HTTP 200 response.
       if (
-        result?.ok === false ||
         !Array.isArray(result?.layers) ||
         !result.layers.length ||
-        result.layers.some((layer) => !layer || typeof layer !== "object")
+        result.layers.some(
+          (layer) =>
+            typeof layer?.title !== "string" ||
+            typeof layer.ok !== "boolean" ||
+            (layer.pending != null && !Array.isArray(layer.pending)),
+        )
       )
         throw Error(result?.error || t("overview.checkFailed"));
       if (id === checkRequest.current) setCheck(result);
@@ -121,9 +127,20 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
     }
   }
   const layers = check && Array.isArray(check.layers) ? check.layers : [];
+  // A user-selected permission policy is a configuration difference. It
+  // cannot be repaired by applying host patches. Keep its raw note visible.
+  const permissionDiff = (layer) =>
+    layer.kind === "config" &&
+    layer.state === "broken" &&
+    layer.detail?.scope === "profile-default" &&
+    !layer.detail.error;
+  const permission = layers.find(permissionDiff);
   const failed = layers.filter(
-    (l) => l.state === "broken" || (!l.state && !l.ok),
+    (l) => !permissionDiff(l) && (l.state === "broken" || (!l.state && !l.ok)),
   );
+  const warning = (layer) =>
+    permissionDiff(layer) ||
+    ["pending", "inferred", "unknown"].includes(layer.state);
   const pendingLayers = layers.filter((l) => l.state === "pending");
   const uncertain = layers.filter((l) =>
     ["inferred", "unknown"].includes(l.state),
@@ -133,17 +150,22 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
     0,
   );
   const total = layers.filter((layer) => layer.applicable !== false).length;
-  const checkSummary = check?.readError
-    ? t("overview.checkFailed")
-    : check
-      ? failed.length
-        ? t("maint.failedLayers", { n: failed.length })
-        : pendingLayers.length
-          ? t("maint.pendingCount", { n: pendingPatches })
-          : uncertain.length
-            ? t("maint.uncertain", { n: uncertain.length })
-            : t("maint.all", { n: total })
-      : t("maint.checking");
+  const unconfirmed =
+    check &&
+    (check.ok === false || !total || (check.state && check.state !== "ok"));
+  function verdict() {
+    if (!check) return t("maint.checking");
+    if (check.readError) return t("overview.checkFailed");
+    if (failed.length) return t("maint.failedLayers", { n: failed.length });
+    if (permission) return t("maint.permissionDifference");
+    if (pendingPatches) return t("maint.pendingCount", { n: pendingPatches });
+    if (pendingLayers.length)
+      return t("maint.pendingLayers", { n: pendingLayers.length });
+    if (uncertain.length) return t("maint.uncertain", { n: uncertain.length });
+    if (unconfirmed) return t("maint.unverified");
+    return t("maint.all", { n: total });
+  }
+  const checkSummary = verdict();
   const evidence = status?.runtime_evidence;
   const evidenceRows = evidence
     ? [
@@ -197,6 +219,8 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
       h("b", null, t("maint.checkTitle"), " · ", checkSummary),
     ),
     check?.readError && h("p", { role: "alert" }, check.readError),
+    permission &&
+      h("p", { className: "dshpp-hint" }, t("maint.permissionHint")),
     h(
       "div",
       { className: "dshpp-line" },
@@ -209,7 +233,10 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
             (check
               ? check.readError || failed.length
                 ? "is-bad"
-                : pendingLayers.length || uncertain.length
+                : pendingLayers.length ||
+                    uncertain.length ||
+                    permission ||
+                    unconfirmed
                   ? "is-warn"
                   : "is-ok"
               : ""),
@@ -232,16 +259,12 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                     key: layer.title,
                     className:
                       "dshpp-check" +
-                      (["pending", "inferred", "unknown"].includes(layer.state)
-                        ? " is-warn"
-                        : layer.ok
-                          ? ""
-                          : " is-bad"),
+                      (warning(layer) ? " is-warn" : layer.ok ? "" : " is-bad"),
                   },
                   h("i", {
                     className:
                       "dshpp-dot " +
-                      (["pending", "inferred", "unknown"].includes(layer.state)
+                      (warning(layer)
                         ? "is-warn"
                         : layer.ok
                           ? "is-ok"
@@ -253,15 +276,19 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                     { className: "dshpp-check-val" },
                     layer.applicable === false
                       ? t("maint.na")
-                      : layer.state === "pending"
-                        ? t("maint.pendingIds", {
-                            ids: (layer.pending || []).join("/#"),
-                          })
-                        : layer.state === "inferred"
-                          ? t("maint.inferred")
-                          : layer.state === "unknown"
-                            ? t("maint.unverified")
-                            : `${layer.applied}/${layer.required ?? layer.total}`,
+                      : permissionDiff(layer)
+                        ? t("maint.permissionDifference")
+                        : layer.state === "pending"
+                          ? layer.pending?.length
+                            ? t("maint.pendingIds", {
+                                ids: layer.pending.join("/#"),
+                              })
+                            : t("health.pending")
+                          : layer.state === "inferred"
+                            ? t("maint.inferred")
+                            : layer.state === "unknown"
+                              ? t("maint.unverified")
+                              : `${layer.applied}/${layer.required ?? layer.total}`,
                   ),
                   layer.note
                     ? h(HelpTip, { title: layer.title }, layer.note)
@@ -784,7 +811,12 @@ export function UpdateChannelDialog({ value, onClose, onSaved }) {
 
 // A successful save updates any other mounted settings entry in this client.
 const preferenceListeners = new Set();
-export function CommunityMaintenance({ namespace, onRefresh, onCheck } = {}) {
+export function CommunityMaintenance({
+  namespace,
+  surface,
+  onRefresh,
+  onCheck,
+} = {}) {
   const publishPreferences = (next) => {
     for (const receive of preferenceListeners) receive(next, namespace);
   };
@@ -846,9 +878,15 @@ export function CommunityMaintenance({ namespace, onRefresh, onCheck } = {}) {
   }, [load, namespace]);
   async function run(op) {
     if (running.current) return;
-    if (op === "rollback" && !window.confirm(t("maint.confirmRollback")))
-      return;
-    if (op === "update" && !window.confirm(t("maint.confirmInstall"))) return;
+    if (op === "rollback" || op === "update") {
+      const key =
+        op === "rollback" ? "maint.confirmRollback" : "maint.confirmInstall";
+      // On a Web host the panel can disappear while its files are replaced.
+      // Explain recovery before the write, while the user can still see it.
+      const message = hostText(t, key, surface);
+      const recovery = surface === "web" ? "\n\n" + t("maint.webRestart") : "";
+      if (!window.confirm(message + recovery)) return;
+    }
     running.current = true;
     setBusy(true);
     setNotice(t("maint.busy"));

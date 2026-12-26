@@ -7,7 +7,7 @@ import {
 import { h, useEffect, useState } from "../shared/react.js";
 import { useT } from "../shared/locale.js";
 import { Pill, HelpTip } from "./primitives.js";
-import { apiJson } from "../api/client.js";
+import { apiJson, hostText } from "../api/client.js";
 
 export function statusKind(st) {
   if (st === "applied" || st === "already") return "ok";
@@ -276,7 +276,7 @@ export function StatusHeadline({ state, counts }) {
       ),
     ),
     ["restart", "written", "running", "pending", "issues"].includes(status) &&
-      h("p", null, t("overview." + status + "Hint")),
+      h("p", null, hostText(t, "overview." + status + "Hint", state?.surface)),
   );
 }
 
@@ -823,7 +823,7 @@ export function PatchGroups({ state, focusIssues = false }) {
 }
 
 /** 写入流程：说清"点应用 → 你自己重开 → 回来核对"，插件不会替你重启。 */
-export function PatchApplySteps() {
+export function PatchApplySteps({ surface } = {}) {
   const t = useT();
   const step = (n, title, desc) =>
     h(
@@ -840,7 +840,11 @@ export function PatchApplySteps() {
       "div",
       { className: "dshpp-steps" },
       step(1, t("steps.1.t"), t("steps.1.d")),
-      step(2, t("steps.2.t"), t("steps.2.d")),
+      step(
+        2,
+        hostText(t, "steps.2.t", surface),
+        hostText(t, "steps.2.d", surface),
+      ),
       step(3, t("steps.3.t"), t("steps.3.d")),
     ),
     h("p", { className: "dshpp-flow-foot" }, t("steps.foot")),

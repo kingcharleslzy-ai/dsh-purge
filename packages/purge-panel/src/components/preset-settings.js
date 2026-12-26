@@ -237,6 +237,11 @@ export function PresetSettings({ active, onStatus }) {
     /-child-|:child:/.test(String(row.id || ""));
   const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => (allow ? row.id : row.id.toLowerCase());
+  const internalCount = roster.length - primaryCount;
+  const checkedRows = showList
+    ? roster.filter((row) => selected.includes(idOf(row)) && !row.broken)
+    : [];
+  const checkedInternal = checkedRows.filter(isInternalPreset).length;
   const available = new Set(roster.map(idOf));
   const missing = (showList ? selected : [])
     .filter((id) => !available.has(id))
@@ -344,18 +349,17 @@ export function PresetSettings({ active, onStatus }) {
             { className: "dshpp-scope-muted" },
             showList
               ? (allow ? t("scope.selected") : t("scope.excluded")) +
-                  roster.filter(
-                    (row) => selected.includes(idOf(row)) && !row.broken,
-                  ).length +
+                  (checkedRows.length - checkedInternal) +
                   " / " +
-                  primaryCount +
-                  (roster.length > primaryCount
-                    ? `（另 ${roster.length - primaryCount} 个内部子预设）`
-                    : "")
-              : t("scope.total", { n: primaryCount }) +
-                  (roster.length > primaryCount
-                    ? ` · 另 ${roster.length - primaryCount} 个内部子预设`
-                    : ""),
+                  primaryCount
+              : t("scope.total", { n: primaryCount }),
+            internalCount > 0 &&
+              " · " +
+                t("scope.internalCount", {
+                  n: showList
+                    ? checkedInternal + " / " + internalCount
+                    : internalCount,
+                }),
           ),
           h("input", {
             type: "search",
@@ -409,7 +413,7 @@ export function PresetSettings({ active, onStatus }) {
               row.isDefault &&
                 h("span", { className: "dshpp-chip" }, t("scope.default")),
               isInternalPreset(row) &&
-                h("span", { className: "dshpp-chip" }, "内部兼容"),
+                h("span", { className: "dshpp-chip" }, t("scope.internal")),
               row.broken &&
                 h("span", { className: "dshpp-scope-muted" }, row.broken),
             );

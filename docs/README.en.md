@@ -13,6 +13,14 @@ A self-hosted add-on for DeepSeek Harness: prompt and configuration management �
 
 Current version 1.8.28 · supports **DSH Desktop 0.4.0-alpha.1 / 0.3.0-rc.5** · [Compatibility](compatibility.md)
 
+## Major update · Purge Community now supports dsh-go
+
+**Use the DSH engine on your Android phone or connect to a computer running DSH Web over SSH.**
+
+[Set up dsh-go](#dsh-go) · [Tested versions and limits](compatibility.md#dsh-go)
+
+**On master, pending release.** The redesigned panel separates disk writes, running code and preset scope. It opens details for errors, checks uncertain results without repeating writes and can copy a redacted diagnostic summary. [v1.8.28](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.28) still ships the previous panel.
+
 **Original project and author:** independently maintained from [dsh-purge by 小杨 / YuJunZhiXue](https://github.com/YuJunZhiXue/dsh-purge). The original repository is available again. Original attribution, copyright and the MIT license are retained; this community distribution is not an official upstream release.
 
 [Install with an agent or by hand](#install)
@@ -116,7 +124,7 @@ Record the exit code, installed version and backup ID. The running app can keep 
 
 ## Panel
 
-A full page in the left sidebar: one line of state at the top, "Apply" as the primary action, everything else collapsed, help behind `?`. The maintenance page shows recent actions, backup usage and update preferences. Unused entries can be hidden for display only.
+Open Purge in the sidebar or the plugin settings. On master, the Status page shows the current host, installed and loaded versions, and preset scope. If an action times out, refresh before trying again. Check **Advanced actions** for Restore and Uninstall, or **Updates and backups** for update preferences and recovery.
 
 The following controls are available from 1.8.11. Save edits before using them.
 
@@ -124,7 +132,17 @@ The following controls are available from 1.8.11. Save edits before using them.
 - **Fully disable** restores host patches and pauses Purge in the current profile. The settings page, prompts, preferences, rules, presets, skills and drill data remain available for reuse. Profiles sharing a host installation share its patched files.
 - **Apply** on the paused panel enables Purge with the saved settings. Previously disabled options stay off.
 
-Quit and reopen DSH manually after each action. A partial restore reports the files that failed. Resolve the error and retry. An interrupted pause keeps automatic patching off.
+Restart the affected DSH process after each action. A partial restore reports the files that failed. Resolve the error and retry. An interrupted pause keeps automatic patching off.
+
+<a id="dsh-go"></a>
+
+### Using dsh-go on Android
+
+- **This phone.** Wait for the local engine to show Running. Download the versioned `dsh-purge-community-*.tgz` file from [Releases](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest). Choose **Chats → All features → Plugins → Import from local file**, confirm the installation, then open **All features → Purge**. After applying, updating or rolling back, save your work, wait for the operation to finish and choose **Chats → Local engine → Restart**. Reopen Purge and check the loaded version.
+- **SSH.** [Install Purge](#install) in the profile used by the remote DSH Web service. Connect, select **Chats → All features → Web** (formerly **Switch to Web**) and open **Chats and workspaces → Global panels → Purge**. Restart the remote DSH service when required. Each host has its own settings.
+- **Updating.** Use **Status → Updates and backups → Check for community updates**. Older versions show maintenance controls farther down the page. [Local import in dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336) rejects a second copy. Keep your data by avoiding Uninstall. If the panel returns to Chats during an update or rollback, wait for it to finish and restart the correct engine before checking the version. Avoid repeating the operation.
+
+Purge Community maintains this integration. Testing used [dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v2.3.3) on Android 15 ARM64 emulators, the bundled DSH 0.3.0-rc.2 and a separate DSH Web 0.3.0-rc.5 over SSH. Physical phones and other engines remain unverified.
 
 ## Commands
 

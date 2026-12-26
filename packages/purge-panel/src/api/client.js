@@ -31,7 +31,7 @@ export function hostSurfaceOf(s) {
 }
 
 export function hostText(t, key, surface) {
-  if (surface && surface !== "web") {
+  if (surface) {
     const specific = key + "." + surface;
     const hit = t(specific);
     if (hit && hit !== specific) return hit;

@@ -87,6 +87,8 @@ const panelZh = {
   "overview.unknown": "状态未知",
   "overview.incomplete": "停用或恢复未完成",
   "overview.restart": "等待重启",
+  "overview.restartHint.web":
+    "请先重启当前 DSH 服务，再刷新核对。仅重新打开面板不会加载改动。",
   "overview.restartHint": "请完整退出并重新打开 DSH，再刷新核对。",
   "overview.paused": "已停用",
   "overview.disabled": "提示词注入已关闭",
@@ -97,6 +99,7 @@ const panelZh = {
   "overview.sealed": "宿主仍从归档启动",
   "overview.missing": "未定位宿主",
   "overview.pending": "有补丁待应用",
+  "overview.pendingHint.web": "应用后请重启当前 DSH 服务，再刷新核对。",
   "overview.pendingHint": "应用后需要完整退出并重新打开 DSH。",
   "overview.running": "宿主补丁已加载",
   "overview.runningHint": "本次启动已核对，磁盘写入完整。",
@@ -248,8 +251,12 @@ const panelZh = {
   "panel.invalidScope": "预设配置无效，已暂停会话功能",
   "panel.legacy":
     "检测到旧的共享补丁。请在「预设」页点击「保存并生效」，按提示重启 DSH。",
+  "panel.restart.web":
+    "已保存，重启当前 DSH 服务后生效。当前进程仍可能使用旧补丁。",
   "panel.restart":
     "已保存，等待重启。请完整退出并重开 DSH，当前进程仍可能使用旧补丁。",
+  "panel.native.web":
+    "未勾选的预设使用原生会话行为。还原的文件在重启当前 DSH 服务后生效。",
   "panel.native":
     "未勾选的预设使用原生会话行为。已还原的文件在完整退出并重开 DSH 后生效。",
   "panel.logs":
@@ -271,7 +278,7 @@ const panelZh = {
   "scope.desktop":
     "请保存工作，完整退出 DSH 后再打开。macOS 请按 ⌘Q，Windows 请从系统托盘退出。",
   "scope.web":
-    "请保存工作，停止并重启当前 DSH 服务。只刷新浏览器不会重新加载宿主文件。",
+    "请保存工作并重启当前 DSH 服务。仅刷新页面无效。dsh-go 本机模式请重启手机上的引擎，SSH 模式请重启远端 DSH。",
   "scope.later": "知道了，稍后重启",
   "scope.invalidList": "预设列表返回异常",
   "scope.mismatch": "返回的范围与选择不一致，请刷新核对。",
@@ -298,7 +305,7 @@ const panelZh = {
     "保存会保留已有桌面外壳修复，还原其他已核实的共享改动。审批、沙箱和共享工具沿用 DSH 设置。使用独占提示词的预设（complete）仍使用自己的提示词。",
   "scope.logs":
     "未勾选的会话按 DSH 设置处理日志上传。历史消息会保留，切换范围后建议新建会话。",
-  "scope.disk": "完整退出并重开 DSH 后，磁盘上的更改才会生效。",
+  "scope.disk": "完整重启当前 DSH 后，磁盘上的更改才会生效。",
   "scope.status": "查看宿主状态",
   "scope.selected": "已选 ",
   "scope.excluded": "已排除 ",
@@ -313,6 +320,8 @@ const panelZh = {
   "scope.restored":
     "已还原 {n} 个宿主文件。白名单已保存，当前进程仍可能使用旧补丁。",
   "scope.total": "共 {n} 个",
+  "scope.internalCount": "内部子预设 {n}",
+  "scope.internal": "内部兼容",
   "page.readRules": "重新读取规则",
   "page.rulesInfo":
     "这里管理 $DSH_HOME/rules 中的个人规则。Purge 的内置默认内容可在「提示词」页查看，不占用个人规则。",
@@ -402,10 +411,16 @@ const panelZh = {
   "maint.mirrorHelp":
     "用于查询与下载；不发送 GitHub 密钥。安装仍须从 GitHub 获取官方校验值，可使用更新代理。留空关闭镜像。",
   "maint.badList": "备份列表响应无效",
+  "maint.confirmRollback.web":
+    "仅回滚 Purge 及其入口，保留当前提示词和设置。确定回滚吗？",
   "maint.confirmRollback":
     "只回滚 Purge 插件及其入口，保留当前提示词和设置；完成后需重启 DSH 进程；仅刷新浏览器不会加载新版后端。继续？",
+  "maint.confirmInstall.web":
+    "先备份，再安装所选社区正式版。宿主补丁保持不变。确定安装吗？",
   "maint.confirmInstall":
     "将先备份，再安装所选社区正式版；不会重新应用宿主补丁。安装后请重启 DSH 进程；仅刷新浏览器不会加载新版后端。继续？",
+  "maint.webRestart":
+    "完成后请重启当前 DSH 服务。若面板返回会话首页，请勿重复安装。dsh-go 选「本机」时请重启本机引擎，SSH 连接请重启远端 DSH。",
   "maint.busy": "处理中…",
   "maint.badRelease": "发行列表响应无效",
   "maint.stale": "当前显示缓存列表，请稍后重试",
@@ -434,7 +449,11 @@ const panelZh = {
     "备份只保存在本机。回滚保留当前提示词、规则和其他插件设置；安装或回滚后需要重启 DSH 进程；仅刷新浏览器不会加载新版后端。",
   "maint.echoed": "已回显 · {time}",
   "maint.failedLayers": "{n} 层未生效",
+  "maint.permissionDifference": "DSH 权限设置与自检预期不同",
+  "maint.permissionHint":
+    "权限由 DSH 管理。若为你的选择，可保留当前设置，无需为此重新应用补丁。",
   "maint.pendingCount": "{n} 条待应用",
+  "maint.pendingLayers": "{n} 层待应用",
   "maint.uncertain": "{n} 层需确认",
   "maint.all": "{n} 层全部在位",
   "maint.pendingIds": "待应用 #{ids}",
@@ -669,16 +688,18 @@ export const zh = {
   "sw.saving": "保存中…",
   "sw.saved": "已保存，点「应用」写入宿主",
   "sw.fail": "保存失败：{error}",
-  "sw.applyHint":
-    "开关只改插件设置；要写进宿主，还得点上面的「应用」再退出重开。",
+  "sw.applyHint": "开关只改插件设置。点「应用」写入宿主，再按提示重启。",
   "steps.title": "写入流程",
   "steps.1.t": "点「应用」",
   "steps.1.d": "把开关对应的补丁写进宿主文件，写前自动备份。",
+  "steps.2.t.web": "重启当前 DSH 服务",
   "steps.2.t": "手动退出 DSH",
+  "steps.2.d.web":
+    "dsh-go 本机模式请重启手机上的引擎。通过 SSH 连接时请重启远端 DSH。",
   "steps.2.d": "如需换包，请等上方提示完整退出，再手动退出。换包完成后再打开。",
   "steps.3.t": "回来核对",
-  "steps.3.d": "本页数字应为全绿；又出现待应用说明宿主升级覆盖过，再点一次。",
-  "steps.foot": "「本端不适用」不进分母，也不计入任何失败计数。",
+  "steps.3.d": "刷新后核对磁盘写入和进程加载状态。如有异常，请先查看补丁明细。",
+  "steps.foot": "「未启用」和「本端不适用」不计入写入进度或失败数。",
   "hint.applied": "锚点已替换，重启后生效。",
   "hint.pending": "锚点还在原文里，点「应用」写入。",
   "hint.disabled": "归属开关关闭，未写入。不是失败。",
@@ -743,14 +764,20 @@ export const zh = {
   "btn.revert": "还原",
   "btn.pause": "完全停用",
   "pause.retry": "重试停用",
+  "pause.confirm.web":
+    "将还原宿主补丁，重启当前 DSH 服务后停用本配置下的 Purge 功能。保留设置、提示词、规则、预设和技能。点「应用」可重新启用。请先保存未提交的编辑。确定停用吗？",
   "pause.confirm":
     "将还原当前宿主的补丁，完整退出并重开 DSH 后停用本配置下的 Purge 功能。保留个人设置、提示词、规则、预设和技能。以后在 Purge 面板点「应用」即可重新启用。请先保存未提交的编辑。继续吗？",
+  "pause.requested.web":
+    "宿主文件已还原，个人配置已保留。请重启当前 DSH 服务以完成停用。",
   "pause.requested":
     "宿主文件已还原。请完整退出并重开 DSH，当前进程中的功能才会停用。个人配置已保留。",
   "pause.stopped": "Purge 已完全停用。个人配置已保留，点「应用」即可重新启用。",
+  "pause.resume.web": "已按原配置应用。请重启当前 DSH 服务以加载插件功能。",
   "pause.resume": "已按原配置应用。请完整退出并重开 DSH 以加载插件功能。",
   "pause.incomplete":
     "上次操作未完成，宿主可能只恢复了部分文件。请检查错误后重试停用，或点「应用」重新启用。",
+  "revert.done.web": "宿主文件已还原，插件仍启用。请重启当前 DSH 服务。",
   "revert.done": "宿主文件已还原，插件仍启用。请完整退出并重开 DSH。",
   "revert.failed": "还原未完成。失败项或错误详情为 {detail}",
   "btn.uninstall": "卸载",
@@ -1048,8 +1075,8 @@ const panelEn = {
   "overview.scopeHelp":
     "This shows eligibility for the main prompt. Host patches and other layers have separate rules.",
   "overview.all": "All presets",
-  "overview.exclude": "{n} presets excluded",
-  "overview.allowlist": "Allowlist · {n} presets",
+  "overview.exclude": "Excluded presets · {n}",
+  "overview.allowlist": "Allowlist · {n} selected",
   "overview.invalid": "Invalid preset configuration",
   "overview.policyOff": "Main prompt off",
   "overview.session": "Current session",
@@ -1062,9 +1089,9 @@ const panelEn = {
   "overview.model": "Model or route",
   "overview.noModelLimit": "All models",
   "overview.modelFilter":
-    "{include} model patterns · {exclude} models and {providers} providers excluded",
+    "Allowed model patterns · {include} · Excluded models · {exclude} · Excluded providers · {providers}",
   "overview.badModels": "Invalid model allowlist",
-  "overview.excludeSessions": "{n} sessions excluded",
+  "overview.excludeSessions": "Excluded sessions · {n}",
   "overview.anySession": "All sessions",
   "overview.copy": "Copy safe diagnostics",
   "overview.copied": "Diagnostics copied",
@@ -1085,6 +1112,8 @@ const panelEn = {
   "overview.unknown": "Status unknown",
   "overview.incomplete": "Transition incomplete",
   "overview.restart": "Restart required",
+  "overview.restartHint.web":
+    "Restart this DSH service, then refresh to verify. Reopening the panel alone will not load the changes.",
   "overview.restartHint": "Quit and reopen DSH, then refresh to verify.",
   "overview.paused": "Disabled",
   "overview.disabled": "Prompt injection is off",
@@ -1095,6 +1124,8 @@ const panelEn = {
   "overview.sealed": "Host archive still active",
   "overview.missing": "Host not located",
   "overview.pending": "Patches pending",
+  "overview.pendingHint.web":
+    "After applying, restart this DSH service and refresh to verify.",
   "overview.pendingHint": "Quit and reopen DSH after applying.",
   "overview.running": "Host patches loaded",
   "overview.runningHint": "Verified at startup. Disk writes complete.",
@@ -1262,8 +1293,12 @@ const panelEn = {
   "panel.invalidScope": "Invalid preset settings. Session features paused.",
   "panel.legacy":
     "Shared patches detected. Select Save and apply on the Presets tab, then follow the restart instructions.",
+  "panel.restart.web":
+    "Saved. Restart this DSH service to stop using the previous patches.",
   "panel.restart":
     "Saved. Quit and reopen DSH. The current process may still use previous patches.",
+  "panel.native.web":
+    "Unselected presets use native DSH session behavior. Restart this DSH service to load the restored files.",
   "panel.native":
     "Unselected presets use native DSH session behavior. Quit and reopen DSH for restored files to take effect.",
   "panel.logs":
@@ -1286,7 +1321,7 @@ const panelEn = {
   "scope.desktop":
     "Save your work, quit DSH completely and reopen it. Use ⌘Q on macOS or exit from the system tray on Windows.",
   "scope.web":
-    "Save your work, then stop and restart this DSH service. Refreshing the browser does not reload host files.",
+    "Save your work and restart this DSH service. Refreshing alone will not reload files. In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "scope.later": "Restart later",
   "scope.invalidList": "Invalid preset list",
   "scope.mismatch":
@@ -1318,7 +1353,8 @@ const panelEn = {
     "Saving keeps existing desktop fixes and restores other verified shared changes. DSH controls approvals, sandboxing and shared tools. Presets with exclusive prompts (complete) keep their own prompts.",
   "scope.logs":
     "Log uploads for unselected sessions follow DSH settings. Existing messages are preserved. Start a new session after changing scope.",
-  "scope.disk": "Quit and reopen DSH for changes on disk to take effect.",
+  "scope.disk":
+    "Restart the current DSH process for changes on disk to take effect.",
   "scope.status": "View host status",
   "scope.selected": "Selected ",
   "scope.excluded": "Excluded ",
@@ -1334,6 +1370,8 @@ const panelEn = {
   "scope.restored":
     "Host files restored · {n}. Allowlist saved. The current process may still use previous patches.",
   "scope.total": "Total {n}",
+  "scope.internalCount": "Internal presets {n}",
+  "scope.internal": "Internal",
   "page.readRules": "Reload rules",
   "page.rulesInfo":
     "Manage personal rules in $DSH_HOME/rules here. Purge defaults are on the Prompts tab and do not take up personal rule entries.",
@@ -1438,10 +1476,16 @@ const panelEn = {
   "maint.mirrorHelp":
     "For checks and downloads. The mirror never receives your GitHub token. Installation still requires an official checksum from GitHub, optionally via the update proxy. Leave blank to disable.",
   "maint.badList": "Invalid backup list",
+  "maint.confirmRollback.web":
+    "Roll back Purge and its entry points? Your current prompts and settings will be kept.",
   "maint.confirmRollback":
     "Roll back only Purge and its entry points? Current prompts and settings are preserved. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.confirmInstall.web":
+    "Back up and install the selected community release? Host patches will stay unchanged.",
   "maint.confirmInstall":
     "Back up and install the selected community release? Host patches will stay unchanged. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.webRestart":
+    "Restart this DSH service afterward. If the panel returns to Chats, do not reinstall. In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "maint.busy": "Working…",
   "maint.badRelease": "Invalid release list",
   "maint.stale": "Showing cached releases. Try again later.",
@@ -1450,7 +1494,7 @@ const panelEn = {
   "maint.timeout":
     "The request timed out and could still be running. Refresh the status before trying again.",
   "maint.title": "Community maintenance",
-  "overview.backupCount": "{n} local backups",
+  "overview.backupCount": "Local backups · {n}",
   "maint.local": "Local v",
   "maint.current": "Current",
   "maint.check": "Check for community updates",
@@ -1471,7 +1515,12 @@ const panelEn = {
     "Backups stay on this device. Rolling back preserves current prompts, rules and other plugin settings. Restart DSH after installing or rolling back. Refreshing the browser alone does not reload the backend.",
   "maint.echoed": "Echoed · {time}",
   "maint.failedLayers": "Layers not active · {n}",
+  "maint.permissionDifference":
+    "DSH permissions differ from the self-check baseline",
+  "maint.permissionHint":
+    "DSH manages permissions. Keep your chosen policy. Reapplying patches will not change it.",
   "maint.pendingCount": "Pending patches · {n}",
+  "maint.pendingLayers": "Pending layers · {n}",
   "maint.uncertain": "Layers to verify · {n}",
   "maint.all": "All {n} layers in place",
   "maint.pendingIds": "Pending #{ids}",
@@ -1733,14 +1782,17 @@ export const en = {
   "steps.1.t": "Press Apply",
   "steps.1.d":
     "Writes the selected patches into host files, with a backup first.",
+  "steps.2.t.web": "Restart this DSH service",
   "steps.2.t": "Quit DSH yourself",
+  "steps.2.d.web":
+    "In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "steps.2.d":
     "For an archive swap, wait for the full quit prompt. Quit manually and reopen only after the swap finishes.",
   "steps.3.t": "Come back and check",
   "steps.3.d":
-    "Everything should be green. Pending again means a host upgrade overwrote it; apply once more.",
+    "Refresh and check both disk writes and loaded status. Review any issues in patch details.",
   "steps.foot":
-    '"Not for this host" is excluded from the denominator and from every failure count.',
+    "Disabled and inapplicable patches count toward neither write progress nor failures.",
   "hint.applied": "Anchors replaced; effective after restart.",
   "hint.pending": "Anchor still present; press Apply to write.",
   "hint.disabled": "Its group switch is off; nothing written.",
@@ -1810,16 +1862,24 @@ export const en = {
   "btn.revert": "Restore",
   "btn.pause": "Fully disable",
   "pause.retry": "Retry disabling",
+  "pause.confirm.web":
+    "Restore host patches and disable Purge for this profile after restarting this DSH service? Settings, prompts, rules, presets and skills are kept. Select Apply to enable it again. Save pending edits first.",
   "pause.confirm":
     "Restore host patches and disable Purge for this profile after you quit and reopen DSH? Your saved settings, prompts, rules, presets and skills will be kept. Click Apply to enable it again. Save any pending edits first.",
+  "pause.requested.web":
+    "Host files restored and settings kept. Restart this DSH service to finish disabling Purge.",
   "pause.requested":
     "Host files restored. Quit and reopen DSH to stop the running features. Your settings are saved.",
   "pause.stopped":
     "Purge is disabled. Your settings are saved. Click Apply to enable it again.",
+  "pause.resume.web":
+    "Saved settings applied. Restart this DSH service to load the plugin.",
   "pause.resume":
     "Saved settings applied. Quit and reopen DSH to load the plugin.",
   "pause.incomplete":
     "The last operation did not finish. Some files may still be modified. Review errors and retry disabling or click Apply to enable Purge.",
+  "revert.done.web":
+    "Host files restored. The plugin remains enabled. Restart this DSH service.",
   "revert.done":
     "Host files restored. The plugin remains enabled. Quit and reopen DSH.",
   "revert.failed":

@@ -91,8 +91,8 @@ function clientGuessSurface() {
     if (typeof location !== "undefined") {
       const port = String(location.port || "");
       if (port === "43120") return "desktop";
-      const host2 = String(location.hostname || "");
-      if (host2 && host2 !== "127.0.0.1" && host2 !== "localhost" && /dsh desktop/i.test(String(location.href || "")))
+      const host = String(location.hostname || "");
+      if (host && host !== "127.0.0.1" && host !== "localhost" && /dsh desktop/i.test(String(location.href || "")))
         return "desktop";
     }
   } catch {
@@ -103,7 +103,7 @@ function hostSurfaceOf(s) {
   return s && s.surface || clientGuessSurface() || "web";
 }
 function hostText(t, key, surface) {
-  if (surface && surface !== "web") {
+  if (surface) {
     const specific = key + "." + surface;
     const hit = t(specific);
     if (hit && hit !== specific) return hit;
@@ -9650,6 +9650,7 @@ var panelZh = {
   "overview.unknown": "\u72B6\u6001\u672A\u77E5",
   "overview.incomplete": "\u505C\u7528\u6216\u6062\u590D\u672A\u5B8C\u6210",
   "overview.restart": "\u7B49\u5F85\u91CD\u542F",
+  "overview.restartHint.web": "\u8BF7\u5148\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\uFF0C\u518D\u5237\u65B0\u6838\u5BF9\u3002\u4EC5\u91CD\u65B0\u6253\u5F00\u9762\u677F\u4E0D\u4F1A\u52A0\u8F7D\u6539\u52A8\u3002",
   "overview.restartHint": "\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00 DSH\uFF0C\u518D\u5237\u65B0\u6838\u5BF9\u3002",
   "overview.paused": "\u5DF2\u505C\u7528",
   "overview.disabled": "\u63D0\u793A\u8BCD\u6CE8\u5165\u5DF2\u5173\u95ED",
@@ -9660,6 +9661,7 @@ var panelZh = {
   "overview.sealed": "\u5BBF\u4E3B\u4ECD\u4ECE\u5F52\u6863\u542F\u52A8",
   "overview.missing": "\u672A\u5B9A\u4F4D\u5BBF\u4E3B",
   "overview.pending": "\u6709\u8865\u4E01\u5F85\u5E94\u7528",
+  "overview.pendingHint.web": "\u5E94\u7528\u540E\u8BF7\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\uFF0C\u518D\u5237\u65B0\u6838\u5BF9\u3002",
   "overview.pendingHint": "\u5E94\u7528\u540E\u9700\u8981\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00 DSH\u3002",
   "overview.running": "\u5BBF\u4E3B\u8865\u4E01\u5DF2\u52A0\u8F7D",
   "overview.runningHint": "\u672C\u6B21\u542F\u52A8\u5DF2\u6838\u5BF9\uFF0C\u78C1\u76D8\u5199\u5165\u5B8C\u6574\u3002",
@@ -9780,7 +9782,9 @@ var panelZh = {
   "panel.sealed": "\u5BBF\u4E3B\u8FD8\u6CA1\u89E3\u5F00\uFF1A\u70B9\u300C\u5E94\u7528\u300D",
   "panel.invalidScope": "\u9884\u8BBE\u914D\u7F6E\u65E0\u6548\uFF0C\u5DF2\u6682\u505C\u4F1A\u8BDD\u529F\u80FD",
   "panel.legacy": "\u68C0\u6D4B\u5230\u65E7\u7684\u5171\u4EAB\u8865\u4E01\u3002\u8BF7\u5728\u300C\u9884\u8BBE\u300D\u9875\u70B9\u51FB\u300C\u4FDD\u5B58\u5E76\u751F\u6548\u300D\uFF0C\u6309\u63D0\u793A\u91CD\u542F DSH\u3002",
+  "panel.restart.web": "\u5DF2\u4FDD\u5B58\uFF0C\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u540E\u751F\u6548\u3002\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002",
   "panel.restart": "\u5DF2\u4FDD\u5B58\uFF0C\u7B49\u5F85\u91CD\u542F\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002",
+  "panel.native.web": "\u672A\u52FE\u9009\u7684\u9884\u8BBE\u4F7F\u7528\u539F\u751F\u4F1A\u8BDD\u884C\u4E3A\u3002\u8FD8\u539F\u7684\u6587\u4EF6\u5728\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u540E\u751F\u6548\u3002",
   "panel.native": "\u672A\u52FE\u9009\u7684\u9884\u8BBE\u4F7F\u7528\u539F\u751F\u4F1A\u8BDD\u884C\u4E3A\u3002\u5DF2\u8FD8\u539F\u7684\u6587\u4EF6\u5728\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u751F\u6548\u3002",
   "panel.logs": "\u65E5\u5FD7\u6392\u9664\u5DF2\u6CE8\u518C\u3002\u7B26\u5408\u767D\u540D\u5355\u7684\u8BF7\u6C42\u4E0D\u9644\u5E26\u4F1A\u8BDD\u65E5\u5FD7\uFF0C\u5176\u4ED6\u8BF7\u6C42\u9075\u5FAA DSH \u8BBE\u7F6E\u3002",
   "panel.noLogs": "\u672A\u68C0\u6D4B\u5230\u4F1A\u8BDD\u65E5\u5FD7\u6392\u9664\u670D\u52A1\uFF0C\u8BF7\u6838\u5BF9 DSH \u7684\u65E5\u5FD7\u4E0A\u4F20\u8BBE\u7F6E\u3002",
@@ -9796,7 +9800,7 @@ var panelZh = {
   "scope.excludeHint": "\u52FE\u9009\u7684\u9884\u8BBE\u4E0D\u4F7F\u7528 Purge \u7684\u4F1A\u8BDD\u529F\u80FD\u3002\u65B0\u5EFA\u9884\u8BBE\u9ED8\u8BA4\u542F\u7528\uFF0C\u5171\u4EAB\u8865\u4E01\u4ECD\u5F71\u54CD\u6574\u4E2A\u5BBF\u4E3B\u3002",
   "scope.restartTitle": "\u5DF2\u4FDD\u5B58\uFF0C\u8BF7\u91CD\u542F DSH",
   "scope.desktop": "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u5B8C\u6574\u9000\u51FA DSH \u540E\u518D\u6253\u5F00\u3002macOS \u8BF7\u6309 \u2318Q\uFF0CWindows \u8BF7\u4ECE\u7CFB\u7EDF\u6258\u76D8\u9000\u51FA\u3002",
-  "scope.web": "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\uFF0C\u505C\u6B62\u5E76\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002\u53EA\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u91CD\u65B0\u52A0\u8F7D\u5BBF\u4E3B\u6587\u4EF6\u3002",
+  "scope.web": "\u8BF7\u4FDD\u5B58\u5DE5\u4F5C\u5E76\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002\u4EC5\u5237\u65B0\u9875\u9762\u65E0\u6548\u3002dsh-go \u672C\u673A\u6A21\u5F0F\u8BF7\u91CD\u542F\u624B\u673A\u4E0A\u7684\u5F15\u64CE\uFF0CSSH \u6A21\u5F0F\u8BF7\u91CD\u542F\u8FDC\u7AEF DSH\u3002",
   "scope.later": "\u77E5\u9053\u4E86\uFF0C\u7A0D\u540E\u91CD\u542F",
   "scope.invalidList": "\u9884\u8BBE\u5217\u8868\u8FD4\u56DE\u5F02\u5E38",
   "scope.mismatch": "\u8FD4\u56DE\u7684\u8303\u56F4\u4E0E\u9009\u62E9\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5237\u65B0\u6838\u5BF9\u3002",
@@ -9821,7 +9825,7 @@ var panelZh = {
   "scope.enable": "\u6309\u9884\u8BBE\u542F\u7528\u4F1A\u8BDD\u529F\u80FD",
   "scope.shared": "\u4FDD\u5B58\u4F1A\u4FDD\u7559\u5DF2\u6709\u684C\u9762\u5916\u58F3\u4FEE\u590D\uFF0C\u8FD8\u539F\u5176\u4ED6\u5DF2\u6838\u5B9E\u7684\u5171\u4EAB\u6539\u52A8\u3002\u5BA1\u6279\u3001\u6C99\u7BB1\u548C\u5171\u4EAB\u5DE5\u5177\u6CBF\u7528 DSH \u8BBE\u7F6E\u3002\u4F7F\u7528\u72EC\u5360\u63D0\u793A\u8BCD\u7684\u9884\u8BBE\uFF08complete\uFF09\u4ECD\u4F7F\u7528\u81EA\u5DF1\u7684\u63D0\u793A\u8BCD\u3002",
   "scope.logs": "\u672A\u52FE\u9009\u7684\u4F1A\u8BDD\u6309 DSH \u8BBE\u7F6E\u5904\u7406\u65E5\u5FD7\u4E0A\u4F20\u3002\u5386\u53F2\u6D88\u606F\u4F1A\u4FDD\u7559\uFF0C\u5207\u6362\u8303\u56F4\u540E\u5EFA\u8BAE\u65B0\u5EFA\u4F1A\u8BDD\u3002",
-  "scope.disk": "\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\uFF0C\u78C1\u76D8\u4E0A\u7684\u66F4\u6539\u624D\u4F1A\u751F\u6548\u3002",
+  "scope.disk": "\u5B8C\u6574\u91CD\u542F\u5F53\u524D DSH \u540E\uFF0C\u78C1\u76D8\u4E0A\u7684\u66F4\u6539\u624D\u4F1A\u751F\u6548\u3002",
   "scope.status": "\u67E5\u770B\u5BBF\u4E3B\u72B6\u6001",
   "scope.selected": "\u5DF2\u9009 ",
   "scope.excluded": "\u5DF2\u6392\u9664 ",
@@ -9835,6 +9839,8 @@ var panelZh = {
   "scope.noneExcluded": "\u5F53\u524D\u6CA1\u6709\u6392\u9664\u4EFB\u4F55\u9884\u8BBE\u3002",
   "scope.restored": "\u5DF2\u8FD8\u539F {n} \u4E2A\u5BBF\u4E3B\u6587\u4EF6\u3002\u767D\u540D\u5355\u5DF2\u4FDD\u5B58\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4ECD\u53EF\u80FD\u4F7F\u7528\u65E7\u8865\u4E01\u3002",
   "scope.total": "\u5171 {n} \u4E2A",
+  "scope.internalCount": "\u5185\u90E8\u5B50\u9884\u8BBE {n}",
+  "scope.internal": "\u5185\u90E8\u517C\u5BB9",
   "page.readRules": "\u91CD\u65B0\u8BFB\u53D6\u89C4\u5219",
   "page.rulesInfo": "\u8FD9\u91CC\u7BA1\u7406 $DSH_HOME/rules \u4E2D\u7684\u4E2A\u4EBA\u89C4\u5219\u3002Purge \u7684\u5185\u7F6E\u9ED8\u8BA4\u5185\u5BB9\u53EF\u5728\u300C\u63D0\u793A\u8BCD\u300D\u9875\u67E5\u770B\uFF0C\u4E0D\u5360\u7528\u4E2A\u4EBA\u89C4\u5219\u3002",
   "page.selectScope": "\u8981\u6309 Agent \u9009\u62E9\u751F\u6548\u8303\u56F4\uFF0C\u8BF7\u524D\u5F80\u300C\u9884\u8BBE\u300D\u9875\u3002",
@@ -9917,8 +9923,11 @@ var panelZh = {
   "maint.mirrorPlaceholder": "https://\u955C\u50CF\u4E3B\u673A/",
   "maint.mirrorHelp": "\u7528\u4E8E\u67E5\u8BE2\u4E0E\u4E0B\u8F7D\uFF1B\u4E0D\u53D1\u9001 GitHub \u5BC6\u94A5\u3002\u5B89\u88C5\u4ECD\u987B\u4ECE GitHub \u83B7\u53D6\u5B98\u65B9\u6821\u9A8C\u503C\uFF0C\u53EF\u4F7F\u7528\u66F4\u65B0\u4EE3\u7406\u3002\u7559\u7A7A\u5173\u95ED\u955C\u50CF\u3002",
   "maint.badList": "\u5907\u4EFD\u5217\u8868\u54CD\u5E94\u65E0\u6548",
+  "maint.confirmRollback.web": "\u4EC5\u56DE\u6EDA Purge \u53CA\u5176\u5165\u53E3\uFF0C\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u548C\u8BBE\u7F6E\u3002\u786E\u5B9A\u56DE\u6EDA\u5417\uFF1F",
   "maint.confirmRollback": "\u53EA\u56DE\u6EDA Purge \u63D2\u4EF6\u53CA\u5176\u5165\u53E3\uFF0C\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u548C\u8BBE\u7F6E\uFF1B\u5B8C\u6210\u540E\u9700\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F",
+  "maint.confirmInstall.web": "\u5148\u5907\u4EFD\uFF0C\u518D\u5B89\u88C5\u6240\u9009\u793E\u533A\u6B63\u5F0F\u7248\u3002\u5BBF\u4E3B\u8865\u4E01\u4FDD\u6301\u4E0D\u53D8\u3002\u786E\u5B9A\u5B89\u88C5\u5417\uFF1F",
   "maint.confirmInstall": "\u5C06\u5148\u5907\u4EFD\uFF0C\u518D\u5B89\u88C5\u6240\u9009\u793E\u533A\u6B63\u5F0F\u7248\uFF1B\u4E0D\u4F1A\u91CD\u65B0\u5E94\u7528\u5BBF\u4E3B\u8865\u4E01\u3002\u5B89\u88C5\u540E\u8BF7\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002\u7EE7\u7EED\uFF1F",
+  "maint.webRestart": "\u5B8C\u6210\u540E\u8BF7\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002\u82E5\u9762\u677F\u8FD4\u56DE\u4F1A\u8BDD\u9996\u9875\uFF0C\u8BF7\u52FF\u91CD\u590D\u5B89\u88C5\u3002dsh-go \u9009\u300C\u672C\u673A\u300D\u65F6\u8BF7\u91CD\u542F\u672C\u673A\u5F15\u64CE\uFF0CSSH \u8FDE\u63A5\u8BF7\u91CD\u542F\u8FDC\u7AEF DSH\u3002",
   "maint.busy": "\u5904\u7406\u4E2D\u2026",
   "maint.badRelease": "\u53D1\u884C\u5217\u8868\u54CD\u5E94\u65E0\u6548",
   "maint.stale": "\u5F53\u524D\u663E\u793A\u7F13\u5B58\u5217\u8868\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
@@ -9946,7 +9955,10 @@ var panelZh = {
   "maint.backupHelp": "\u5907\u4EFD\u53EA\u4FDD\u5B58\u5728\u672C\u673A\u3002\u56DE\u6EDA\u4FDD\u7559\u5F53\u524D\u63D0\u793A\u8BCD\u3001\u89C4\u5219\u548C\u5176\u4ED6\u63D2\u4EF6\u8BBE\u7F6E\uFF1B\u5B89\u88C5\u6216\u56DE\u6EDA\u540E\u9700\u8981\u91CD\u542F DSH \u8FDB\u7A0B\uFF1B\u4EC5\u5237\u65B0\u6D4F\u89C8\u5668\u4E0D\u4F1A\u52A0\u8F7D\u65B0\u7248\u540E\u7AEF\u3002",
   "maint.echoed": "\u5DF2\u56DE\u663E \xB7 {time}",
   "maint.failedLayers": "{n} \u5C42\u672A\u751F\u6548",
+  "maint.permissionDifference": "DSH \u6743\u9650\u8BBE\u7F6E\u4E0E\u81EA\u68C0\u9884\u671F\u4E0D\u540C",
+  "maint.permissionHint": "\u6743\u9650\u7531 DSH \u7BA1\u7406\u3002\u82E5\u4E3A\u4F60\u7684\u9009\u62E9\uFF0C\u53EF\u4FDD\u7559\u5F53\u524D\u8BBE\u7F6E\uFF0C\u65E0\u9700\u4E3A\u6B64\u91CD\u65B0\u5E94\u7528\u8865\u4E01\u3002",
   "maint.pendingCount": "{n} \u6761\u5F85\u5E94\u7528",
+  "maint.pendingLayers": "{n} \u5C42\u5F85\u5E94\u7528",
   "maint.uncertain": "{n} \u5C42\u9700\u786E\u8BA4",
   "maint.all": "{n} \u5C42\u5168\u90E8\u5728\u4F4D",
   "maint.pendingIds": "\u5F85\u5E94\u7528 #{ids}",
@@ -10151,15 +10163,17 @@ var zh = {
   "sw.saving": "\u4FDD\u5B58\u4E2D\u2026",
   "sw.saved": "\u5DF2\u4FDD\u5B58\uFF0C\u70B9\u300C\u5E94\u7528\u300D\u5199\u5165\u5BBF\u4E3B",
   "sw.fail": "\u4FDD\u5B58\u5931\u8D25\uFF1A{error}",
-  "sw.applyHint": "\u5F00\u5173\u53EA\u6539\u63D2\u4EF6\u8BBE\u7F6E\uFF1B\u8981\u5199\u8FDB\u5BBF\u4E3B\uFF0C\u8FD8\u5F97\u70B9\u4E0A\u9762\u7684\u300C\u5E94\u7528\u300D\u518D\u9000\u51FA\u91CD\u5F00\u3002",
+  "sw.applyHint": "\u5F00\u5173\u53EA\u6539\u63D2\u4EF6\u8BBE\u7F6E\u3002\u70B9\u300C\u5E94\u7528\u300D\u5199\u5165\u5BBF\u4E3B\uFF0C\u518D\u6309\u63D0\u793A\u91CD\u542F\u3002",
   "steps.title": "\u5199\u5165\u6D41\u7A0B",
   "steps.1.t": "\u70B9\u300C\u5E94\u7528\u300D",
   "steps.1.d": "\u628A\u5F00\u5173\u5BF9\u5E94\u7684\u8865\u4E01\u5199\u8FDB\u5BBF\u4E3B\u6587\u4EF6\uFF0C\u5199\u524D\u81EA\u52A8\u5907\u4EFD\u3002",
+  "steps.2.t.web": "\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1",
   "steps.2.t": "\u624B\u52A8\u9000\u51FA DSH",
+  "steps.2.d.web": "dsh-go \u672C\u673A\u6A21\u5F0F\u8BF7\u91CD\u542F\u624B\u673A\u4E0A\u7684\u5F15\u64CE\u3002\u901A\u8FC7 SSH \u8FDE\u63A5\u65F6\u8BF7\u91CD\u542F\u8FDC\u7AEF DSH\u3002",
   "steps.2.d": "\u5982\u9700\u6362\u5305\uFF0C\u8BF7\u7B49\u4E0A\u65B9\u63D0\u793A\u5B8C\u6574\u9000\u51FA\uFF0C\u518D\u624B\u52A8\u9000\u51FA\u3002\u6362\u5305\u5B8C\u6210\u540E\u518D\u6253\u5F00\u3002",
   "steps.3.t": "\u56DE\u6765\u6838\u5BF9",
-  "steps.3.d": "\u672C\u9875\u6570\u5B57\u5E94\u4E3A\u5168\u7EFF\uFF1B\u53C8\u51FA\u73B0\u5F85\u5E94\u7528\u8BF4\u660E\u5BBF\u4E3B\u5347\u7EA7\u8986\u76D6\u8FC7\uFF0C\u518D\u70B9\u4E00\u6B21\u3002",
-  "steps.foot": "\u300C\u672C\u7AEF\u4E0D\u9002\u7528\u300D\u4E0D\u8FDB\u5206\u6BCD\uFF0C\u4E5F\u4E0D\u8BA1\u5165\u4EFB\u4F55\u5931\u8D25\u8BA1\u6570\u3002",
+  "steps.3.d": "\u5237\u65B0\u540E\u6838\u5BF9\u78C1\u76D8\u5199\u5165\u548C\u8FDB\u7A0B\u52A0\u8F7D\u72B6\u6001\u3002\u5982\u6709\u5F02\u5E38\uFF0C\u8BF7\u5148\u67E5\u770B\u8865\u4E01\u660E\u7EC6\u3002",
+  "steps.foot": "\u300C\u672A\u542F\u7528\u300D\u548C\u300C\u672C\u7AEF\u4E0D\u9002\u7528\u300D\u4E0D\u8BA1\u5165\u5199\u5165\u8FDB\u5EA6\u6216\u5931\u8D25\u6570\u3002",
   "hint.applied": "\u951A\u70B9\u5DF2\u66FF\u6362\uFF0C\u91CD\u542F\u540E\u751F\u6548\u3002",
   "hint.pending": "\u951A\u70B9\u8FD8\u5728\u539F\u6587\u91CC\uFF0C\u70B9\u300C\u5E94\u7528\u300D\u5199\u5165\u3002",
   "hint.disabled": "\u5F52\u5C5E\u5F00\u5173\u5173\u95ED\uFF0C\u672A\u5199\u5165\u3002\u4E0D\u662F\u5931\u8D25\u3002",
@@ -10216,11 +10230,15 @@ var zh = {
   "btn.revert": "\u8FD8\u539F",
   "btn.pause": "\u5B8C\u5168\u505C\u7528",
   "pause.retry": "\u91CD\u8BD5\u505C\u7528",
+  "pause.confirm.web": "\u5C06\u8FD8\u539F\u5BBF\u4E3B\u8865\u4E01\uFF0C\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u540E\u505C\u7528\u672C\u914D\u7F6E\u4E0B\u7684 Purge \u529F\u80FD\u3002\u4FDD\u7559\u8BBE\u7F6E\u3001\u63D0\u793A\u8BCD\u3001\u89C4\u5219\u3001\u9884\u8BBE\u548C\u6280\u80FD\u3002\u70B9\u300C\u5E94\u7528\u300D\u53EF\u91CD\u65B0\u542F\u7528\u3002\u8BF7\u5148\u4FDD\u5B58\u672A\u63D0\u4EA4\u7684\u7F16\u8F91\u3002\u786E\u5B9A\u505C\u7528\u5417\uFF1F",
   "pause.confirm": "\u5C06\u8FD8\u539F\u5F53\u524D\u5BBF\u4E3B\u7684\u8865\u4E01\uFF0C\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u505C\u7528\u672C\u914D\u7F6E\u4E0B\u7684 Purge \u529F\u80FD\u3002\u4FDD\u7559\u4E2A\u4EBA\u8BBE\u7F6E\u3001\u63D0\u793A\u8BCD\u3001\u89C4\u5219\u3001\u9884\u8BBE\u548C\u6280\u80FD\u3002\u4EE5\u540E\u5728 Purge \u9762\u677F\u70B9\u300C\u5E94\u7528\u300D\u5373\u53EF\u91CD\u65B0\u542F\u7528\u3002\u8BF7\u5148\u4FDD\u5B58\u672A\u63D0\u4EA4\u7684\u7F16\u8F91\u3002\u7EE7\u7EED\u5417\uFF1F",
+  "pause.requested.web": "\u5BBF\u4E3B\u6587\u4EF6\u5DF2\u8FD8\u539F\uFF0C\u4E2A\u4EBA\u914D\u7F6E\u5DF2\u4FDD\u7559\u3002\u8BF7\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u4EE5\u5B8C\u6210\u505C\u7528\u3002",
   "pause.requested": "\u5BBF\u4E3B\u6587\u4EF6\u5DF2\u8FD8\u539F\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH\uFF0C\u5F53\u524D\u8FDB\u7A0B\u4E2D\u7684\u529F\u80FD\u624D\u4F1A\u505C\u7528\u3002\u4E2A\u4EBA\u914D\u7F6E\u5DF2\u4FDD\u7559\u3002",
   "pause.stopped": "Purge \u5DF2\u5B8C\u5168\u505C\u7528\u3002\u4E2A\u4EBA\u914D\u7F6E\u5DF2\u4FDD\u7559\uFF0C\u70B9\u300C\u5E94\u7528\u300D\u5373\u53EF\u91CD\u65B0\u542F\u7528\u3002",
+  "pause.resume.web": "\u5DF2\u6309\u539F\u914D\u7F6E\u5E94\u7528\u3002\u8BF7\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u4EE5\u52A0\u8F7D\u63D2\u4EF6\u529F\u80FD\u3002",
   "pause.resume": "\u5DF2\u6309\u539F\u914D\u7F6E\u5E94\u7528\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u4EE5\u52A0\u8F7D\u63D2\u4EF6\u529F\u80FD\u3002",
   "pause.incomplete": "\u4E0A\u6B21\u64CD\u4F5C\u672A\u5B8C\u6210\uFF0C\u5BBF\u4E3B\u53EF\u80FD\u53EA\u6062\u590D\u4E86\u90E8\u5206\u6587\u4EF6\u3002\u8BF7\u68C0\u67E5\u9519\u8BEF\u540E\u91CD\u8BD5\u505C\u7528\uFF0C\u6216\u70B9\u300C\u5E94\u7528\u300D\u91CD\u65B0\u542F\u7528\u3002",
+  "revert.done.web": "\u5BBF\u4E3B\u6587\u4EF6\u5DF2\u8FD8\u539F\uFF0C\u63D2\u4EF6\u4ECD\u542F\u7528\u3002\u8BF7\u91CD\u542F\u5F53\u524D DSH \u670D\u52A1\u3002",
   "revert.done": "\u5BBF\u4E3B\u6587\u4EF6\u5DF2\u8FD8\u539F\uFF0C\u63D2\u4EF6\u4ECD\u542F\u7528\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH\u3002",
   "revert.failed": "\u8FD8\u539F\u672A\u5B8C\u6210\u3002\u5931\u8D25\u9879\u6216\u9519\u8BEF\u8BE6\u60C5\u4E3A {detail}",
   "btn.uninstall": "\u5378\u8F7D",
@@ -10496,8 +10514,8 @@ var panelEn = {
   "overview.scope": "Main prompt scope",
   "overview.scopeHelp": "This shows eligibility for the main prompt. Host patches and other layers have separate rules.",
   "overview.all": "All presets",
-  "overview.exclude": "{n} presets excluded",
-  "overview.allowlist": "Allowlist \xB7 {n} presets",
+  "overview.exclude": "Excluded presets \xB7 {n}",
+  "overview.allowlist": "Allowlist \xB7 {n} selected",
   "overview.invalid": "Invalid preset configuration",
   "overview.policyOff": "Main prompt off",
   "overview.session": "Current session",
@@ -10509,9 +10527,9 @@ var panelEn = {
   "overview.preset": "Preset",
   "overview.model": "Model or route",
   "overview.noModelLimit": "All models",
-  "overview.modelFilter": "{include} model patterns \xB7 {exclude} models and {providers} providers excluded",
+  "overview.modelFilter": "Allowed model patterns \xB7 {include} \xB7 Excluded models \xB7 {exclude} \xB7 Excluded providers \xB7 {providers}",
   "overview.badModels": "Invalid model allowlist",
-  "overview.excludeSessions": "{n} sessions excluded",
+  "overview.excludeSessions": "Excluded sessions \xB7 {n}",
   "overview.anySession": "All sessions",
   "overview.copy": "Copy safe diagnostics",
   "overview.copied": "Diagnostics copied",
@@ -10530,6 +10548,7 @@ var panelEn = {
   "overview.unknown": "Status unknown",
   "overview.incomplete": "Transition incomplete",
   "overview.restart": "Restart required",
+  "overview.restartHint.web": "Restart this DSH service, then refresh to verify. Reopening the panel alone will not load the changes.",
   "overview.restartHint": "Quit and reopen DSH, then refresh to verify.",
   "overview.paused": "Disabled",
   "overview.disabled": "Prompt injection is off",
@@ -10540,6 +10559,7 @@ var panelEn = {
   "overview.sealed": "Host archive still active",
   "overview.missing": "Host not located",
   "overview.pending": "Patches pending",
+  "overview.pendingHint.web": "After applying, restart this DSH service and refresh to verify.",
   "overview.pendingHint": "Quit and reopen DSH after applying.",
   "overview.running": "Host patches loaded",
   "overview.runningHint": "Verified at startup. Disk writes complete.",
@@ -10660,7 +10680,9 @@ var panelEn = {
   "panel.sealed": "Host still packed. Select Apply.",
   "panel.invalidScope": "Invalid preset settings. Session features paused.",
   "panel.legacy": "Shared patches detected. Select Save and apply on the Presets tab, then follow the restart instructions.",
+  "panel.restart.web": "Saved. Restart this DSH service to stop using the previous patches.",
   "panel.restart": "Saved. Quit and reopen DSH. The current process may still use previous patches.",
+  "panel.native.web": "Unselected presets use native DSH session behavior. Restart this DSH service to load the restored files.",
   "panel.native": "Unselected presets use native DSH session behavior. Quit and reopen DSH for restored files to take effect.",
   "panel.logs": "Session logs are excluded for requests on the allowlist. Other requests follow DSH settings.",
   "panel.noLogs": "The session log exclusion service was not found. Check DSH log upload settings.",
@@ -10676,7 +10698,7 @@ var panelEn = {
   "scope.excludeHint": "Turn off Purge session features for selected presets. New presets are on by default. Shared patches still affect the whole host.",
   "scope.restartTitle": "Saved. Restart DSH.",
   "scope.desktop": "Save your work, quit DSH completely and reopen it. Use \u2318Q on macOS or exit from the system tray on Windows.",
-  "scope.web": "Save your work, then stop and restart this DSH service. Refreshing the browser does not reload host files.",
+  "scope.web": "Save your work and restart this DSH service. Refreshing alone will not reload files. In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "scope.later": "Restart later",
   "scope.invalidList": "Invalid preset list",
   "scope.mismatch": "The returned scope differs from your selection. Refresh to verify.",
@@ -10701,7 +10723,7 @@ var panelEn = {
   "scope.enable": "Enable session features by preset",
   "scope.shared": "Saving keeps existing desktop fixes and restores other verified shared changes. DSH controls approvals, sandboxing and shared tools. Presets with exclusive prompts (complete) keep their own prompts.",
   "scope.logs": "Log uploads for unselected sessions follow DSH settings. Existing messages are preserved. Start a new session after changing scope.",
-  "scope.disk": "Quit and reopen DSH for changes on disk to take effect.",
+  "scope.disk": "Restart the current DSH process for changes on disk to take effect.",
   "scope.status": "View host status",
   "scope.selected": "Selected ",
   "scope.excluded": "Excluded ",
@@ -10715,6 +10737,8 @@ var panelEn = {
   "scope.noneExcluded": "No presets excluded.",
   "scope.restored": "Host files restored \xB7 {n}. Allowlist saved. The current process may still use previous patches.",
   "scope.total": "Total {n}",
+  "scope.internalCount": "Internal presets {n}",
+  "scope.internal": "Internal",
   "page.readRules": "Reload rules",
   "page.rulesInfo": "Manage personal rules in $DSH_HOME/rules here. Purge defaults are on the Prompts tab and do not take up personal rule entries.",
   "page.selectScope": "Choose the active Agent presets on the Presets tab.",
@@ -10797,8 +10821,11 @@ var panelEn = {
   "maint.mirrorPlaceholder": "https://mirror.example.com/",
   "maint.mirrorHelp": "For checks and downloads. The mirror never receives your GitHub token. Installation still requires an official checksum from GitHub, optionally via the update proxy. Leave blank to disable.",
   "maint.badList": "Invalid backup list",
+  "maint.confirmRollback.web": "Roll back Purge and its entry points? Your current prompts and settings will be kept.",
   "maint.confirmRollback": "Roll back only Purge and its entry points? Current prompts and settings are preserved. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.confirmInstall.web": "Back up and install the selected community release? Host patches will stay unchanged.",
   "maint.confirmInstall": "Back up and install the selected community release? Host patches will stay unchanged. Restart DSH afterward. Refreshing the browser is insufficient.",
+  "maint.webRestart": "Restart this DSH service afterward. If the panel returns to Chats, do not reinstall. In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "maint.busy": "Working\u2026",
   "maint.badRelease": "Invalid release list",
   "maint.stale": "Showing cached releases. Try again later.",
@@ -10806,7 +10833,7 @@ var panelEn = {
   "maint.latest": "You have the latest stable release",
   "maint.timeout": "The request timed out and could still be running. Refresh the status before trying again.",
   "maint.title": "Community maintenance",
-  "overview.backupCount": "{n} local backups",
+  "overview.backupCount": "Local backups \xB7 {n}",
   "maint.local": "Local v",
   "maint.current": "Current",
   "maint.check": "Check for community updates",
@@ -10826,7 +10853,10 @@ var panelEn = {
   "maint.backupHelp": "Backups stay on this device. Rolling back preserves current prompts, rules and other plugin settings. Restart DSH after installing or rolling back. Refreshing the browser alone does not reload the backend.",
   "maint.echoed": "Echoed \xB7 {time}",
   "maint.failedLayers": "Layers not active \xB7 {n}",
+  "maint.permissionDifference": "DSH permissions differ from the self-check baseline",
+  "maint.permissionHint": "DSH manages permissions. Keep your chosen policy. Reapplying patches will not change it.",
   "maint.pendingCount": "Pending patches \xB7 {n}",
+  "maint.pendingLayers": "Pending layers \xB7 {n}",
   "maint.uncertain": "Layers to verify \xB7 {n}",
   "maint.all": "All {n} layers in place",
   "maint.pendingIds": "Pending #{ids}",
@@ -11035,11 +11065,13 @@ var en = {
   "steps.title": "Write flow",
   "steps.1.t": "Press Apply",
   "steps.1.d": "Writes the selected patches into host files, with a backup first.",
+  "steps.2.t.web": "Restart this DSH service",
   "steps.2.t": "Quit DSH yourself",
+  "steps.2.d.web": "In dsh-go, restart the local engine for This phone or the remote DSH service for SSH.",
   "steps.2.d": "For an archive swap, wait for the full quit prompt. Quit manually and reopen only after the swap finishes.",
   "steps.3.t": "Come back and check",
-  "steps.3.d": "Everything should be green. Pending again means a host upgrade overwrote it; apply once more.",
-  "steps.foot": '"Not for this host" is excluded from the denominator and from every failure count.',
+  "steps.3.d": "Refresh and check both disk writes and loaded status. Review any issues in patch details.",
+  "steps.foot": "Disabled and inapplicable patches count toward neither write progress nor failures.",
   "hint.applied": "Anchors replaced; effective after restart.",
   "hint.pending": "Anchor still present; press Apply to write.",
   "hint.disabled": "Its group switch is off; nothing written.",
@@ -11096,11 +11128,15 @@ var en = {
   "btn.revert": "Restore",
   "btn.pause": "Fully disable",
   "pause.retry": "Retry disabling",
+  "pause.confirm.web": "Restore host patches and disable Purge for this profile after restarting this DSH service? Settings, prompts, rules, presets and skills are kept. Select Apply to enable it again. Save pending edits first.",
   "pause.confirm": "Restore host patches and disable Purge for this profile after you quit and reopen DSH? Your saved settings, prompts, rules, presets and skills will be kept. Click Apply to enable it again. Save any pending edits first.",
+  "pause.requested.web": "Host files restored and settings kept. Restart this DSH service to finish disabling Purge.",
   "pause.requested": "Host files restored. Quit and reopen DSH to stop the running features. Your settings are saved.",
   "pause.stopped": "Purge is disabled. Your settings are saved. Click Apply to enable it again.",
+  "pause.resume.web": "Saved settings applied. Restart this DSH service to load the plugin.",
   "pause.resume": "Saved settings applied. Quit and reopen DSH to load the plugin.",
   "pause.incomplete": "The last operation did not finish. Some files may still be modified. Review errors and retry disabling or click Apply to enable Purge.",
+  "revert.done.web": "Host files restored. The plugin remains enabled. Restart this DSH service.",
   "revert.done": "Host files restored. The plugin remains enabled. Quit and reopen DSH.",
   "revert.failed": "Restore incomplete. Failed items or error details follow. {detail}",
   "btn.uninstall": "Uninstall",
@@ -11824,7 +11860,7 @@ function StatusHeadline({ state, counts }) {
         status === "unverified" ? "overview.patchUnverified" : "overview." + status
       )
     ),
-    ["restart", "written", "running", "pending", "issues"].includes(status) && h("p", null, t("overview." + status + "Hint"))
+    ["restart", "written", "running", "pending", "issues"].includes(status) && h("p", null, hostText(t, "overview." + status + "Hint", state?.surface))
   );
 }
 function PatchHealth({ state }) {
@@ -11836,14 +11872,14 @@ function PatchHealth({ state }) {
   const counts = patchGroupCounts(evidence.rows);
   const denom = Math.max(counts.denom, 1);
   const pct = (n) => n / denom * 100;
-  const legacy = state.legacyPermissions;
+  const legacy2 = state.legacyPermissions;
   return h(
     "div",
     { className: "dshpp-health" },
-    legacy && h(
+    legacy2 && h(
       "p",
       { role: "status" },
-      legacy.message || t("health.legacy." + legacy.status)
+      legacy2.message || t("health.legacy." + legacy2.status)
     ),
     !counts.denom && h("p", null, t("health.none")),
     counts.denom > 0 && h(
@@ -12267,7 +12303,7 @@ function PatchGroups({ state, focusIssues = false }) {
     !visibleGroups.length ? h("p", { className: "dshpp-filter-hint" }, t("filter.empty")) : null
   );
 }
-function PatchApplySteps() {
+function PatchApplySteps({ surface } = {}) {
   const t = useT();
   const step = (n, title, desc) => h(
     "div",
@@ -12283,7 +12319,11 @@ function PatchApplySteps() {
       "div",
       { className: "dshpp-steps" },
       step(1, t("steps.1.t"), t("steps.1.d")),
-      step(2, t("steps.2.t"), t("steps.2.d")),
+      step(
+        2,
+        hostText(t, "steps.2.t", surface),
+        hostText(t, "steps.2.d", surface)
+      ),
       step(3, t("steps.3.t"), t("steps.3.d"))
     ),
     h("p", { className: "dshpp-flow-foot" }, t("steps.foot"))
@@ -12553,6 +12593,9 @@ function PresetSettings({ active, onStatus }) {
   const isInternalPreset = (row) => /-child-|:child:/.test(String(row.id || ""));
   const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => allow ? row.id : row.id.toLowerCase();
+  const internalCount = roster.length - primaryCount;
+  const checkedRows = showList ? roster.filter((row) => selected.includes(idOf(row)) && !row.broken) : [];
+  const checkedInternal = checkedRows.filter(isInternalPreset).length;
   const available = new Set(roster.map(idOf));
   const missing = (showList ? selected : []).filter((id) => !available.has(id)).map((id) => ({ id, name: id, broken: t("scope.removed") }));
   const matches = [...roster, ...missing].filter(
@@ -12643,9 +12686,10 @@ function PresetSettings({ active, onStatus }) {
         h(
           "span",
           { className: "dshpp-scope-muted" },
-          showList ? (allow ? t("scope.selected") : t("scope.excluded")) + roster.filter(
-            (row) => selected.includes(idOf(row)) && !row.broken
-          ).length + " / " + primaryCount + (roster.length > primaryCount ? `\uFF08\u53E6 ${roster.length - primaryCount} \u4E2A\u5185\u90E8\u5B50\u9884\u8BBE\uFF09` : "") : t("scope.total", { n: primaryCount }) + (roster.length > primaryCount ? ` \xB7 \u53E6 ${roster.length - primaryCount} \u4E2A\u5185\u90E8\u5B50\u9884\u8BBE` : "")
+          showList ? (allow ? t("scope.selected") : t("scope.excluded")) + (checkedRows.length - checkedInternal) + " / " + primaryCount : t("scope.total", { n: primaryCount }),
+          internalCount > 0 && " \xB7 " + t("scope.internalCount", {
+            n: showList ? checkedInternal + " / " + internalCount : internalCount
+          })
         ),
         h("input", {
           type: "search",
@@ -12689,7 +12733,7 @@ function PresetSettings({ active, onStatus }) {
               )
             ),
             row.isDefault && h("span", { className: "dshpp-chip" }, t("scope.default")),
-            isInternalPreset(row) && h("span", { className: "dshpp-chip" }, "\u5185\u90E8\u517C\u5BB9"),
+            isInternalPreset(row) && h("span", { className: "dshpp-chip" }, t("scope.internal")),
             row.broken && h("span", { className: "dshpp-scope-muted" }, row.broken)
           );
         }),
@@ -13002,8 +13046,13 @@ function restoreFailure(result, t) {
 
 // src/state/session-context.js
 var import_react9 = require("react");
-var host = null;
 var instances = /* @__PURE__ */ new Map();
+var legacy = /* @__PURE__ */ new Set();
+function contextFor(namespace) {
+  if (namespace) return instances.get(namespace);
+  if (namespace === void 0 && legacy.size === 1)
+    return legacy.values().next().value;
+}
 var listeners = /* @__PURE__ */ new Set();
 function notify() {
   for (const listener of listeners) listener();
@@ -13013,13 +13062,13 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 function bindSessionContext(ctx, namespace) {
-  host = ctx;
   if (namespace) instances.set(namespace, ctx);
+  else legacy.add(ctx);
   const dispose = [ctx.uiWorkspace?.selection, ctx.sessions?.list].filter((store) => typeof store?.subscribe === "function").map((store) => store.subscribe(notify));
   notify();
   return () => {
     for (const fn of dispose) if (typeof fn === "function") fn();
-    if (host === ctx) host = null;
+    if (!namespace) legacy.delete(ctx);
     if (namespace && instances.get(namespace) === ctx)
       instances.delete(namespace);
     notify();
@@ -13044,7 +13093,8 @@ function readSessionCwd(sess) {
   }
   return "";
 }
-function clientCurrentCwd() {
+function clientCurrentCwd(namespace) {
+  const host = contextFor(namespace);
   if (!host?.sessions) return "";
   const sessions = host.sessions;
   const selection = host.uiWorkspace?.selection?.getSnapshot?.();
@@ -13061,8 +13111,12 @@ function clientCurrentCwd() {
     return "";
   }
 }
-function useCurrentCwd() {
-  return (0, import_react9.useSyncExternalStore)(subscribe, clientCurrentCwd, () => "");
+function useCurrentCwd(namespace) {
+  return (0, import_react9.useSyncExternalStore)(
+    subscribe,
+    () => clientCurrentCwd(namespace),
+    () => ""
+  );
 }
 function currentSessionId(owner) {
   try {
@@ -13079,9 +13133,7 @@ function currentSessionId(owner) {
 function useCurrentSessionId(namespace) {
   return (0, import_react9.useSyncExternalStore)(
     subscribe,
-    () => currentSessionId(
-      namespace === void 0 ? host : instances.get(namespace)
-    ),
+    () => currentSessionId(contextFor(namespace)),
     () => ""
   );
 }
@@ -14324,8 +14376,10 @@ function PurgifySection({
             if (failure) throw Error(failure);
             setNotice({
               kind: "ok",
-              text: tr(
-                action === "pause" ? "pause.requested" : "revert.done"
+              text: hostText(
+                tr,
+                action === "pause" ? "pause.requested" : "revert.done",
+                state?.surface
               ),
               source: action
             });
@@ -14371,7 +14425,7 @@ function PurgifySection({
           if (d.resumed && !d.manualQuit) {
             setNotice({
               kind: "ok",
-              text: tr("pause.resume"),
+              text: hostText(tr, "pause.resume", state?.surface),
               source: "resume"
             });
             refreshStatus();
@@ -14735,7 +14789,7 @@ function PurgifySection({
             {
               disabled: repairBusy || !!patchBusy || uninstallBusy || !!s?.pause_error || s?.ok !== true,
               onClick: () => {
-                if (window.confirm(t("pause.confirm")))
+                if (window.confirm(hostText(t, "pause.confirm", s?.surface)))
                   doAction("pause", "btn.pause");
               }
             },
@@ -14761,8 +14815,10 @@ function PurgifySection({
           className: "dshpp-status-note",
           role: incomplete ? "alert" : "status"
         },
-        s.pause_error || t(
-          incomplete ? "pause.incomplete" : s.pause_restart_required ? "pause.requested" : s.resume_restart_required ? "pause.resume" : "pause.stopped"
+        s.pause_error || hostText(
+          t,
+          incomplete ? "pause.incomplete" : s.pause_restart_required ? "pause.requested" : s.resume_restart_required ? "pause.resume" : "pause.stopped",
+          s.surface
         )
       ),
       !(limited && ["pause", "resume"].includes(notice.source)) && noticeNode(notice),
@@ -14872,7 +14928,7 @@ function PurgifySection({
         h(
           "p",
           null,
-          s.shared_patch_error || (s.shared_patch_detected ? t("panel.legacy") : s.preset_restart_required ? t("panel.restart") : t("panel.native"))
+          s.shared_patch_error || (s.shared_patch_detected ? t("panel.legacy") : s.preset_restart_required ? hostText(t, "panel.restart", s.surface) : hostText(t, "panel.native", s.surface))
         ),
         h(
           "p",
@@ -14949,7 +15005,7 @@ function PurgifySection({
           )
         ),
         h("p", { className: "dshpp-hint" }, t("overview.adminHint")),
-        !limited && !scoped && h(PatchApplySteps, null),
+        !limited && !scoped && h(PatchApplySteps, { surface: s?.surface }),
         !limited && !scoped && h("p", { className: "dshpp-hint" }, t("apply.hint"))
       ),
       askUninstall ? h(
@@ -15154,9 +15210,9 @@ function ruleLabel(r) {
   if (r.name !== r.id) return r.name + " (" + r.id + ")";
   return r.id;
 }
-function RulesSection() {
+function RulesSection({ namespace } = {}) {
   const t = useT();
-  const cwd = useCurrentCwd();
+  const cwd = useCurrentCwd(namespace);
   const statusTicket = useRef(0);
   const tRef = useRef(t);
   tRef.current = t;
@@ -15414,7 +15470,7 @@ function RulesSection() {
               let cwd2 = cwdValue;
               if (!cwd2) {
                 try {
-                  cwd2 = clientCurrentCwd();
+                  cwd2 = clientCurrentCwd(namespace);
                 } catch {
                 }
               }
@@ -16021,7 +16077,9 @@ function StatusExtras({ status = null, onStatus = () => {
     const id = ++checkRequest.current;
     try {
       const result = await apiJson("/dsh-purge/selfcheck");
-      if (result?.ok === false || !Array.isArray(result?.layers) || !result.layers.length || result.layers.some((layer) => !layer || typeof layer !== "object"))
+      if (!Array.isArray(result?.layers) || !result.layers.length || result.layers.some(
+        (layer) => typeof layer?.title !== "string" || typeof layer.ok !== "boolean" || layer.pending != null && !Array.isArray(layer.pending)
+      ))
         throw Error(result?.error || translate("overview.checkFailed"));
       if (id === checkRequest.current) setCheck(result);
     } catch (error) {
@@ -16101,9 +16159,12 @@ function StatusExtras({ status = null, onStatus = () => {
     }
   }
   const layers = check && Array.isArray(check.layers) ? check.layers : [];
+  const permissionDiff = (layer) => layer.kind === "config" && layer.state === "broken" && layer.detail?.scope === "profile-default" && !layer.detail.error;
+  const permission = layers.find(permissionDiff);
   const failed = layers.filter(
-    (l) => l.state === "broken" || !l.state && !l.ok
+    (l) => !permissionDiff(l) && (l.state === "broken" || !l.state && !l.ok)
   );
+  const warning = (layer) => permissionDiff(layer) || ["pending", "inferred", "unknown"].includes(layer.state);
   const pendingLayers = layers.filter((l) => l.state === "pending");
   const uncertain = layers.filter(
     (l) => ["inferred", "unknown"].includes(l.state)
@@ -16113,7 +16174,20 @@ function StatusExtras({ status = null, onStatus = () => {
     0
   );
   const total = layers.filter((layer) => layer.applicable !== false).length;
-  const checkSummary = check?.readError ? translate("overview.checkFailed") : check ? failed.length ? translate("maint.failedLayers", { n: failed.length }) : pendingLayers.length ? translate("maint.pendingCount", { n: pendingPatches }) : uncertain.length ? translate("maint.uncertain", { n: uncertain.length }) : translate("maint.all", { n: total }) : translate("maint.checking");
+  const unconfirmed = check && (check.ok === false || !total || check.state && check.state !== "ok");
+  function verdict() {
+    if (!check) return translate("maint.checking");
+    if (check.readError) return translate("overview.checkFailed");
+    if (failed.length) return translate("maint.failedLayers", { n: failed.length });
+    if (permission) return translate("maint.permissionDifference");
+    if (pendingPatches) return translate("maint.pendingCount", { n: pendingPatches });
+    if (pendingLayers.length)
+      return translate("maint.pendingLayers", { n: pendingLayers.length });
+    if (uncertain.length) return translate("maint.uncertain", { n: uncertain.length });
+    if (unconfirmed) return translate("maint.unverified");
+    return translate("maint.all", { n: total });
+  }
+  const checkSummary = verdict();
   const evidence = status?.runtime_evidence;
   const evidenceRows = evidence ? [
     [
@@ -16147,6 +16221,7 @@ function StatusExtras({ status = null, onStatus = () => {
       h("b", null, translate("maint.checkTitle"), " \xB7 ", checkSummary)
     ),
     check?.readError && h("p", { role: "alert" }, check.readError),
+    permission && h("p", { className: "dshpp-hint" }, translate("maint.permissionHint")),
     h(
       "div",
       { className: "dshpp-line" },
@@ -16154,7 +16229,7 @@ function StatusExtras({ status = null, onStatus = () => {
         "span",
         { className: "dshpp-line-main" },
         h("i", {
-          className: "dshpp-dot " + (check ? check.readError || failed.length ? "is-bad" : pendingLayers.length || uncertain.length ? "is-warn" : "is-ok" : "")
+          className: "dshpp-dot " + (check ? check.readError || failed.length ? "is-bad" : pendingLayers.length || uncertain.length || permission || unconfirmed ? "is-warn" : "is-ok" : "")
         }),
         translate("maint.checkTitle"),
         h("b", null, checkSummary)
@@ -16171,18 +16246,18 @@ function StatusExtras({ status = null, onStatus = () => {
               "div",
               {
                 key: layer.title,
-                className: "dshpp-check" + (["pending", "inferred", "unknown"].includes(layer.state) ? " is-warn" : layer.ok ? "" : " is-bad")
+                className: "dshpp-check" + (warning(layer) ? " is-warn" : layer.ok ? "" : " is-bad")
               },
               h("i", {
-                className: "dshpp-dot " + (["pending", "inferred", "unknown"].includes(layer.state) ? "is-warn" : layer.ok ? "is-ok" : "is-bad")
+                className: "dshpp-dot " + (warning(layer) ? "is-warn" : layer.ok ? "is-ok" : "is-bad")
               }),
               h("span", { className: "dshpp-check-name" }, layer.title),
               h(
                 "span",
                 { className: "dshpp-check-val" },
-                layer.applicable === false ? translate("maint.na") : layer.state === "pending" ? translate("maint.pendingIds", {
-                  ids: (layer.pending || []).join("/#")
-                }) : layer.state === "inferred" ? translate("maint.inferred") : layer.state === "unknown" ? translate("maint.unverified") : `${layer.applied}/${layer.required ?? layer.total}`
+                layer.applicable === false ? translate("maint.na") : permissionDiff(layer) ? translate("maint.permissionDifference") : layer.state === "pending" ? layer.pending?.length ? translate("maint.pendingIds", {
+                  ids: layer.pending.join("/#")
+                }) : translate("health.pending") : layer.state === "inferred" ? translate("maint.inferred") : layer.state === "unknown" ? translate("maint.unverified") : `${layer.applied}/${layer.required ?? layer.total}`
               ),
               layer.note ? h(HelpTip, { title: layer.title }, layer.note) : null
             )
@@ -16640,7 +16715,12 @@ function UpdateChannelDialog({ value, onClose, onSaved }) {
   );
 }
 var preferenceListeners = /* @__PURE__ */ new Set();
-function CommunityMaintenance({ namespace, onRefresh, onCheck } = {}) {
+function CommunityMaintenance({
+  namespace,
+  surface,
+  onRefresh,
+  onCheck
+} = {}) {
   const publishPreferences = (next) => {
     for (const receive of preferenceListeners) receive(next, namespace);
   };
@@ -16692,9 +16772,12 @@ function CommunityMaintenance({ namespace, onRefresh, onCheck } = {}) {
   }, [load, namespace]);
   async function run(op) {
     if (running.current) return;
-    if (op === "rollback" && !window.confirm(translate("maint.confirmRollback")))
-      return;
-    if (op === "update" && !window.confirm(translate("maint.confirmInstall"))) return;
+    if (op === "rollback" || op === "update") {
+      const key = op === "rollback" ? "maint.confirmRollback" : "maint.confirmInstall";
+      const message = hostText(translate, key, surface);
+      const recovery = surface === "web" ? "\n\n" + translate("maint.webRestart") : "";
+      if (!window.confirm(message + recovery)) return;
+    }
     running.current = true;
     setBusy(true);
     setNotice(translate("maint.busy"));
@@ -17194,6 +17277,7 @@ function PurgePage() {
         info?.ok && !limited && h(CommunityMaintenance, {
           key: info.draft_namespace,
           namespace: info.draft_namespace,
+          surface: info.surface,
           onRefresh: refresh,
           onCheck: recordCheck
         })
@@ -17215,7 +17299,9 @@ function PurgePage() {
       h(
         "div",
         { hidden: tab !== "rules", className: "dshpp-sec" },
-        visited.rules ? h(RulesSection) : null
+        visited.rules ? h(RulesSection, {
+          namespace: false ? info?.draft_namespace : void 0
+        }) : null
       ),
       h(
         "div",
@@ -17382,7 +17468,7 @@ function createRewindDraft(allowed = () => true, namespace = "") {
   const draftKey = DRAFT_KEY + suffix;
   const armKey = ARM_KEY + suffix;
   let seenAt = 0;
-  let host2 = null;
+  let host = null;
   let workspace = null;
   let conversation = null;
   let pendingComposer = { sessionId: "", text: "", at: 0 };
@@ -17395,15 +17481,15 @@ function createRewindDraft(allowed = () => true, namespace = "") {
     }
   }
   function bindRewindHost2(ctx) {
-    host2 = ctx || null;
+    host = ctx || null;
     workspace = ctx && ctx.uiWorkspace || null;
     conversation = ctx && ctx.conversation || null;
   }
   function rewindHost2() {
-    return host2;
+    return host;
   }
   function hostSessions2() {
-    return host2 && host2.sessions || null;
+    return host && host.sessions || null;
   }
   function rewindWorkspace2() {
     return workspace;
@@ -17431,7 +17517,7 @@ function createRewindDraft(allowed = () => true, namespace = "") {
     } catch {
     }
     try {
-      const snap = (sessions?.list || host2?.sessions?.list)?.getSnapshot?.();
+      const snap = (sessions?.list || host?.sessions?.list)?.getSnapshot?.();
       if (typeof snap?.current === "string" && snap.current)
         return snap.current;
     } catch {
@@ -17529,10 +17615,10 @@ function createRewindDraft(allowed = () => true, namespace = "") {
   }
   function conversationFace2() {
     if (conversation) return conversation;
-    if (host2?.conversation) return host2.conversation;
-    if (typeof host2?.get === "function") {
+    if (host?.conversation) return host.conversation;
+    if (typeof host?.get === "function") {
       try {
-        return host2.get("conversation");
+        return host.get("conversation");
       } catch {
         return void 0;
       }
@@ -17549,7 +17635,7 @@ function createRewindDraft(allowed = () => true, namespace = "") {
         } catch {
         }
       }
-      const sessions = host2?.sessions;
+      const sessions = host?.sessions;
       const actx = typeof sessions?.scope === "function" ? sessions.scope(sessionId) : void 0;
       if (typeof input.for === "function" && actx) return input.for(actx);
       return null;
@@ -18713,23 +18799,23 @@ function apply(ctx) {
 function installRuntime(ctx, initial) {
   const runtime = createRuntime(initial);
   ctx.effect(() => runtime.suspend, "panel runtime");
-  ctx.inject(["sessions", "uiWorkspace"], (host2) => {
-    host2.effect(
-      () => bindSessionContext(host2, initial?.draft_namespace),
+  ctx.inject(["sessions", "uiWorkspace"], (host) => {
+    host.effect(
+      () => bindSessionContext(host, initial?.draft_namespace),
       "panel session context"
     );
   });
   ctx.inject(
     ["remote", "remote.agentPresets"],
-    (host2) => host2.effect(
-      () => bindPresetMenu(document, () => host2.remote.agentPresets.list()),
+    (host) => host.effect(
+      () => bindPresetMenu(document, () => host.remote.agentPresets.list()),
       "preset menu aliases"
     )
   );
   ctx.effect(startGrantSync, "panel grant sync");
   ctx.inject(
     ["sessions", "uiWorkspace", "conversation"],
-    (host2) => installRewindDraftSync(host2, runtime)
+    (host) => installRewindDraftSync(host, runtime)
   );
   ctx.slots.inject(
     "shell.overlay",

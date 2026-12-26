@@ -19,9 +19,9 @@ export function ruleLabel(r) {
   return r.id;
 }
 
-export function RulesSection() {
+export function RulesSection({ namespace } = {}) {
   const t = useT();
-  const cwd = useCurrentCwd();
+  const cwd = useCurrentCwd(namespace);
   const statusTicket = useRef(0);
   const tRef = useRef(t);
   tRef.current = t;
@@ -306,7 +306,7 @@ export function RulesSection() {
               let cwd = cwdValue;
               if (!cwd) {
                 try {
-                  cwd = clientCurrentCwd();
+                  cwd = clientCurrentCwd(namespace);
                 } catch {
                   /* ignore */
                 }

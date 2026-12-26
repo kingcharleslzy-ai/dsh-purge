@@ -5,6 +5,7 @@ import {
   bindSessionContext,
   clientCurrentCwd,
   useCurrentCwd,
+  useCurrentSessionId,
 } from "../src/state/session-context.js";
 import { RulesSection } from "../src/components/rules.js";
 function store(initial) {
@@ -92,6 +93,57 @@ await act(async () => {
 assert.equal(selection.count, 0);
 assert.equal(list.count, 0);
 assert.equal(clientCurrentCwd(), "");
+// A phone and an SSH host can expose the same session ID in different stores.
+const bind = (ns) => {
+  const current = store({ sessionId: "same" });
+  const list = store({ byId: { same: { cwd: "/fixture/" + ns } } });
+  const stop = bindSessionContext(
+    {
+      uiWorkspace: { selection: current },
+      sessions: { list },
+    },
+    ns,
+  );
+  return { current, stop };
+};
+function Scoped({ ns }) {
+  return React.createElement(
+    "span",
+    null,
+    useCurrentSessionId(ns),
+    useCurrentCwd(ns),
+  );
+}
+const first = bind("phone");
+let remote;
+await act(async () => {
+  view = create(React.createElement(Scoped, { ns: "phone" }));
+  rules = create(React.createElement(RulesSection, { namespace: "phone" }));
+});
+const start = requests.length;
+await act(async () => {
+  remote = bind("remote");
+});
+assert.deepEqual(view.toJSON().children, ["same", "/fixture/phone"]);
+assert.equal(clientCurrentCwd("remote"), "/fixture/remote");
+assert.equal(clientCurrentCwd("missing"), "");
+assert.equal(clientCurrentCwd(), "");
+await act(async () => remote.current.set({ sessionId: "other" }));
+assert.equal(
+  requests.length,
+  start,
+  "remote changes must not rescan the local workspace",
+);
+assert.equal(requests.at(-1).cwd, "/fixture/phone");
+await act(async () => remote.stop());
+assert.equal(clientCurrentCwd("phone"), "/fixture/phone");
+assert.equal(clientCurrentCwd("remote"), "");
+await act(async () => {
+  rules.unmount();
+  view.unmount();
+  first.stop();
+});
+assert.equal(first.current.count + remote.current.count, 0);
 console.log(
   "PASS: current workspace, live session switch, stale response rejection, subscription cleanup",
 );

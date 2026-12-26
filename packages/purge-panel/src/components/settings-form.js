@@ -588,8 +588,10 @@ export function PurgifySection({
               if (failure) throw Error(failure);
               setNotice({
                 kind: "ok",
-                text: tr(
+                text: hostText(
+                  tr,
                   action === "pause" ? "pause.requested" : "revert.done",
+                  state?.surface,
                 ),
                 source: action,
               });
@@ -641,7 +643,7 @@ export function PurgifySection({
             if (d.resumed && !d.manualQuit) {
               setNotice({
                 kind: "ok",
-                text: tr("pause.resume"),
+                text: hostText(tr, "pause.resume", state?.surface),
                 source: "resume",
               });
               refreshStatus();
@@ -1079,7 +1081,7 @@ export function PurgifySection({
                   !!s?.pause_error ||
                   s?.ok !== true,
                 onClick: () => {
-                  if (window.confirm(t("pause.confirm")))
+                  if (window.confirm(hostText(t, "pause.confirm", s?.surface)))
                     doAction("pause", "btn.pause");
                 },
               },
@@ -1111,7 +1113,8 @@ export function PurgifySection({
             role: incomplete ? "alert" : "status",
           },
           s.pause_error ||
-            t(
+            hostText(
+              t,
               incomplete
                 ? "pause.incomplete"
                 : s.pause_restart_required
@@ -1119,6 +1122,7 @@ export function PurgifySection({
                   : s.resume_restart_required
                     ? "pause.resume"
                     : "pause.stopped",
+              s.surface,
             ),
         ),
       !(limited && ["pause", "resume"].includes(notice.source)) &&
@@ -1255,8 +1259,8 @@ export function PurgifySection({
               (s.shared_patch_detected
                 ? t("panel.legacy")
                 : s.preset_restart_required
-                  ? t("panel.restart")
-                  : t("panel.native")),
+                  ? hostText(t, "panel.restart", s.surface)
+                  : hostText(t, "panel.native", s.surface)),
           ),
           h(
             "p",
@@ -1361,7 +1365,7 @@ export function PurgifySection({
             ),
           ),
           h("p", { className: "dshpp-hint" }, t("overview.adminHint")),
-          !limited && !scoped && h(PatchApplySteps, null),
+          !limited && !scoped && h(PatchApplySteps, { surface: s?.surface }),
           !limited &&
             !scoped &&
             h("p", { className: "dshpp-hint" }, t("apply.hint")),

@@ -1,7 +1,13 @@
 // Read-only bridge to DSH session/workspace stores. No chat hooks or DOM scans.
 import { useSyncExternalStore } from "react";
-let host = null;
 const instances = new Map();
+const legacy = new Set();
+function contextFor(namespace) {
+  // Do not use another profile's workspace when the local binding disappears.
+  if (namespace) return instances.get(namespace);
+  if (namespace === undefined && legacy.size === 1)
+    return legacy.values().next().value;
+}
 const listeners = new Set();
 function notify() {
   for (const listener of listeners) listener();
@@ -12,15 +18,15 @@ function subscribe(listener) {
 }
 
 export function bindSessionContext(ctx, namespace) {
-  host = ctx;
   if (namespace) instances.set(namespace, ctx);
+  else legacy.add(ctx);
   const dispose = [ctx.uiWorkspace?.selection, ctx.sessions?.list]
     .filter((store) => typeof store?.subscribe === "function")
     .map((store) => store.subscribe(notify));
   notify();
   return () => {
     for (const fn of dispose) if (typeof fn === "function") fn();
-    if (host === ctx) host = null;
+    if (!namespace) legacy.delete(ctx);
     if (namespace && instances.get(namespace) === ctx)
       instances.delete(namespace);
     notify();
@@ -50,7 +56,8 @@ export function readSessionCwd(sess) {
   return "";
 }
 
-export function clientCurrentCwd() {
+export function clientCurrentCwd(namespace) {
+  const host = contextFor(namespace);
   if (!host?.sessions) return "";
   const sessions = host.sessions;
   const selection = host.uiWorkspace?.selection?.getSnapshot?.();
@@ -68,8 +75,12 @@ export function clientCurrentCwd() {
   }
 }
 
-export function useCurrentCwd() {
-  return useSyncExternalStore(subscribe, clientCurrentCwd, () => "");
+export function useCurrentCwd(namespace) {
+  return useSyncExternalStore(
+    subscribe,
+    () => clientCurrentCwd(namespace),
+    () => "",
+  );
 }
 
 function currentSessionId(owner) {
@@ -91,10 +102,7 @@ function currentSessionId(owner) {
 export function useCurrentSessionId(namespace) {
   return useSyncExternalStore(
     subscribe,
-    () =>
-      currentSessionId(
-        namespace === undefined ? host : instances.get(namespace),
-      ),
+    () => currentSessionId(contextFor(namespace)),
     () => "",
   );
 }

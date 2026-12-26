@@ -44,16 +44,20 @@ function harness(transport, component = "CommunityMaintenance") {
     };
   context.exports = context.module.exports;
   vm.runInNewContext(bundle, context);
-  return { Component: context.module.exports[component], calls };
+  return {
+    Component: context.module.exports[component],
+    calls,
+    window: context.window,
+  };
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const text = (tree) => JSON.stringify(tree.toJSON());
 const button = (tree, label) =>
   tree.root.findAllByType("button").find((b) => b.children.join("") === label);
-async function mount(h) {
+async function mount(h, props) {
   let tree;
   await act(async () => {
-    tree = create(React.createElement(h.Component));
+    tree = create(React.createElement(h.Component, props));
     await flush();
   });
   return tree;
@@ -160,12 +164,49 @@ test("successful update reports its version and DSH process restart, not a backu
             needRestart: true,
           }),
   );
-  const tree = await mount(h);
+  const tree = await mount(h, { surface: "desktop" });
+  h.window.confirm = (message) => {
+    assert.doesNotMatch(message, /dsh-go|SSH/);
+    return true;
+  };
   await click(tree, "检查社区版更新");
   await click(tree, "安装所选版本");
   assert(text(tree).includes("插件已安装：1.6.4"));
   assert(text(tree).includes("仅刷新浏览器不会加载新版后端"));
   assert(!text(tree).includes("备份已创建："));
+  await unmount(tree);
+});
+test("dsh-go shows which engine to restart before update or rollback and respects cancel", async () => {
+  const h = harness(() =>
+    reply({
+      ok: true,
+      backups: [backup("safe")],
+      versions: [{ asset: "tgz", ref: "v1.6.4", label: "1.6.4" }],
+    }),
+  );
+  const tree = await mount(h, { surface: "web" });
+  const prompts = [];
+  h.window.confirm = (message) => {
+    prompts.push(message);
+    return false;
+  };
+  await click(tree, "检查社区版更新");
+  await click(tree, "安装所选版本");
+  await act(async () => {
+    tree.root
+      .findByProps({ "aria-label": "选择回滚备份" })
+      .props.onChange({ target: { value: "safe" } });
+  });
+  await click(tree, "回滚插件");
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /确定安装/);
+  assert.match(prompts[1], /确定回滚/);
+  for (const message of prompts)
+    assert.match(message, /dsh-go.*本机引擎.*SSH.*远端 DSH/);
+  assert.deepEqual(
+    h.calls.filter((c) => c.method === "POST").map((c) => c.body.op),
+    ["check"],
+  );
   await unmount(tree);
 });
 test("no-op, backup success and partial update failure keep their own result semantics", async () => {
@@ -287,6 +328,7 @@ test("selfcheck inferred and unknown values show warning labels and explanation 
         url.endsWith("/boost")
           ? { enabled: true }
           : {
+              ok: false,
               state: "unknown",
               layers: [
                 {
@@ -323,6 +365,61 @@ test("selfcheck inferred and unknown values show warning labels and explanation 
   assert(!rendered.includes("全部在位"));
   assert(!rendered.includes("is-bad"));
   await unmount(tree);
+});
+test("selfcheck distinguishes a negative verdict from an unreadable report", async () => {
+  const layer = { title: "示例", ok: false, applied: 0, total: 1 };
+  for (const [result, expected] of [
+    [
+      { ok: false, layers: [{ ...layer, state: "pending", pending: [8] }] },
+      "待应用 #8",
+    ],
+    [{ ok: false, layers: [{ ...layer, state: "broken" }] }, "1 层未生效"],
+    [
+      {
+        ok: false,
+        layers: [
+          {
+            ...layer,
+            state: "broken",
+            kind: "config",
+            detail: { scope: "profile-default" },
+          },
+        ],
+      },
+      "DSH 权限设置与自检预期不同",
+    ],
+    [
+      {
+        ok: false,
+        layers: [
+          {
+            ...layer,
+            state: "broken",
+            kind: "config",
+            detail: { scope: "profile-default", error: "EACCES" },
+          },
+        ],
+      },
+      "1 层未生效",
+    ],
+    [
+      { ok: false, layers: [{ ...layer, ok: true }], state: "unknown" },
+      "未确认",
+    ],
+    [{ ok: false, error: "read failed" }, "read failed"],
+    [{ ok: true, layers: [{}] }, "自检读取失败"],
+  ]) {
+    const h = harness(
+      ({ url }) => reply(url.endsWith("/boost") ? { enabled: true } : result),
+      "StatusExtras",
+    );
+    const tree = await mount(h);
+    const rendered = text(tree);
+    assert(rendered.includes(expected), expected);
+    assert(!rendered.includes("全部在位"));
+    if (result.layers?.[0]?.title) assert(!rendered.includes("自检读取失败"));
+    await unmount(tree);
+  }
 });
 
 test("cached releases and failed fallbacks are visible instead of claiming latest", async () => {

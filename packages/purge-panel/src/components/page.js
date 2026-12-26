@@ -424,6 +424,7 @@ export function PurgePage() {
           h(CommunityMaintenance, {
             key: info.draft_namespace,
             namespace: info.draft_namespace,
+            surface: info.surface,
             onRefresh: refresh,
             onCheck: recordCheck,
           }),
@@ -449,7 +450,11 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "rules", className: "dshpp-sec" },
-        visited.rules ? h(RulesSection) : null,
+        visited.rules
+          ? h(RulesSection, {
+              namespace: __COMMUNITY__ ? info?.draft_namespace : undefined,
+            })
+          : null,
       ),
       h(
         "div",
