@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildRuntimeEvidence, manualApplyStampPhase, processStartedAt } from "../lib/runtime-evidence.js";
 import { createProbe, readProbe, recordProbeEcho, observeProbeStream } from "../lib/probe.js";
-import { allPatchesReady } from "../lib/reapply.js";
+import { allPatchesReady, readAppliedStamp, verifyBoot } from "../lib/reapply.js";
 
 const started = "2026-12-18T00:00:00.000Z";
 test("runtime evidence distinguishes disk stamp from verified boot/loaded evidence", () => {
@@ -61,12 +61,46 @@ test("processStartedAt is an ISO time derived from uptime", () => {
 
 test("manual apply only marks pending reload when a reload is really needed", () => {
   const verified = { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 5, process_started_at: started };
-  assert.equal(manualApplyStampPhase({ shouldRestart: true, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "pending-reload");
-  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "boot-verified");
-  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 6, startedAt: started }), null);
-  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: { ...verified, phase: "legacy" }, version: "1.8.13", pid: 5, startedAt: started }), null);
-  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: { ...verified, version: "1.8.12" }, version: "1.8.13", pid: 6, startedAt: started }), "stamp-renewed");
-  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: null, version: "1.8.13", pid: 6, startedAt: started }), null);
+  const decide = options => manualApplyStampPhase({ runningVersion: "1.8.13", installedVersion: "1.8.13", ...options });
+  assert.equal(decide({ shouldRestart: true, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "pending-reload");
+  assert.equal(decide({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "boot-verified");
+  assert.equal(decide({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 6, startedAt: started }), null);
+  assert.equal(decide({ shouldRestart: false, prior: { ...verified, phase: "legacy" }, version: "1.8.13", pid: 5, startedAt: started }), null);
+  assert.equal(decide({ shouldRestart: false, prior: { ...verified, version: "1.8.12" }, version: "1.8.13", pid: 6, startedAt: started }), "stamp-renewed");
+  assert.equal(decide({ shouldRestart: false, prior: null, version: "1.8.13", pid: 6, startedAt: started }), null);
+});
+
+test("renewal preserves restart evidence and requires matching running and installed versions", () => {
+  const prior = { version: "1.8.12", phase: "pending-reload", pid: 5, process_started_at: started };
+  const args = { prior, version: "1.8.13", runningVersion: "1.8.13", installedVersion: "1.8.13", pid: 5, startedAt: started };
+  assert.equal(manualApplyStampPhase(args), null);
+  assert.equal(manualApplyStampPhase({ ...args, pid: 6 }), "stamp-renewed");
+  assert.equal(manualApplyStampPhase({ ...args, prior: { ...prior, process_started_at: "2026-12-17T00:00:00.000Z" } }), "stamp-renewed");
+  const stale = { ...args, prior: { ...prior, phase: "boot-verified" } };
+  assert.equal(manualApplyStampPhase({ ...stale, runningVersion: "1.8.12" }), null);
+  assert.equal(manualApplyStampPhase({ ...stale, installedVersion: "1.8.14" }), null);
+  assert.equal(manualApplyStampPhase({ ...stale, installedVersion: "" }), null);
+  assert.equal(manualApplyStampPhase({ ...stale, runningVersion: "", shouldRestart: true }), "pending-reload");
+});
+
+test("Windows same-process pending stamp survives renewal and boot verification", { skip: process.platform !== "win32" }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-stamp-regression-"));
+  const previousHome = process.env.DSH_HOME;
+  try {
+    process.env.DSH_HOME = home;
+    const directory = path.join(home, "dsh-purge");
+    fs.mkdirSync(directory, { recursive: true });
+    const stamp = { version: "1.8.12", phase: "pending-reload", pid: process.pid, process_started_at: processStartedAt() };
+    fs.writeFileSync(path.join(directory, "applied.json"), JSON.stringify(stamp));
+    const phase = manualApplyStampPhase({ prior: readAppliedStamp(), version: "1.8.13", runningVersion: "1.8.13", installedVersion: "1.8.13" });
+    assert.equal(phase, null);
+    assert.equal(verifyBoot({ strict: true, desktop: true }), false);
+    assert.equal(readAppliedStamp().phase, "pending-reload");
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test("boot evidence accepts only full applied/inactive patch status", () => {
