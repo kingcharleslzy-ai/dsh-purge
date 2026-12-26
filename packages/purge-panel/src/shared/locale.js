@@ -277,6 +277,7 @@ const panelZh = {
   "maint.verified": "启动已核对",
   "maint.awaitRestart": "待完整重开",
   "maint.legacy": "旧记录未带重启证据",
+  "maint.stampRenewed": "版本戳已续签，待启动核对",
   "maint.none": "尚无",
   "maint.evidence": "补丁运行证据",
   "maint.checked": "本次启动已核对",
@@ -285,6 +286,7 @@ const panelZh = {
   "maint.different": "版本不一致，未加载",
   "maint.pending": "新进程尚未核对",
   "maint.previousWrite": "只有旧写盘记录，重开并应用后可核对",
+  "maint.stampRenewedNote": "本次应用无改动，仅续签版本戳；尚未核对本次启动加载",
   "maint.notApplied": "尚未应用",
   "maint.probeResult": "探针回显",
   "maint.pendingProbe": "等待模型回复中的 exact nonce",
@@ -1226,6 +1228,7 @@ const panelEn = {
   "maint.verified": "Verified at startup",
   "maint.awaitRestart": "Restart required",
   "maint.legacy": "No restart evidence in the old record",
+  "maint.stampRenewed": "Stamp renewed; startup not verified",
   "maint.none": "None",
   "maint.evidence": "Patch verification",
   "maint.checked": "Verified during this startup",
@@ -1235,6 +1238,8 @@ const panelEn = {
   "maint.pending": "Not verified in this process",
   "maint.previousWrite":
     "Only a previous write was recorded. Restart and apply to verify.",
+  "maint.stampRenewedNote":
+    "Apply made no changes and only renewed the stamp; this startup is not verified yet",
   "maint.notApplied": "Not yet applied",
   "maint.probeResult": "Probe response",
   "maint.pendingProbe": "Waiting for the exact probe text in the response",
