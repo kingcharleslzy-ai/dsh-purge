@@ -9,6 +9,8 @@ import { applyReplacementsToText } from "../lib/core/verify.mjs";
 import { patchApplied } from "../lib/core/shared.mjs";
 import {
   nativeSteeringRestored,
+  NATIVE_QUEUE_GUARD,
+  ANDROID_QUEUE_GUARD,
   NATIVE_QUEUE_CASE,
   HOST_QUEUE_CASE_GATED,
   OLD_QUEUE_CASE_GATED,
@@ -36,6 +38,25 @@ test("#90: dsh-go gated native branch settles without rewriting it", () => {
   const result = applyReplacementsToText(controller, steering);
   assert.equal(result.changed, false, "already-native code must not be rewritten");
   assert.equal(patchApplied(result.text, steering), true);
+});
+
+test("#90: DSH Mobile android steering guard settles without rewriting it", () => {
+  const controller = rc2.controller.replace(
+    NATIVE_QUEUE_GUARD,
+    "\t\t// [dsh-android: steer] steering stays next-step\n" +
+      ANDROID_QUEUE_GUARD,
+  );
+  assert.notEqual(controller, rc2.controller);
+  assert.equal(nativeSteeringRestored(controller), true);
+  const result = applyReplacementsToText(controller, steering);
+  assert.equal(result.changed, false, "android-native code must not be rewritten");
+  assert.equal(patchApplied(result.text, steering), true);
+});
+
+test("#90: android guard without the host marker is still reported", () => {
+  const controller = rc2.controller.replace(NATIVE_QUEUE_GUARD, ANDROID_QUEUE_GUARD);
+  assert.notEqual(controller, rc2.controller);
+  assert.equal(nativeSteeringRestored(controller), false);
 });
 
 test("#90: dsh-go gated #86 residue migrates back to the native branch", () => {
