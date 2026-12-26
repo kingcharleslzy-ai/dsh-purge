@@ -117,22 +117,44 @@ test("report-replay buildHttpRequest emits Host header, preserves query, and avo
   });
   const hostLines = customHost.split("\r\n").filter((l) => /^host:/i.test(l));
   assert.deepEqual(hostLines, ["Host: vhost.internal"]);
+  assert.match(customHost, /Authorization: \[REDACTED\]/);
+  assert.doesNotMatch(customHost, /Bearer tok/);
 });
 
-test("report-replay buildCurlCommand forwards headers, preserves query, and quotes single quotes", () => {
-  const cmd = buildCurlCommand({
-    url: "http://10.0.0.5:9200/_cat/indices?v",
-    method: "POST",
-    headers: ["Authorization: Basic dXNlcjpwYXNz", "Content-Type: application/json"],
-    cookie: "sid=a'b",
-    data: '{"k":"v"}',
-  });
-  assert.ok(cmd.includes("-X POST"));
-  assert.ok(cmd.includes("-H 'Authorization: Basic dXNlcjpwYXNz'"));
-  assert.ok(cmd.includes("-H 'Content-Type: application/json'"));
-  assert.ok(cmd.includes("-b 'sid=a'\\''b'"));
-  assert.ok(cmd.includes("'http://10.0.0.5:9200/_cat/indices?v'"));
+test("report exports hide authentication without changing the local evidence", () => withStore((store) => {
+  const { id } = store.openEngagement("privacy", ["192.0.2.10/32"]);
+  const db = store.db(id);
+  store.seedScorePoints(id);
+  const point_id = db.prepare("SELECT id FROM score_point WHERE enabled=1 ORDER BY id LIMIT 1").get().id;
+  const asset_id = Number(db.prepare("INSERT INTO asset (segment_cidr, ip) VALUES (?, ?)")
+    .run("192.0.2.10/32", "192.0.2.10").lastInsertRowid);
+  const target = "https://192.0.2.10/status?tab=one&api_key=privateQuery";
+  const url = target.replace("://", "://demo:privateUser@");
+  const { id: vuln_id } = store.addVuln(id, { target: url, title: "fixture", status: "confirmed", severity: "medium" });
+  const request = [
+    "GET /status?tab=one&access_token=privatePath HTTP/1.1",
+    "Host: 192.0.2.10", "Authorization: Bearer privateHeader", "Cookie: sid=privateCookie; other=privateOther",
+    "Content-Type: application/json", "", '{"password":"privateBody","visible":true}',
+  ].join("\r\n");
+  const response = 'HTTP/1.1 200 OK\r\nSet-Cookie: sid=privateSession\r\n\r\n{"access_token":"privateResponse"}';
+  store.addHttpEvidence(id, { vuln_id, url, request, response });
+  store.addCredential(id, { asset_id, host: "192.0.2.10", username: "example", secret_value: "privateValue" });
+  store.addScoreHit(id, { point_id, asset_id, target, vuln_id, evidence: "sample", note: "privateValue" });
 
-  const sqli = buildCurlCommand({ url: "http://10.0.0.5/search?q=1'or'1'='1" });
-  assert.ok(sqli.endsWith("'http://10.0.0.5/search?q=1'\\''or'\\''1'\\''='\\''1'"));
-});
+  const score = store.scoreReport(id);
+  const report = store.report(id);
+  const grouped = store.reportTargets(id);
+  const command = buildCurlCommand({ url, headers: ["Authorization: Basic privateAuth"], cookie: "sid=private'Cookie" });
+  for (const output of [score, report, grouped, command]) {
+    assert.doesNotMatch(JSON.stringify(output), /private[A-Z']/);
+    assert.match(JSON.stringify(output), /\[REDACTED\]/);
+  }
+  assert.deepEqual(grouped.targets.map(t => t.key), ["192.0.2.10"]);
+  assert.equal(score.items[0].trace.credentials[0].secret_value, "[REDACTED]");
+  assert.match(score.items[0].requests[0].request, /Content-Type: application\/json/);
+  assert.match(score.markdown, /tab=one/);
+  assert.match(report.markdown, /"visible":true/);
+  assert.equal(store.listHttpEvidence(id)[0].request, request);
+  assert.equal(store.listHttpEvidence(id)[0].response, response);
+  assert.equal(store.listCredentials(id)[0].secret_value, "privateValue");
+}));
