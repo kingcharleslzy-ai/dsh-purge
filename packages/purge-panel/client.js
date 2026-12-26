@@ -145,6 +145,7 @@ function apiTimeoutMs(p, init) {
     return method === "POST" ? 6e5 : 2e4;
   if (path2.indexOf("/dsh-purge/update") !== -1)
     return method === "POST" ? 18e4 : 45e3;
+  if (path2.includes("/dsh-purge/liangshen") && method === "POST") return 21e4;
   if (path2.indexOf("/dsh-purge/uninstall") !== -1) return 9e4;
   if (path2.indexOf("/dsh-purge/skill") !== -1)
     return method === "POST" ? 12e4 : 2e4;
@@ -12130,31 +12131,48 @@ function LiangShenControl({ active }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const load = () => apiJson("/dsh-purge/liangshen").then(setState).catch((e) => setNotice(e.message));
+  const revision = useRef(0);
+  async function load() {
+    const current = ++revision.current;
+    setNotice("");
+    setState(null);
+    try {
+      const result = await apiJson("/dsh-purge/liangshen");
+      if (current === revision.current) setState(result);
+    } catch (e) {
+      if (current === revision.current) setNotice(e.message);
+    }
+  }
   useEffect(() => {
-    if (active) load();
+    if (active && !busy) load();
+    return () => {
+      ++revision.current;
+    };
   }, [active]);
   async function toggle() {
+    if (!state || state.blocked || busy) return;
+    ++revision.current;
     setBusy(true);
     setNotice("");
     try {
       const next = await apiJson("/dsh-purge/liangshen", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled: !state?.installed })
+        body: JSON.stringify({ enabled: !state.installed })
       });
       setState(next);
       setNotice(
-        next.installed ? "\u5DF2\u5B89\u88C5/\u542F\u7528\uFF0C\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u751F\u6548\uFF1B\u4E0D\u4F1A\u6210\u4E3A\u9ED8\u8BA4\u6A21\u5F0F" : "\u5DF2\u505C\u7528/\u5378\u8F7D\uFF0C\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u5F00 DSH \u540E\u4ECE\u5217\u8868\u79FB\u9664"
+        next.restartRequired ? "\u8BF7\u5728\u4EFB\u52A1\u7ED3\u675F\u540E\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00 DSH\u3002" : ""
       );
     } catch (e) {
+      setState(null);
       setNotice(e.message);
     } finally {
       setBusy(false);
     }
   }
   if (!state && !notice) return null;
-  const label = !state ? "\u8BFB\u53D6\u4E2D\u2026" : state.state === "enabled" ? "\u5DF2\u542F\u7528\uFF08\u72EC\u7ACB\u9884\u8BBE\uFF09" : state.state === "enabled-restart-pending" ? "\u5DF2\u542F\u7528\uFF0C\u5F85\u5B8C\u6574\u91CD\u5F00" : state.state === "disabled-restart-pending" ? "\u5DF2\u505C\u7528\uFF0C\u5F85\u5B8C\u6574\u91CD\u5F00" : "\u672A\u542F\u7528";
+  const label = !state ? "\u8BFB\u53D6\u5931\u8D25" : state.state === "unmanaged" ? "\u672A\u7531 Purge \u7BA1\u7406" : state.errorDetail ? "\u52A0\u8F7D\u5F02\u5E38" : state.state === "enabled" ? "\u5DF2\u542F\u7528\uFF08\u72EC\u7ACB\u9884\u8BBE\uFF09" : state.state === "enabled-restart-pending" ? "\u5DF2\u5B89\u88C5\uFF0C\u5F85\u5B8C\u6574\u91CD\u5F00" : state.state === "disabled-restart-pending" ? "\u5F53\u524D\u8FDB\u7A0B\u4ECD\u52A0\u8F7D\u540C\u540D\u9884\u8BBE" : "\u672A\u542F\u7528";
   return h(
     "div",
     { className: "dshpp-scope-info", style: { marginTop: "16px" } },
@@ -12169,10 +12187,12 @@ function LiangShenControl({ active }) {
       { role: "status" },
       "\u72B6\u6001\uFF1A" + label + (state?.restartRequired ? " \xB7 \u9700\u8981\u5B8C\u6574\u9000\u51FA\u91CD\u5F00" : "")
     ),
-    h(
+    state?.errorDetail && h("p", { role: "alert" }, state.errorDetail),
+    state?.blocked && h("p", { role: "status" }, state.blocked),
+    !state || state.blocked ? h(Btn, { tiny: true, disabled: busy, onClick: load }, "\u91CD\u65B0\u68C0\u67E5") : h(
       Btn,
-      { tiny: true, disabled: busy || !state, onClick: toggle },
-      busy ? "\u5904\u7406\u4E2D\u2026" : state?.installed ? "\u505C\u7528\u6881\u795E\u6A21\u5F0F" : "\u542F\u7528\u6881\u795E\u6A21\u5F0F"
+      { tiny: true, disabled: busy, onClick: toggle },
+      busy ? "\u5904\u7406\u4E2D\u2026" : state.installed ? "\u505C\u7528\u6881\u795E\u6A21\u5F0F" : "\u542F\u7528\u6881\u795E\u6A21\u5F0F"
     ),
     notice && h("p", { className: "dshpp-scope-muted" }, notice)
   );

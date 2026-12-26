@@ -45,29 +45,41 @@ function LiangShenControl({ active }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const load = () =>
-    apiJson("/dsh-purge/liangshen")
-      .then(setState)
-      .catch((e) => setNotice(e.message));
+  const revision = useRef(0);
+  async function load() {
+    const current = ++revision.current;
+    setNotice("");
+    setState(null);
+    try {
+      const result = await apiJson("/dsh-purge/liangshen");
+      if (current === revision.current) setState(result);
+    } catch (e) {
+      if (current === revision.current) setNotice(e.message);
+    }
+  }
   useEffect(() => {
-    if (active) load();
+    if (active && !busy) load();
+    return () => {
+      ++revision.current;
+    };
   }, [active]);
   async function toggle() {
+    if (!state || state.blocked || busy) return;
+    ++revision.current;
     setBusy(true);
     setNotice("");
     try {
       const next = await apiJson("/dsh-purge/liangshen", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled: !state?.installed }),
+        body: JSON.stringify({ enabled: !state.installed }),
       });
       setState(next);
       setNotice(
-        next.installed
-          ? "已安装/启用，完整退出并重开 DSH 后生效；不会成为默认模式"
-          : "已停用/卸载，完整退出并重开 DSH 后从列表移除",
+        next.restartRequired ? "请在任务结束后完整退出并重新打开 DSH。" : "",
       );
     } catch (e) {
+      setState(null);
       setNotice(e.message);
     } finally {
       setBusy(false);
@@ -75,14 +87,18 @@ function LiangShenControl({ active }) {
   }
   if (!state && !notice) return null;
   const label = !state
-    ? "读取中…"
-    : state.state === "enabled"
-      ? "已启用（独立预设）"
-      : state.state === "enabled-restart-pending"
-        ? "已启用，待完整重开"
-        : state.state === "disabled-restart-pending"
-          ? "已停用，待完整重开"
-          : "未启用";
+    ? "读取失败"
+    : state.state === "unmanaged"
+      ? "未由 Purge 管理"
+      : state.errorDetail
+        ? "加载异常"
+        : state.state === "enabled"
+          ? "已启用（独立预设）"
+          : state.state === "enabled-restart-pending"
+            ? "已安装，待完整重开"
+            : state.state === "disabled-restart-pending"
+              ? "当前进程仍加载同名预设"
+              : "未启用";
   return h(
     "div",
     { className: "dshpp-scope-info", style: { marginTop: "16px" } },
@@ -97,11 +113,15 @@ function LiangShenControl({ active }) {
       { role: "status" },
       "状态：" + label + (state?.restartRequired ? " · 需要完整退出重开" : ""),
     ),
-    h(
-      Btn,
-      { tiny: true, disabled: busy || !state, onClick: toggle },
-      busy ? "处理中…" : state?.installed ? "停用梁神模式" : "启用梁神模式",
-    ),
+    state?.errorDetail && h("p", { role: "alert" }, state.errorDetail),
+    state?.blocked && h("p", { role: "status" }, state.blocked),
+    !state || state.blocked
+      ? h(Btn, { tiny: true, disabled: busy, onClick: load }, "重新检查")
+      : h(
+          Btn,
+          { tiny: true, disabled: busy, onClick: toggle },
+          busy ? "处理中…" : state.installed ? "停用梁神模式" : "启用梁神模式",
+        ),
     notice && h("p", { className: "dshpp-scope-muted" }, notice),
   );
 }

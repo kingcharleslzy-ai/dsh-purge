@@ -66,6 +66,7 @@ jobs:
     needs: [build, windows-acceptance]
     permissions:
       contents: write
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +84,40 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$version"
           sha256sum --check --strict SHA256SUMS.txt
           cmp "dsh-purge-community-$version.tgz" dsh-purge-community.tgz
+          repo="repos/$GITHUB_REPOSITORY"
+          sha="$(git rev-parse HEAD)"
+          require_checked_master() {
+            test "$(gh api "$repo/commits/$GITHUB_REF_NAME" --jq .sha)" = "$sha" || {
+              echo "::error::Release tag moved after checkout"; exit 1;
+            }
+            test "$(gh api "$repo/commits/master" --jq .sha)" = "$sha" || {
+              echo "::error::Release tag must point to current master"; exit 1;
+            }
+            gh api "$repo/actions/workflows/community.yml/runs?branch=master&event=push&head_sha=$sha" |
+              jq -e --arg sha "$sha" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"' >/dev/null || {
+                echo "::error::Community checks must pass on this master commit before publishing"; exit 1;
+              }
+          }
+          require_checked_master
+          # Reject both drafts and published releases, including on a rerun.
+          # An API failure must not be treated as evidence that a tag is unused.
+          gh api --paginate --slurp "$repo/releases?per_page=100" |
+            jq -e --arg tag "$GITHUB_REF_NAME" 'all(.[][]; .tag_name != $tag)' >/dev/null || {
+              echo "::error::Release already exists or could not be checked. Verify existing assets before recovery."; exit 1;
+            }
+          files=("dsh-purge-community-$version.tgz" dsh-purge-community.tgz SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --draft \
+            --title "dsh-purge Community $version" --notes-file "docs/releases/$version.md"
+          id="$(gh api --paginate --slurp "$repo/releases?per_page=100" |
+            jq -er --arg tag "$GITHUB_REF_NAME" '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0].id')"
+          expected="$(sha256sum "${files[@]}" | jq -Rn '[inputs | split("  ") | {name:.[1],digest:("sha256:"+.[0])}] | sort_by(.name)')"
+          verify_assets() {
+            gh api "$repo/releases/$id" | jq -e --arg tag "$GITHUB_REF_NAME" --argjson draft "$1" --argjson files "$expected" '
+              .tag_name == $tag and .draft == $draft and .prerelease == false and
+              (.assets | length == 3 and all(.[]; .state == "uploaded") and (map({name,digest}) | sort_by(.name)) == $files)
+            ' >/dev/null || { echo "::error::Release status or assets differ from the tested build"; exit 1; }
+          }
+          verify_assets true
           # DSH installs a Git tree. Publish the very same verified package
           # as an append-only snapshot, without staging files from checkout.
           package="$RUNNER_TEMP/market-package"
@@ -105,7 +140,10 @@ jobs:
             snapshot="$(git -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" ${parent:+-p "$parent"} -m "$GITHUB_REF_NAME $digest")"
             git "${auth[@]}" push origin "$snapshot:$ref"
           )
-          gh release create "$GITHUB_REF_NAME" "dsh-purge-community-$version.tgz" dsh-purge-community.tgz SHA256SUMS.txt --verify-tag --title "dsh-purge Community $version" --notes-file "docs/releases/$version.md"
+          require_checked_master
+          verify_assets true
+          gh api "$repo/releases/$id" --method PATCH -F draft=false --silent
+          verify_assets false
 
   installer:
     strategy:
