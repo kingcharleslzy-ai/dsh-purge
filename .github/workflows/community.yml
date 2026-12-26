@@ -47,6 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Toggle injection and reload the shipped panel in an isolated official DSH profile
         env:
@@ -67,6 +68,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            test/fixtures/rewind-session/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Verify legacy rewind history against the published DSH session runtime
         run: |
@@ -155,6 +160,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Actual Linux npm host installation and rollback
         shell: bash
@@ -179,6 +185,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Actual official host upgrade, rollback and failed rollback recovery
         shell: bash
@@ -226,6 +233,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - name: Official prompt and persona services in isolated Electron
         shell: bash
@@ -264,6 +272,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            packages/purge-panel/package-lock.json
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: npm --prefix packages/purge-panel ci --ignore-scripts --legacy-peer-deps
       - name: Install isolated official host and published rewind client
