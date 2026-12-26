@@ -14,6 +14,8 @@ test("runtime evidence distinguishes disk stamp from verified boot/loaded eviden
   assert.equal(legacy.host_patches.state, "legacy_unverified");
   const pending = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "pending-reload", pid: 5, process_started_at: started }, loadedVersion: "1.8.13", pid: 5, startedAt: started });
   assert.equal(pending.host_patches.state, "pending_reload");
+  const hotReload = buildRuntimeEvidence({ stamp: pending.applied, loadedVersion: "1.8.14", pid: 5, startedAt: started });
+  assert.equal(hotReload.host_patches.state, "pending_reload");
   const loaded = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 9, process_started_at: started }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
   assert.equal(loaded.host_patches.state, "loaded_observed");
   const stale = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "boot-verified", pid: 8, process_started_at: started }, loadedVersion: "1.8.13", pid: 9, startedAt: started });
@@ -105,6 +107,11 @@ test("matching profile version renews a stale real stamp without claiming boot v
     assert.equal(stamp.version, runningVersion());
     assert.equal(stamp.phase, "stamp-renewed");
     assert.equal(buildRuntimeEvidence({ stamp, loadedVersion: runningVersion() }).host_patches.state, "stamp_renewed");
+    assert.equal(verifyBoot({ strict: true, desktop: false }), false);
+    assert.deepEqual(readAppliedStamp(), stamp);
+    fs.writeFileSync(path.join(stampDir, "applied.json"), JSON.stringify({ ...stamp, pid: process.pid + 1 }));
+    assert.equal(verifyBoot({ strict: true, desktop: false }), true);
+    assert.equal(buildRuntimeEvidence({ stamp: readAppliedStamp(), loadedVersion: runningVersion() }).host_patches.state, "loaded_observed");
   } finally {
     if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome;
     if (oldProfile === undefined) delete process.env.PURGE_PROFILE_DIR; else process.env.PURGE_PROFILE_DIR = oldProfile;

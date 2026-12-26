@@ -78,10 +78,32 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
       assert.equal(res.code, 200, String(res.body));
       return JSON.parse(res.body);
     };
+    const revision = "123456789abcdef";
+    fs.writeFileSync(path.join(stampDir, "installed-rev"), revision + "\n");
     const first = await apply();
     assert.equal(first.complete, true);
     assert.equal(first.needs_full_quit, false);
     assert.equal(JSON.parse(fs.readFileSync(stampPath, "utf8")).phase, "stamp-renewed");
+    const renewed = fs.readFileSync(stampPath, "utf8");
+    assert.equal(JSON.parse(renewed).sha, revision);
+    assert.equal((await apply()).needs_full_quit, false);
+    assert.equal(fs.readFileSync(stampPath, "utf8"), renewed);
+    // A profile chosen by the host must take precedence over the CLI default.
+    const second = path.join(home, "profiles", "web");
+    const other = path.join(second, "node_modules", "dsh-purge-community");
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(path.join(other, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: "0.0.2" }));
+    installWebServer({ ...ctx, get(name) {
+      return name === "profileContext" ? { home, dir: second } : ctx.get(name);
+    } }, {});
+    const stale = JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 });
+    fs.writeFileSync(stampPath, stale);
+    assert.equal((await apply()).complete, true);
+    assert.equal(fs.readFileSync(stampPath, "utf8"), stale);
+    fs.writeFileSync(path.join(other, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: runningVersion() }));
+    assert.equal((await apply()).complete, true);
+    assert.equal(reapply.readAppliedStamp().phase, "stamp-renewed");
+    installWebServer(ctx, {});
     fs.writeFileSync(stampPath, JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 }));
     fs.writeFileSync(path.join(pluginDir, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: "0.0.2" }));
     assert.equal((await apply()).complete, true);

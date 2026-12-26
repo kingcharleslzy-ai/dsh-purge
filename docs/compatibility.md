@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.8.28 |
+| 插件版本 | `dsh-purge-community` 1.9.0 |
 | 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.4.0-0 \|\| 0.4.0-alpha.1"` |
 | profile | `desktop`、`web` |
 | 逐发行状态字段 | `dsh.compatibility.dshReleases` |
@@ -117,7 +117,7 @@ Purge Community 正式维护 dsh-go 的 DSH 面板接入。[安装、更新与�
 | --- | --- |
 | 手机本机 DSH 0.3.0-rc.2 | 从本地导入插件，首次确认后打开面板。该布局从 7/56 写入到 56/56，重启本机引擎后核对加载。保存白名单后还原 46 个宿主文件，完全停用和重新启用后保留选择。 |
 | 更新与回滚 | 正式版 1.8.27 在插件内检测、安装 1.8.28。另用候选包备份，回滚至 1.8.27，再恢复候选包。每次更换版本后重启引擎，往返后核对两项白名单、工作区策略和自定义规则正文。 |
-| SSH 连接 DSH Web 0.3.0-rc.5 | 从 dsh-go 进入远端 Web 面板，读取版本、状态、会话和预设。切回手机后核对本机版本及白名单。远端写入未在此连接中验收。 |
+| SSH 连接 DSH Web 0.3.0-rc.5 | 从 dsh-go 进入远端 Web 面板，读取版本、状态、会话和预设。切回手机后核对本机版本及白名单。[另一次隔离连接](https://github.com/kingcharleslzy-ai/dsh-purge/issues/621)验证了远端白名单保存和切回本机。远端宿主补丁写入未验收。 |
 | APK 内核文件 | 在隔离的 macOS 目录解出随包内核，应用再还原，20,467 个原始文件逐个核对摘要。此项验证文件恢复，Android 交互另测。 |
 
 dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336)。更新和回滚期间可能暂时回到会话首页，等操作结束后重启目标引擎再核对加载版本。实体手机、手机市场安装、其他引擎和模型实际回复尚未验证。

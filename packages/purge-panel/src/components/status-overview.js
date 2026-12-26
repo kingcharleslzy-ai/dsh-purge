@@ -232,6 +232,7 @@ export function safeDiagnostics(state, versions) {
         "pending_reload",
         "stale_record",
         "version_mismatch",
+        "stamp_renewed",
         "unconfirmed_after_reload",
         "legacy_unverified",
         "not_applied",

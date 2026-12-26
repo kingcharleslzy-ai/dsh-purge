@@ -191,7 +191,8 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                   ? t("maint.different")
                   : evidence.host_patches?.state === "stamp_renewed"
                     ? t("maint.stampRenewedNote")
-                    : evidence.host_patches?.state === "unconfirmed_after_reload"
+                    : evidence.host_patches?.state ===
+                        "unconfirmed_after_reload"
                       ? t("maint.pending")
                       : evidence.host_patches?.state === "legacy_unverified"
                         ? t("maint.previousWrite")
