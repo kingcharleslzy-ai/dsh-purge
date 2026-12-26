@@ -43,6 +43,21 @@ window.testEntries = async () => {
   const sidebar = entry("sidebar", "main:dsh-purge");
   const bundle = entry("bundle", "plugins.bundle.config:dsh-purge-community");
   const row = entry("row", "plugins.row.config:dsh-purge-community#dsh-purge");
+  // Narrow WebViews and touch PCs must accept the inline notice before settings mount.
+  if (__PHONE_WEB__ && !matchMedia("(max-width: 720px)").matches)
+    throw Error("dsh-go check requires a narrow viewport");
+  if (matchMedia("(max-width: 720px), (pointer: coarse)").matches) {
+    root.render(sidebar);
+    const notice = () =>
+      document.querySelector("#sidebar .dshpp-welcome-mask.is-inline");
+    await until(notice, "first-use notice");
+    const confirm = notice().querySelector("button");
+    if (!confirm.disabled) throw Error("missing first-use consent");
+    notice().querySelector("input").click();
+    await until(() => !confirm.disabled, "enable confirmation");
+    confirm.click();
+    await until(() => !notice(), "dismiss first-use notice");
+  }
   root.render([sidebar, bundle]);
   await until(
     () => select("sidebar")?.value === "6" && select("bundle")?.value === "6",
@@ -98,9 +113,9 @@ window.testEntries = async () => {
   await until(dialog, "restart prompt");
   if (
     !dialog().textContent.includes("2 个宿主文件") ||
-    !dialog().textContent.includes("⌘Q")
+    !dialog().textContent.includes(__PHONE_WEB__ ? "重启当前 DSH 服务" : "⌘Q")
   )
-    throw Error("desktop restart instructions");
+    throw Error("restart instructions for the current host");
   dialog().querySelector("button").click();
   await until(() => !dialog(), "dismiss restart");
   await until(
@@ -109,6 +124,18 @@ window.testEntries = async () => {
     "sidebar → bundle",
   );
   if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  const counts = () =>
+    document.querySelector("#bundle .dshpp-scope-toolbar").textContent;
+  preset("bundle", "work-child-123").click();
+  await until(
+    () => counts().includes("已选 1 / 3 · 内部子预设 1 / 1"),
+    "separate internal preset count",
+  );
+  preset("bundle", "work-child-123").click();
+  await until(
+    () => counts().includes("内部子预设 0 / 1"),
+    "deselect internal preset",
+  );
   if (
     !document
       .querySelector("#bundle .dshpp-presets")
@@ -127,8 +154,18 @@ window.testEntries = async () => {
   const originalFetch = window.fetch;
   let second = "pending";
   let editableReads = 0;
+  let restoreCalls = 0;
   window.fetch = (input, init) => {
     const path = new URL(input, location.href).pathname;
+    if (path.endsWith("/dsh-purge/revert")) {
+      restoreCalls++;
+      return Promise.resolve(
+        Response.json(
+          { ok: false, error: "fixture-restore-error" },
+          { status: 500 },
+        ),
+      );
+    }
     if (path.endsWith("/override") || path.endsWith("/own-servers"))
       editableReads++;
     if (!path.endsWith("/dsh-purge/status")) return originalFetch(input, init);
@@ -139,7 +176,13 @@ window.testEntries = async () => {
           : {
               ok: true,
               ai_base: "fixture",
-              patch_status: { 1: "applied", 2: second },
+              surface: __PHONE_WEB__ ? "web" : "desktop",
+              patch_status: {
+                1: "applied",
+                2: second,
+                18: "disabled",
+                82: "na",
+              },
             },
       ),
     );
@@ -154,6 +197,9 @@ window.testEntries = async () => {
       document.querySelector("#row .dshpp-fold-n")?.textContent === n + " / 2";
     scan();
     await until(() => both(1), "initial 1/2");
+    const hint = document.querySelector("#row .dshpp-verdict")?.textContent;
+    if (!hint?.includes(__PHONE_WEB__ ? "重启当前 DSH 服务" : "完整退出"))
+      throw Error("wrong restart target for pending patches");
     tab("row", "规则").click();
     await until(
       () => tab("row", "规则").getAttribute("aria-selected") === "true",
@@ -162,6 +208,15 @@ window.testEntries = async () => {
     second = "applied";
     tabs[0].click();
     await until(() => both(2), "return refreshed header and detail together");
+    const detail = () => document.querySelector("#row .dshpp-patch-details");
+    if (
+      detail().open ||
+      document.querySelector("#row .dshpp-bar .is-ok").style.width !== "100%"
+    )
+      throw Error("disabled and inapplicable patches must not shorten the bar");
+    second = "partial";
+    scan();
+    await until(() => both(1) && detail().open, "expand partial host changes");
     second = "error";
     scan();
     await until(
@@ -176,6 +231,27 @@ window.testEntries = async () => {
     second = "pending";
     scan();
     await until(() => both(1), "successful retry");
+    if (detail().open) throw Error("stale error after refresh");
+    const admin = document.querySelector("#row .dshpp-admin");
+    admin.querySelector("summary").click();
+    admin.querySelector(".dshpp-admin-actions button").click();
+    const error = ".dshpp-notice[role=alert]";
+    await until(
+      () =>
+        admin
+          .querySelector(error)
+          ?.textContent.includes("fixture-restore-error"),
+      "restore failure next to button",
+    );
+    admin.querySelector("summary").click();
+    await until(
+      () =>
+        document
+          .querySelector("#row .dshpp-status-body > " + error)
+          ?.textContent.includes("fixture-restore-error"),
+      "restore failure survives closing advanced actions",
+    );
+    if (restoreCalls !== 1) throw Error("restore was replayed");
     if (editableReads !== 0)
       throw Error("status refresh reloaded editable fields");
   } finally {

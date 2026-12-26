@@ -99,10 +99,30 @@
 | DSH 桌面版（Electron，密封 `app.asar`） | 写盘 + 启动等待助手，用户**完整退出**后换包 | 不自动退出/重启；`asar_handoff.phase` 是唯一证据；`desktop` profile 由 Electron 应用初始化，普通 `--profile desktop --dump-config` 报 managed exclusively 属预期，不能据此判断程序坏了，也不能手造"已接受协议/已登录"记录 |
 | 桌面版（已解包） | 直接写源码目录 | 仍需退出重开才加载；`app/runtime` 链接可能需修复 |
 | Web / 独立 CLI | 直接写源码目录，子路径请求按实际插件脚本路径定位挂载点 | 根路径与桌面入口继续兼容；不为修 404 扩大 Cookie 域或合并端口 |
+| [dsh-go](#dsh-go)（Android） | 本机引擎用内置 DSH，SSH 连接使用所选远端 DSH Web | 在目标实例安装和重启。按实际内核与组件判定适用项，不套用桌面换包或补丁总数。 |
 
 - 跨 surface：Web GUI 触发「应用」时同样要等桌面退出后换包（`sealedDesktopHandoffAnySurface()` + `runningDesktopPid()`）；桌面没运行则返回 `needsDesktopApply`，不假装成功。决策由 `planApplyRestartAction()` 覆盖（sealed / cross-surface / manual / plain）。
 - **premium 发行版**：本仓库没有独立适配记录，`dshReleases` 里也没有对应条目，按 `unknown` 处理；不得据 README 或桌面版结论推断 premium 可用。
 - 第三方宿主/桌面：未验证的问题单独保持待确认，不能因为"同为 Electron"就套用官方宿主结论（#63 的第三方宿主兼容性尚未确认）。
+
+<a id="dsh-go"></a>
+
+### dsh-go 支持范围与回归
+
+Purge Community 正式维护 dsh-go 的 DSH 面板接入。[安装、更新与重启](../README.md#dsh-go)按当前连接分别操作。App 版本用于识别客户端，`dsh.compatibility` 仍按 DSH 内核判定。不同的 profile 各自保存配置。若两个 profile 共用同一套宿主文件，写盘和还原会影响该安装，不能按 profile 分开。
+
+本轮在两套独立的 Android 15 ARM64 模拟器安装 [dsh-go 2.3.3 发行 APK](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v2.3.3)，按发行清单核对摘要。测试使用临时数据和独立的远端服务。
+
+| 场景 | 验证结果 |
+| --- | --- |
+| 手机本机 DSH 0.3.0-rc.2 | 从本地导入插件，首次确认后打开面板。该布局从 7/56 写入到 56/56，重启本机引擎后核对加载。保存白名单后还原 46 个宿主文件，完全停用和重新启用后保留选择。 |
+| 更新与回滚 | 正式版 1.8.27 在插件内检测、安装 1.8.28。另用候选包备份，回滚至 1.8.27，再恢复候选包。每次更换版本后重启引擎，往返后核对两项白名单、工作区策略和自定义规则正文。 |
+| SSH 连接 DSH Web 0.3.0-rc.5 | 从 dsh-go 进入远端 Web 面板，读取版本、状态、会话和预设。切回手机后核对本机版本及白名单。远端写入未在此连接中验收。 |
+| APK 内核文件 | 在隔离的 macOS 目录解出随包内核，应用再还原，20,467 个原始文件逐个核对摘要。此项验证文件恢复，Android 交互另测。 |
+
+dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336)。更新和回滚期间可能暂时回到会话首页，等操作结束后重启目标引擎再核对加载版本。实体手机、手机市场安装、其他引擎和模型实际回复尚未验证。
+
+**后续维护**　保留 `npm test` 内的 [dsh-go 宿主回归](../test/dsh-go-host-anchors.test.mjs) 和 [面板双入口回归](../packages/purge-panel/test/settings-entries-browser.mjs)。Linux 检查窄屏 Web 的首次确认、预设保存和重启提示。涉及宿主布局、面板加载、安装或更新的更改，还需在隔离的发行 APK 上复核受影响的本机与 SSH 流程，记录 App 及两端内核版本。浏览器模拟不代替 APK 验收。
 
 <a id="c-unknown"></a>
 

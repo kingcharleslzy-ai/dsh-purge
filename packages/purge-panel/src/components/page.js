@@ -11,8 +11,14 @@ import {
 import { PresetSettings } from "./preset-settings.js";
 import { InjectSettings } from "./inject-settings.js";
 import { Btn, HelpTip } from "./primitives.js";
-import { patchEvidence, patchGroupCounts } from "./patch-status.js";
+import {
+  plainWebLayout,
+  patchEvidence,
+  patchGroupCounts,
+} from "./patch-status.js";
 import { PurgifySection } from "./settings-form.js";
+import { VersionSummary } from "./status-overview.js";
+import { listedVersionNewer } from "../shared/versions.js";
 import { RulesSection } from "./rules.js";
 import { SkillsSection } from "./skills.js";
 import { CommunityMaintenance, StatusExtras } from "./maintenance.js";
@@ -90,26 +96,32 @@ export function StatusStrip({ info }) {
         diagnosticText(compat.message) || t("page.compatHint"),
       ),
     ),
-    h(
-      "span",
-      { className: "dshpp-strip-item" },
-      t("page.written"),
+    !info?.runtime_only &&
+      !info?.paused &&
+      !info?.resume_restart_required &&
       h(
-        "b",
-        null,
-        counts
-          ? `${counts.applied}/${counts.denom}`
-          : t("evidence." + evidence.kind),
-        counts?.na > 0 ? t("page.notApplicable", { n: counts.na }) : "",
+        "span",
+        { className: "dshpp-strip-item" },
+        t("page.written"),
+        h(
+          "b",
+          null,
+          counts
+            ? `${counts.applied}/${counts.denom}`
+            : t("evidence." + evidence.kind),
+          counts?.na > 0 ? t("page.notApplicable", { n: counts.na }) : "",
+        ),
+        h(HelpTip, { title: t("page.hostPatches") }, t("page.writtenHint")),
       ),
-      h(HelpTip, { title: t("page.hostPatches") }, t("page.writtenHint")),
-    ),
-    h(
-      "span",
-      { className: "dshpp-strip-item" },
-      t("page.plugin"),
-      h("b", null, info?.plugin_version || __PANEL_VERSION__),
-    ),
+    info?.versions
+      ? h(VersionSummary, { info })
+      : info?.plugin_version &&
+          h(
+            "span",
+            { className: "dshpp-strip-item" },
+            t("overview.loaded"),
+            h("b", null, info.plugin_version),
+          ),
   );
 }
 
@@ -198,23 +210,7 @@ export function LayoutNotice({ info }) {
         : "")
     : "";
   const layout = info.host_layout;
-  if (
-    info.ok !== false &&
-    info.surface === "web" &&
-    layout?.disk?.surface === "web" &&
-    layout.state === "unknown_runtime" &&
-    layout.process?.entry_layout === "unknown" &&
-    layout.process.matches_target === null &&
-    layout.disk.archive_exists === null &&
-    layout.disk.unpacked_exists === null &&
-    !info.desktop_exe &&
-    !info.desktop_install &&
-    !sealed &&
-    !layout.errors?.length &&
-    info.asar_handoff?.phase === "unknown_target" &&
-    !info.asar_handoff.error &&
-    !info.asar_handoff.detail
-  ) {
+  if (phase === "unknown_target" && plainWebLayout(info)) {
     return h(
       "details",
       { className: "dshpp-layout-details" },
@@ -300,6 +296,41 @@ export function PurgePage() {
   const [tab, setTab] = useState("status");
   const [visited, setVisited] = useState({ status: true });
   const [info, setInfo] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [lastCheck, setLastCheck] = useState(null);
+  const installed = info?.versions?.installed;
+  const manual =
+    installed &&
+    lastCheck &&
+    lastCheck.owner === info?.draft_namespace &&
+    installed === lastCheck.installed &&
+    lastCheck.previousCheck === info.versions.checkedAt;
+  const header = manual
+    ? {
+        ...info,
+        versions: {
+          ...info.versions,
+          available: lastCheck.available,
+          error: lastCheck.available === undefined ? "check" : undefined,
+        },
+      }
+    : info;
+  function recordCheck(result) {
+    const remote = result?.remoteVersion;
+    const available =
+      !result || (!remote && result.hasUpdate)
+        ? undefined
+        : listedVersionNewer(remote, installed)
+          ? remote
+          : "";
+    setLastCheck({
+      owner: info.draft_namespace,
+      installed,
+      previousCheck: info.versions?.checkedAt,
+      available,
+    });
+  }
+  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
   const limited = info?.paused || info?.resume_restart_required;
   const select = (id) => {
     setTab(id);
@@ -335,7 +366,10 @@ export function PurgePage() {
             ? h(
                 "span",
                 { className: "dshpp-page-ver" },
-                t("page.community") + __PANEL_VERSION__,
+                t("page.community") +
+                  (tab === "status" && info?.plugin_version
+                    ? ""
+                    : __PANEL_VERSION__),
               )
             : null,
         ),
@@ -368,20 +402,32 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "status", className: "dshpp-sec" },
-        !limited && !info?.runtime_only && h(StatusStrip, { info }),
+        h(StatusStrip, { info: header }),
         h(PurgifySection, {
           page: "status",
           community: __COMMUNITY__,
           active: tab === "status",
           onStatus: mergeInfo,
+          displayVersions: manual ? header.versions : undefined,
+          refreshKey,
         }),
         info?.ok &&
           !limited &&
           !info?.runtime_only &&
-          h(StatusExtras, { status: info, onStatus: mergeInfo }),
+          h(StatusExtras, {
+            key: info.draft_namespace,
+            status: info,
+            onStatus: refresh,
+          }),
         info?.ok &&
           !limited &&
-          h(CommunityMaintenance, { localVersion: info?.plugin_version || "" }),
+          h(CommunityMaintenance, {
+            key: info.draft_namespace,
+            namespace: info.draft_namespace,
+            surface: info.surface,
+            onRefresh: refresh,
+            onCheck: recordCheck,
+          }),
       ),
       !limited &&
         visited.presets &&
@@ -396,13 +442,19 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "prompt", className: "dshpp-sec" },
-        visited.prompt ? h(PurgifySection, { page: "prompt" }) : null,
+        visited.prompt
+          ? h(PurgifySection, { page: "prompt", community: __COMMUNITY__ })
+          : null,
         visited.prompt ? h(InjectSettings) : null,
       ),
       h(
         "div",
         { hidden: tab !== "rules", className: "dshpp-sec" },
-        visited.rules ? h(RulesSection) : null,
+        visited.rules
+          ? h(RulesSection, {
+              namespace: __COMMUNITY__ ? info?.draft_namespace : undefined,
+            })
+          : null,
       ),
       h(
         "div",
@@ -412,7 +464,9 @@ export function PurgePage() {
       h(
         "div",
         { hidden: tab !== "more", className: "dshpp-sec" },
-        visited.more ? h(PurgifySection, { page: "more" }) : null,
+        visited.more
+          ? h(PurgifySection, { page: "more", community: __COMMUNITY__ })
+          : null,
       ),
       tab === "drill"
         ? h(

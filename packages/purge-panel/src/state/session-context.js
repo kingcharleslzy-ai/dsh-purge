@@ -1,6 +1,13 @@
 // Read-only bridge to DSH session/workspace stores. No chat hooks or DOM scans.
 import { useSyncExternalStore } from "react";
-let host = null;
+const instances = new Map();
+const legacy = new Set();
+function contextFor(namespace) {
+  // Do not use another profile's workspace when the local binding disappears.
+  if (namespace) return instances.get(namespace);
+  if (namespace === undefined && legacy.size === 1)
+    return legacy.values().next().value;
+}
 const listeners = new Set();
 function notify() {
   for (const listener of listeners) listener();
@@ -10,18 +17,19 @@ function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-export function bindSessionContext(ctx) {
-  host = ctx;
+export function bindSessionContext(ctx, namespace) {
+  if (namespace) instances.set(namespace, ctx);
+  else legacy.add(ctx);
   const dispose = [ctx.uiWorkspace?.selection, ctx.sessions?.list]
     .filter((store) => typeof store?.subscribe === "function")
     .map((store) => store.subscribe(notify));
   notify();
   return () => {
     for (const fn of dispose) if (typeof fn === "function") fn();
-    if (host === ctx) {
-      host = null;
-      notify();
-    }
+    if (!namespace) legacy.delete(ctx);
+    if (namespace && instances.get(namespace) === ctx)
+      instances.delete(namespace);
+    notify();
   };
 }
 
@@ -48,7 +56,8 @@ export function readSessionCwd(sess) {
   return "";
 }
 
-export function clientCurrentCwd() {
+export function clientCurrentCwd(namespace) {
+  const host = contextFor(namespace);
   if (!host?.sessions) return "";
   const sessions = host.sessions;
   const selection = host.uiWorkspace?.selection?.getSnapshot?.();
@@ -66,18 +75,34 @@ export function clientCurrentCwd() {
   }
 }
 
-export function useCurrentCwd() {
-  return useSyncExternalStore(subscribe, clientCurrentCwd, () => "");
+export function useCurrentCwd(namespace) {
+  return useSyncExternalStore(
+    subscribe,
+    () => clientCurrentCwd(namespace),
+    () => "",
+  );
 }
 
-function currentSessionId() {
-  const selection = host?.uiWorkspace?.selection;
-  const id = selection?.getSnapshot
-    ? selection.getSnapshot()?.sessionId
-    : host?.sessions?.list?.getSnapshot?.()?.current;
-  return typeof id === "string" ? id : "";
+function currentSessionId(owner) {
+  try {
+    const selection = owner?.uiWorkspace?.selection;
+    const id = selection?.getSnapshot
+      ? selection.getSnapshot()?.sessionId
+      : owner?.sessions?.list?.getSnapshot?.()?.current;
+    if (typeof id !== "string" || id.length > 512 || id.trim() !== id)
+      return "";
+    // The ID must be safe to encode as a request header.
+    encodeURIComponent(id);
+    return id;
+  } catch {
+    return "";
+  }
 }
 
-export function useCurrentSessionId() {
-  return useSyncExternalStore(subscribe, currentSessionId, () => "");
+export function useCurrentSessionId(namespace) {
+  return useSyncExternalStore(
+    subscribe,
+    () => currentSessionId(contextFor(namespace)),
+    () => "",
+  );
 }

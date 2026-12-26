@@ -15,8 +15,14 @@ export function noticeNode(notice) {
   return h(
     "span",
     {
+      role: notice.kind === "error" ? "alert" : "status",
       className:
-        "dshpp-notice " + (notice.kind === "error" ? "is-bad" : "is-ok"),
+        "dshpp-notice " +
+        (notice.kind === "error"
+          ? "is-bad"
+          : notice.kind === "waiting"
+            ? "is-wait"
+            : "is-ok"),
     },
     notice.text,
   );

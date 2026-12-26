@@ -94,8 +94,8 @@ function guardPost(body) {
   });
 }
 
-export function CompactionGuardNotice() {
-  const sessionId = useCurrentSessionId();
+export function CompactionGuardNotice({ namespace } = {}) {
+  const sessionId = useCurrentSessionId(namespace);
   // Remount on selection changes so stale responses cannot cross sessions.
   return sessionId ? h(SessionNotice, { key: sessionId, sessionId }) : null;
 }
@@ -161,8 +161,8 @@ function ActiveSessionInfo({ sessionId }) {
   );
 }
 
-export function CompactionGuardSection({ active, children }) {
-  const sessionId = useCurrentSessionId();
+export function CompactionGuardSection({ active, children, namespace }) {
+  const sessionId = useCurrentSessionId(namespace);
   const { data, setData, error, reload } = useGuardStatus();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");

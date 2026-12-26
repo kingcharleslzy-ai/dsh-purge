@@ -16,13 +16,17 @@ import {
 
 const home = await fs.mkdtemp(path.join(os.tmpdir(), "purge-settings-ui-"));
 const writes = [];
+const phone = process.platform === "linux";
 const fixture = await build({
   entryPoints: [
     fileURLToPath(new URL("settings-entries.fixture.js", import.meta.url)),
   ],
   bundle: true,
   write: false,
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __PHONE_WEB__: String(phone),
+  },
 });
 const client = await fs.readFile(
   new URL("../../../client.js", import.meta.url),
@@ -54,6 +58,14 @@ const server = createServer(async (req, res) => {
       done(body);
       return res.end();
     }
+    if (req.url === "/dsh-purge/notice-v1") {
+      if (req.method === "POST")
+        assert.equal(req.headers["x-purge-notice"], "v1");
+      return send(
+        "application/json",
+        JSON.stringify({ ok: true, accepted: false }),
+      );
+    }
     if (req.url === "/dsh-purge/presets") {
       if (req.method === "POST") {
         const { base, presetMode, includePresets, applyScope } =
@@ -63,7 +75,11 @@ const server = createServer(async (req, res) => {
         assert.equal(presetMode, "allowlist");
         scope = { ...scope, presetMode, includePresets };
         presets.find((row) => row.id === "work").completeObserved = true;
-        if (presets.length === 2) presets.push({ id: "new", name: "新建" });
+        if (presets.length === 2)
+          presets.push(
+            { id: "new", name: "新建" },
+            { id: "work-child-123", name: "子预设" },
+          );
       }
       return send(
         "application/json",
@@ -75,7 +91,7 @@ const server = createServer(async (req, res) => {
               req.method === "POST" && scope.includePresets.length === 1
                 ? 2
                 : 0,
-            surface: "desktop",
+            surface: phone ? "web" : "desktop",
           },
           restart_required: scope.presetMode === "allowlist",
           presets,
@@ -120,6 +136,8 @@ try {
     process.env.CHROME_BIN || "google-chrome",
     [
       "--headless",
+      // Exercise the dsh-go WebView layout on Linux, keep native pointer detection elsewhere.
+      ...(phone ? ["--window-size=390,844"] : []),
       "--disable-extensions",
       "--disable-background-networking",
       "--no-first-run",
