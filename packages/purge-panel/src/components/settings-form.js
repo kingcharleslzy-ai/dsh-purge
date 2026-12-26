@@ -91,8 +91,14 @@ export function PurgifySection({
   const [askRestart, setAskRestart] = useState(false);
   const suppressRestartAsk = useRef(false);
   const [askUninstall, setAskUninstall] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [uninstallBusy, setUninstallBusy] = useState(false);
   const [notice, setNotice] = useState({ kind: "idle", text: "" });
+  // Keep one live result next to its trigger on a long phone page. If the
+  // disclosure closes while a request is running, the result stays visible.
+  const adminNotice =
+    adminOpen &&
+    ["revert", "uninstall"].includes(notice.action ?? notice.source);
   const [updateNotice, setUpdateNotice] = useState({ kind: "idle", text: "" });
   const [updateInfo, setUpdateInfo] = useState(null);
   const [channel, setChannel] = useState("stable");
@@ -113,7 +119,11 @@ export function PurgifySection({
         state,
         () => ticket === actionTicket.current,
         () =>
-          setNotice({ kind: "waiting", text: tRef.current("action.checking") }),
+          setNotice({
+            kind: "waiting",
+            source: action,
+            text: tRef.current("action.checking"),
+          }),
       ),
     [state],
   );
@@ -697,6 +707,7 @@ export function PurgifySection({
             setNotice({
               kind: "error",
               text,
+              action,
               source: e.unconfirmed ? "unconfirmed" : action,
             });
           })
@@ -852,7 +863,11 @@ export function PurgifySection({
     const retry = () => {
       if (ticket !== actionTicket.current) return;
       if (Date.now() - started > 90000) {
-        setNotice({ kind: "error", text: tr("restart.timeout") });
+        setNotice({
+          kind: "error",
+          source: "uninstall",
+          text: tr("restart.timeout"),
+        });
         setUninstallBusy(false);
         return;
       }
@@ -870,7 +885,11 @@ export function PurgifySection({
     setAskUninstall(false);
     setAskRestart(false);
     const tr = tRef.current;
-    setNotice({ kind: "waiting", text: tr("uninstall.applying") });
+    setNotice({
+      kind: "waiting",
+      source: "uninstall",
+      text: tr("uninstall.applying"),
+    });
     try {
       const d = await checkAction("uninstall", {}, ticket);
       if (ticket !== actionTicket.current) return;
@@ -878,6 +897,7 @@ export function PurgifySection({
       if (failure) throw Error(failure);
       setNotice({
         kind: "ok",
+        source: "uninstall",
         text: hostText(tr, "uninstall.done", d.surface || hostSurfaceOf(state)),
       });
       if (!d.fullApp && (d.surface || hostSurfaceOf(state)) !== "desktop")
@@ -887,6 +907,7 @@ export function PurgifySection({
       const action = tr("btn.uninstall");
       setNotice({
         kind: "error",
+        action: "uninstall",
         source: e.unconfirmed ? "unconfirmed" : "uninstall",
         text: e.unconfirmed
           ? tr(
@@ -1125,7 +1146,8 @@ export function PurgifySection({
               s.surface,
             ),
         ),
-      !(limited && ["pause", "resume"].includes(notice.source)) &&
+      !adminNotice &&
+        !(limited && ["pause", "resume"].includes(notice.source)) &&
         noticeNode(notice),
       (s?.runtime_issue || repair) &&
         h(
@@ -1337,7 +1359,10 @@ export function PurgifySection({
       page === "status" &&
         h(
           "details",
-          { className: "dshpp-fold dshpp-admin" },
+          {
+            className: "dshpp-fold dshpp-admin",
+            onToggle: (e) => setAdminOpen(e.currentTarget.open),
+          },
           h("summary", null, t("overview.advanced")),
           h(
             "div",
@@ -1364,6 +1389,7 @@ export function PurgifySection({
               uninstallBusy ? t("btn.uninstall.busy") : t("btn.uninstall"),
             ),
           ),
+          adminNotice && noticeNode(notice),
           h("p", { className: "dshpp-hint" }, t("overview.adminHint")),
           !limited && !scoped && h(PatchApplySteps, { surface: s?.surface }),
           !limited &&

@@ -154,8 +154,18 @@ window.testEntries = async () => {
   const originalFetch = window.fetch;
   let second = "pending";
   let editableReads = 0;
+  let restoreCalls = 0;
   window.fetch = (input, init) => {
     const path = new URL(input, location.href).pathname;
+    if (path.endsWith("/dsh-purge/revert")) {
+      restoreCalls++;
+      return Promise.resolve(
+        Response.json(
+          { ok: false, error: "fixture-restore-error" },
+          { status: 500 },
+        ),
+      );
+    }
     if (path.endsWith("/override") || path.endsWith("/own-servers"))
       editableReads++;
     if (!path.endsWith("/dsh-purge/status")) return originalFetch(input, init);
@@ -222,6 +232,26 @@ window.testEntries = async () => {
     scan();
     await until(() => both(1), "successful retry");
     if (detail().open) throw Error("stale error after refresh");
+    const admin = document.querySelector("#row .dshpp-admin");
+    admin.querySelector("summary").click();
+    admin.querySelector(".dshpp-admin-actions button").click();
+    const error = ".dshpp-notice[role=alert]";
+    await until(
+      () =>
+        admin
+          .querySelector(error)
+          ?.textContent.includes("fixture-restore-error"),
+      "restore failure next to button",
+    );
+    admin.querySelector("summary").click();
+    await until(
+      () =>
+        document
+          .querySelector("#row .dshpp-status-body > " + error)
+          ?.textContent.includes("fixture-restore-error"),
+      "restore failure survives closing advanced actions",
+    );
+    if (restoreCalls !== 1) throw Error("restore was replayed");
     if (editableReads !== 0)
       throw Error("status refresh reloaded editable fields");
   } finally {
