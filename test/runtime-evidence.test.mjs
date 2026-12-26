@@ -23,6 +23,8 @@ test("runtime evidence distinguishes disk stamp from verified boot/loaded eviden
   assert.equal(mismatch.host_patches.state, "version_mismatch");
   const other = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "pending-reload", pid: 5, process_started_at: started }, loadedVersion: "1.8.13", pid: 6, startedAt: started });
   assert.equal(other.host_patches.state, "unconfirmed_after_reload");
+  const renewed = buildRuntimeEvidence({ stamp: { version: "1.8.13", sha: "x", phase: "stamp-renewed", pid: 5, process_started_at: started }, loadedVersion: "1.8.13", pid: 6, startedAt: started });
+  assert.equal(renewed.host_patches.state, "stamp_renewed");
 });
 
 test("runtime evidence requires observed probe echo and reports waiting", () => {
@@ -63,6 +65,8 @@ test("manual apply only marks pending reload when a reload is really needed", ()
   assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 5, startedAt: started }), "boot-verified");
   assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: verified, version: "1.8.13", pid: 6, startedAt: started }), null);
   assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: { ...verified, phase: "legacy" }, version: "1.8.13", pid: 5, startedAt: started }), null);
+  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: { ...verified, version: "1.8.12" }, version: "1.8.13", pid: 6, startedAt: started }), "stamp-renewed");
+  assert.equal(manualApplyStampPhase({ shouldRestart: false, prior: null, version: "1.8.13", pid: 6, startedAt: started }), null);
 });
 
 test("boot evidence accepts only full applied/inactive patch status", () => {
