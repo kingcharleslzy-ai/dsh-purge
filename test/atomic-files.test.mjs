@@ -163,3 +163,38 @@ test("exclusive backup publication leaves an empty source unpublished", async t 
   await assert.rejects(atomicFiles().atomicCopyFileNoReplace(src, dest), /empty/);
   assert.deepEqual(fs.readdirSync(root), ["source"]);
 });
+
+test("HarmonyOS sandbox backups fall back to exclusive copy when hard links are unavailable", { skip: process.platform === "win32" }, async t => {
+  const root = tmp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const prefix = "/data/storage/el2/base/haps/entry/files";
+  const map = value => typeof value === "string" && value.startsWith(prefix)
+    ? path.join(root, value.slice(prefix.length)) : value;
+  const mapArgs = args => args.map(map);
+  const promises = new Proxy(fs.promises, {
+    get(target, prop, receiver) {
+      if (prop === "link") {
+        return async () => {
+          throw Object.assign(new Error("hard links are unavailable"), { code: "EOPNOTSUPP" });
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? (...args) => value.apply(target, mapArgs(args)) : value;
+    },
+  });
+  const harmonyFs = new Proxy(fs, {
+    get(target, prop, receiver) {
+      if (prop === "promises") return promises;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? (...args) => value.apply(target, mapArgs(args)) : value;
+    },
+  });
+  const src = path.join(root, "source"), dest = prefix + "/backup";
+  fs.writeFileSync(src, "harmony backup", { mode: 0o640 });
+  const writers = atomicFiles(harmonyFs);
+  await writers.atomicCopyFileNoReplace(src, dest);
+  const realDest = map(dest);
+  assert.equal(fs.readFileSync(realDest, "utf8"), "harmony backup");
+  assert.equal(mode(realDest), 0o640);
+  assert.deepEqual(fs.readdirSync(root).sort(), ["backup", "source"]);
+});

@@ -125,6 +125,14 @@ dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/
 
 **后续维护**　保留 `npm test` 内的 [dsh-go 宿主回归](../test/dsh-go-host-anchors.test.mjs) 和 [面板双入口回归](../packages/purge-panel/test/settings-entries-browser.mjs)。Linux 检查窄屏 Web 的首次确认、预设保存和重启提示。涉及宿主布局、面板加载、安装或更新的更改，还需在隔离的发行 APK 上复核受影响的本机与 SSH 流程，记录 App 及两端内核版本。浏览器模拟不代替 APK 验收。
 
+<a id="openharmony"></a>
+
+### OpenHarmony / dsh-ohos 兼容说明
+
+`dsh-ohos v0.2.10`（HUAWEI MatePad Mini，OpenHarmony 7.0.0 / API 26，嵌入式 Node 26.13.0）在 DSH `0.4.0-rc.1` 上验证了 Web 宿主路径。该环境的文件沙箱不允许对应用私有目录创建硬链接，`child_process` 也无法执行 Node 子进程；本插件对这两点做兼容：备份发布在硬链接失败时改用独占创建（`wx`）复制，维护锁在兼容名不可建时以非空 `maintenance.guard` 目录作为互斥锁，重启时退出当前 worker 交由 dsh-ohos 宿主监督器重新启动 core。
+
+真机结果：插件市场安装并加载 `1.9.2`；应用补丁完成 `56/56` 写入、重复打开核对加载；应用前 snapshot 不再报 `maintenance.lock` EACCES；重启按钮通过 worker 退出完成重启，新 core 继续提供页面且状态页显示「宿主补丁已加载」。对应的跨平台改动和新单测包含在本次提交中。
+
 <a id="c-unknown"></a>
 
 ## 6. 已知未知与不适用（写报告时照抄这一节）

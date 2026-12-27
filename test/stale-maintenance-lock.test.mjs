@@ -101,6 +101,13 @@ test('published compatibility lock always contains complete metadata',t=>{
  };return target[key];}});
  const g=acquireMaintenanceLock(f.root,{fs:io}); assert(published);g.check();g.release();
 });
+test('harmony sandbox without hard links keeps the nonempty guard lock',async t=>{
+ const f=fixture(t);
+ const code=`import fs from 'node:fs';import path from 'node:path';import{acquireMaintenanceLock}from ${JSON.stringify(moduleURL)};Object.defineProperty(process,'platform',{value:'openharmony'});const io=new Proxy(fs,{get(target,key){if(key==='linkSync')return()=>{throw Object.assign(new Error('denied'),{code:'EACCES'});};return target[key];}});const g=acquireMaintenanceLock(process.argv[1],{fs:io});g.check();g.release();if(fs.existsSync(path.join(process.argv[1],'maintenance.lock'))||fs.existsSync(path.join(process.argv[1],'maintenance.guard')))throw Error('lock residue');`;
+ const p=child(code,f.root);
+ await p.done;
+});
+
 test('failed release retains exclusion and retries only its own released token',t=>{
  const f=fixture(t);let blocked=true;
  const io=new Proxy(fs,{get(target,key){if(key==='unlinkSync')return file=>{
