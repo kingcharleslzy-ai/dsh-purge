@@ -47,9 +47,10 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     const stampPath = path.join(stampDir, "applied.json");
     fs.writeFileSync(stampPath, JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 }));
 
+    let writes = 0;
     mock.module(new URL("../lib/reapply.js?scope=1", import.meta.url), { namedExports: {
       ...reapply,
-      applySelectedHost: async () => ({ multi: { report: [], hosts: [] }, summary: { applied: 0, already: 1, failed: [] }, complete: true, hostWritten: true, scrubbed: [], errors: [] }),
+      applySelectedHost: async () => (writes++, { multi: { report: [], hosts: [] }, summary: { applied: 0, already: 1, failed: [] }, complete: true, hostWritten: true, scrubbed: [], errors: [] }),
     } });
     mock.module(new URL("../lib/core.js", import.meta.url), { namedExports: {
       ...core,
@@ -67,15 +68,15 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     const routes = new Map();
     const ctx = {
       webServer: { host: "localhost", register(spec) { routes.set(spec.path, spec); return () => routes.delete(spec.path); } },
-      get(name) { if (name === "connection") return { admit: () => ({ peer: { principal: { kind: "owner" } } }) }; },
+      get(name) { if (name === "profileContext") throw Error("unknown service"); if (name === "connection") return { admit: () => ({ peer: { principal: { kind: "owner" } } }) }; },
       inject(_names, fn) { return fn(ctx); },
       effect(fn) { fn(); },
     };
     installWebServer(ctx, {});
-    const apply = async () => {
+    const apply = async (expected = 200) => {
       const res = { writeHead(code) { this.code = code; }, end(body) { this.body = body; } };
       await routes.get("/dsh-purge/apply").handler({ method: "POST", headers: { host: "localhost" }, async *[Symbol.asyncIterator]() { yield Buffer.from("{}"); } }, res);
-      assert.equal(res.code, 200, String(res.body));
+      assert.equal(res.code, expected, String(res.body));
       return JSON.parse(res.body);
     };
     const revision = "123456789abcdef";
@@ -98,15 +99,32 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     } }, {});
     const stale = JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 });
     fs.writeFileSync(stampPath, stale);
-    assert.equal((await apply()).complete, true);
+    const before = writes;
+    const conflict = await apply(409);
+    assert.equal(conflict.restart_required, true);
+    assert.ok(conflict.error.includes(runningVersion()));
+    assert.match(conflict.error, /0\.0\.2.*重新启动/);
+    assert.equal(writes, before);
     assert.equal(fs.readFileSync(stampPath, "utf8"), stale);
     fs.writeFileSync(path.join(other, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: runningVersion() }));
     assert.equal((await apply()).complete, true);
     assert.equal(reapply.readAppliedStamp().phase, "stamp-renewed");
     installWebServer(ctx, {});
     fs.writeFileSync(stampPath, JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 }));
-    fs.writeFileSync(path.join(pluginDir, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: "0.0.2" }));
-    assert.equal((await apply()).complete, true);
+    // pnpm changes the profile link, but the old physical package still exists.
+    const old = pluginDir + "-old";
+    fs.renameSync(pluginDir, old);
+    fs.writeFileSync(path.join(other, "package.json"), JSON.stringify({ name: "dsh-purge-community", version: "99.0.0" }));
+    fs.symlinkSync(other, pluginDir, process.platform === "win32" ? "junction" : "dir");
+    const attempts = writes;
+    assert.match((await apply(409)).error, /99\.0\.0/);
+    fs.writeFileSync(path.join(other, "package.json"), "{bad");
+    assert.equal((await apply(409)).restart_required, false);
+    fs.unlinkSync(path.join(other, "package.json"));
+    assert.match((await apply(409)).error, /ENOENT/);
+    assert.equal(writes, attempts);
+    fs.unlinkSync(pluginDir);
+    fs.renameSync(old, pluginDir);
     assert.equal(JSON.parse(fs.readFileSync(stampPath, "utf8")).version, "0.0.1");
     const { processStartedAt } = await import("../lib/runtime-evidence.js");
     fs.writeFileSync(stampPath, JSON.stringify({ version: runningVersion(), phase: "pending-reload", pid: process.pid, process_started_at: processStartedAt() }));

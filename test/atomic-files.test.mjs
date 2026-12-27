@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { atomicFiles } from "../lib/atomic-files.js";
+import { atomicFiles, assertBackupPublished } from "../lib/atomic-files.js";
 import { repairOfficialCliAfterUnpack } from "../lib/desktop.js";
 import { PNPM_ENTRY } from "../lib/runtime-layout.js";
 import { hostFs } from "../lib/extract-asar.js";
@@ -80,7 +80,8 @@ function desktopFixture() {
   const shim = path.join(resources, "runtime/cli/bin/dsh");
   fs.mkdirSync(path.dirname(shim), { recursive: true });
   const content = '#!/bin/sh\nresources="' + resources + '"\nexport ELECTRON_RUN_AS_NODE=1\n# "$resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"\nprintf "cli fixture ok"\n';
-  fs.writeFileSync(shim, content, { mode: 0o750 });
+  fs.writeFileSync(shim, content);
+  fs.chmodSync(shim, 0o750);
   return { root, exe, shim, content, close: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -154,6 +155,45 @@ test("exclusive backup publication keeps the first complete copy", async t => {
   assert.equal(fs.readFileSync(dest, "utf8"), "first complete copy");
   if (process.platform !== "win32") assert.equal(mode(dest), 0o600);
   assert.deepEqual(fs.readdirSync(root).sort(), ["backup", "source"]);
+
+  // Simulate a sandbox without hard links, including interruption between
+  // exclusive creation and publication. Keep normal disk errors visible.
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  try {
+    const copy = path.join(root, "sandbox");
+    let code = "EACCES";
+    const sandbox = atomicFiles({...fs, promises:{...fs.promises,
+      link: async () => { throw Object.assign(Error("link"), {code}); },
+    }});
+    Object.defineProperty(process, "platform", {value:"linux"});
+    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, copy), {code:"EACCES"});
+    Object.defineProperty(process, "platform", {value:"openharmony"});
+    code = "EOPNOTSUPP";
+    await sandbox.atomicCopyFileNoReplace(src, copy);
+    assert.equal(mode(copy), mode(src));
+    assert.equal(fs.readFileSync(copy, "utf8"), "next revision");
+    code = "EPERM";
+    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, copy), {code:"EEXIST"});
+    assertBackupPublished(copy, fs);
+    code = "EIO";
+    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, copy), {code:"EIO"});
+    const partial = copy + "-partial";
+    const interrupted = atomicFiles({...fs, promises:{...fs.promises,
+      link: async () => { throw Object.assign(Error("denied"), {code:"EACCES"}); },
+      async open(file, ...args) {
+        const handle = await fs.promises.open(file, ...args);
+        if (file === partial) handle.writeFile = async () => {
+          await handle.write("short");
+          throw Error("disk full");
+        };
+        return handle;
+      },
+    }});
+    await assert.rejects(interrupted.atomicCopyFileNoReplace(src, partial), /HarmonyOS.*disk full/);
+    assert.throws(() => assertBackupPublished(partial, fs), /备份尚未完成/);
+    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, partial), /备份尚未完成/);
+    assert.equal(fs.readFileSync(src, "utf8"), "next revision");
+  } finally { Object.defineProperty(process, "platform", platform); }
 });
 
 test("exclusive backup publication leaves an empty source unpublished", async t => {
