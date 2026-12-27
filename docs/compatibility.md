@@ -125,6 +125,8 @@ dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/
 
 **后续维护**　保留 `npm test` 内的 [dsh-go 宿主回归](../test/dsh-go-host-anchors.test.mjs) 和 [面板双入口回归](../packages/purge-panel/test/settings-entries-browser.mjs)。Linux 检查窄屏 Web 的首次确认、预设保存和重启提示。涉及宿主布局、面板加载、安装或更新的更改，还需在隔离的发行 APK 上复核受影响的本机与 SSH 流程，记录 App 及两端内核版本。浏览器模拟不代替 APK 验收。
 
+**OpenHarmony / dsh-ohos**　[#638 的作者](https://github.com/kingcharleslzy-ai/dsh-purge/pull/638)在 MatePad Mini（OpenHarmony 7.0.0、dsh-ohos 0.2.10、DSH 0.4.0-rc.1）验证了原提案。合入版在沙箱拒绝硬链接时独占创建备份，校验完成前禁止用它还原，并保留新旧维护锁。仅在核实 [dsh-ohos 托管的工作线程](https://github.com/dengxiangtian114-cloud/dsh-ohos/blob/v0.2.10/entry/src/main/resources/resfile/node/bootstrap.js#L927-L945) 且会话空闲时自动重启。合入版仍需设备复核，不能据此推断其他鸿蒙客户端的兼容性。
+
 <a id="c-unknown"></a>
 
 ## 6. 已知未知与不适用（写报告时照抄这一节）
