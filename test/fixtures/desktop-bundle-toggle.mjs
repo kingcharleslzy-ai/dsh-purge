@@ -40,7 +40,7 @@ for (const source of packages) {
       name:probe, version:"1.0.0", type:"module", main:"index.js", dsh:{bundle:{patch:"./cordis.patch.yml"}},
     });
     write(path.join(modules,probe,"cordis.patch.yml"), [{
-      insert:[{id:probe, name:probe, inject:["pluginManager","agentLoop","llm","tools"]}],
+      insert:[{id:probe, name:probe, inject:["pluginManager","agents","llm","tools"]}],
     }]);
     fs.copyFileSync(new URL("./desktop-toggle-probe.mjs", import.meta.url),path.join(modules, probe, "index.js"));
     const env = {PATH:process.env.PATH, HOME:root, USERPROFILE:root, APPDATA:root, LOCALAPPDATA:root,
@@ -81,10 +81,10 @@ for (const source of packages) {
         }
         if (msg.type === "qa-return") clearTimeout(legacyTimer);
         if (msg.type === "qa-result") {
+          assert.equal(msg.error, undefined);
           assert.equal(calls, index >= 2 ? 1 : 0);
           calls = 0;
           console.log(version, manifest.version, index >= 2 ? "in-turn" : "idle", steps[index], msg);
-          assert.equal(msg.error, undefined);
           assert.equal(msg.changed, true);
           assert.equal(msg.state, "applied");
           assert.equal(msg.enabled, steps[index]);
