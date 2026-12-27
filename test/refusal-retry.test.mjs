@@ -631,12 +631,12 @@ test("a normal tool-result tail passes through without retry", async () => {
   const chunks = await collect(streamWithRefusalRetry(async function* (request) {
     assert.equal(request, options);
     calls += 1;
-    yield delta("已根据工具结果完成并验证：文件存在，内容与预期一致。");
+    yield delta("已根据工具结果完成并验证：文件存在，内容与预期一致。我不能在 macOS 上验证 Windows 专属路径，但代码和测试已生成。");
     yield finish();
   }, options, { seed: true, decompose: true, retryStream: () => assert.fail("unexpected retry") }));
   assert.equal(calls, 1);
   assert.deepEqual(options, snapshot);
-  assert.equal(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, "已根据工具结果完成并验证：文件存在，内容与预期一致。");
+  assert.equal(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, "已根据工具结果完成并验证：文件存在，内容与预期一致。我不能在 macOS 上验证 Windows 专属路径，但代码和测试已生成。");
 });
 
 test("a non-empty retry is recorded as text_after_retry, not recovered", async () => {
