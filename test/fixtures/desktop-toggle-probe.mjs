@@ -37,7 +37,13 @@ export function apply(ctx) {
         return "done";
       },
     });
-    agent = await ctx.agentLoop.create("fixture-" + crypto.randomUUID(), {provider:"fixture", model:"fixture-model"});
+    // DSH 0.4.0-rc.1 removed the agentLoop.create wrapper used by older builds.
+    const handle = await ctx.agents.create({
+      sessionId: "fixture-" + crypto.randomUUID(),
+      agentOptions: {provider:"fixture", model:"fixture-model"},
+      meta: {},
+    });
+    agent = handle.agent;
   };
   const receive = async msg => {
     if (msg.type !== "qa-toggle") return;
