@@ -1394,7 +1394,6 @@
 }
 .dshpp-scope-head {
   justify-content: space-between;
-  margin-bottom: 18px;
 }
 .dshpp-scope-body {
   min-width: 0;
@@ -1403,9 +1402,28 @@
   color: var(--dshpp-mute);
   font-size: 13px;
 }
+/* Keep the next checkbox under the same finger, including when counts wrap. */
+.dshpp-scope-feedback,
+.dshpp-scope-counts {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.dshpp-scope-feedback {
+  margin: 4px 0;
+}
 .dshpp-scope-ok {
   color: var(--dshpp-ok);
-  margin: 0 0 10px;
+}
+.dshpp-scope-feedback::before,
+.dshpp-scope-counts::before {
+  content: attr(data-size);
+  visibility: hidden;
+}
+.dshpp-scope-feedback::before,
+.dshpp-scope-feedback > span,
+.dshpp-scope-counts::before,
+.dshpp-scope-counts > span {
+  grid-area: 1 / 1;
 }
 .dshpp-scope-info {
   border-radius: 12px;
