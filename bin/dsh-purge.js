@@ -79,7 +79,8 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       console.log("[ERROR] " + hostCore.missingAiBaseMessage());
       process.exit(1);
     }
-    const profileError = manualApplyProfileError(state) || runtimeIssue(state)?.error;
+    const {runtimeVersionDrift} = await import("../lib/runtime-drift.mjs");
+    const profileError = manualApplyProfileError(state) || runtimeIssue(state)?.error || runtimeVersionDrift(null, state.dsh_home)?.message;
     if (profileError) {
       console.error("[ERROR] " + profileError);
       process.exitCode = 1;
