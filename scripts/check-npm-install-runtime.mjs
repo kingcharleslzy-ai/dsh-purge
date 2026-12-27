@@ -35,7 +35,7 @@ try {
     // here can report a completely unrelated failure on short Windows paths.
     const cwd=fs.realpathSync.native(path.join(home,'profiles/web'));
     try {
-      execFileSync(process.execPath,[path.join(fixture,'next/node_modules/pnpm/bin/pnpm.mjs'),'install','--frozen-lockfile','--ignore-scripts','--config.confirmModulesPurge=false'],
+      execFileSync(process.execPath,[path.join(fixture,'next/node_modules/pnpm/bin/pnpm.mjs'),'install','--frozen-lockfile','--ignore-scripts','--config.recursive-install=false','--config.confirmModulesPurge=false'],
         {cwd,env:{...env,CI:'false'},timeout:120000,stdio:'inherit'});
     } catch (replay) {console.error('Frozen store migration replay failed:',replay.status);}
   } else if(process.platform === 'win32') {

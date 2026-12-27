@@ -44,6 +44,14 @@ if(switchStore){
   fs.writeFileSync(path.join(other,'index.js'),'module.exports=42');
   execFileSync(process.execPath,[process.env.PURGE_DSH_CLI,'plugin','--profile',name,'add','link:'+other],{cwd:profile,timeout:120000});
   checkStore('v10');
+  if(process.platform==='win32'){
+    const {parse}=await import('yaml');
+    const {importers}=parse(fs.readFileSync(path.join(profile,'pnpm-lock.yaml'),'utf8'));
+    console.log('Windows v10 importer layout',Object.entries(importers).map(([key,entry])=>({
+      root:key==='.',sameDirectory:fs.realpathSync.native(path.resolve(profile,key))===fs.realpathSync.native(profile),
+      dependencies:Object.keys(entry.dependencies||{})
+    })));
+  }
 }
 const snapshot=await m.backup('runtime-acceptance');
 if(switchStore){
