@@ -199,7 +199,7 @@ jobs:
       - uses: actions/setup-node@v4
         env: *npm-ci-cache
         with:
-          node-version: 22
+          node-version: ${{ matrix.os == 'windows-latest' && '22' || '24' }}
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
         env: *npm-ci-cache
@@ -207,17 +207,27 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PURGE_TEST_NEXT_DSH: ${{ matrix.os == 'ubuntu-latest' && '0.4.0-rc.1' || matrix.os == 'macos-latest' && '0.3.0-rc.2' || '0.2.1-rc.2' }}
         run: |
           set -euo pipefail
           export PURGE_TEST_NPM_ROOT="$RUNNER_TEMP/purge-npm-official"
           mkdir -p "$PURGE_TEST_NPM_ROOT"
           touch "$PURGE_TEST_NPM_ROOT/.purge-test-only"
           npm install --prefix "$PURGE_TEST_NPM_ROOT" --no-package-lock --no-audit --no-fund @deepseek-ai/dsh@0.2.1-rc.2 pnpm@10.32.1
+          npm install --prefix "$PURGE_TEST_NPM_ROOT/next" --no-package-lock --ignore-scripts --no-audit --no-fund pnpm@11.28.5 "@deepseek-ai/dsh@$PURGE_TEST_NEXT_DSH"
           node --expose-internals test/fixtures/preset-ownership/run.mjs "$PURGE_TEST_NPM_ROOT"
           export PATH="$PURGE_TEST_NPM_ROOT/node_modules/.bin:$PATH"
           gh release download v1.6.36 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.6.36.tgz --dir "$RUNNER_TEMP/purge-baseline"
+          baseline=1.6.36
+          if [ "$RUNNER_OS" = Linux ]; then
+            # Replay the reported host transition without changing the other legacy fixtures.
+            baseline=1.9.1
+            gh release download "v$baseline" --repo kingcharleslzy-ai/dsh-purge --pattern "dsh-purge-community-$baseline.tgz" --dir "$RUNNER_TEMP/purge-baseline"
+            npm install --prefix "$PURGE_TEST_NPM_ROOT/previous" --no-package-lock --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.5
+            export PURGE_TEST_PREVIOUS_CLI="$PURGE_TEST_NPM_ROOT/previous/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          fi
           npm pack --ignore-scripts
-          node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
           gh release download v1.7.26 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.7.26.tgz --dir "$RUNNER_TEMP/purge-baseline"
           node test/fixtures/upgrade-imports.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.7.26.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
           PURGE_TEST_HOST="$PURGE_TEST_NPM_ROOT/node_modules/@deepseek-ai" node scripts/check-native-skills-runtime.mjs

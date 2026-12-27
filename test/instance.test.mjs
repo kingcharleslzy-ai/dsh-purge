@@ -304,7 +304,7 @@ test("headless installer executes npm CLI with the exact home and selected profi
     );
     assert.deepEqual(invocation, {
       args: ["plugin", "--profile", "web", "add", "/fixture.tgz"],
-      home: f.home,
+      home: process.platform === "win32" ? fs.realpathSync.native(f.home) : f.home,
       profile: "web",
     });
   } finally {
