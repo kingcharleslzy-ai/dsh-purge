@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';import {execFileSync} from 'node:child_p
 const fixture=process.env.PURGE_TEST_NPM_ROOT;
 if(!fixture||!fs.existsSync(path.join(fixture,'.purge-test-only')))throw Error('Explicit isolated host marker required');
 const host=path.join(fixture,'node_modules/@deepseek-ai/dsh');
-const cli=path.join(host,'lib/bin.js');
+const cli=process.env.PURGE_TEST_PREVIOUS_CLI || path.join(host,'lib/bin.js');
+assert(fs.realpathSync(cli).startsWith(fs.realpathSync(fixture)+path.sep),'CLI must stay inside the isolated installation');
 const requireHost=createRequire(path.join(host,'package.json'));
 const base=path.dirname(path.dirname(path.dirname(requireHost.resolve('@deepseek-ai/dsh-app-boot'))));
 assert(fs.realpathSync(base).startsWith(fs.realpathSync(fixture)+path.sep),'Host components must stay inside the isolated installation');
@@ -30,7 +31,7 @@ try {
     const file=path.join(logs,dir,'pnpm.log');
     if(fs.existsSync(file)) console.error(`Isolated package-manager log ${dir}:\n${fs.readFileSync(file,'utf8').slice(-6000)}`);
   }
-  if(process.platform === 'win32') {
+  if(process.platform === 'win32' && !process.env.PURGE_TEST_NEXT_DSH) {
     // Replay only inside this disposable fixture: the host suppresses pnpm output.
     const restored=path.join(home,'dsh-purge-community/restored');
     for(const stage of fs.existsSync(restored)?fs.readdirSync(restored):[]) {
