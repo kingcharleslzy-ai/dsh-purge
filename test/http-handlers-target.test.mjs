@@ -469,11 +469,13 @@ test("#378 desktop Apply rejects ambiguous and non-desktop profiles before extra
     }
     // #641. The same bundled CLI has no authority to restore a desktop.
     process.argv = [savedArgv[0],path.join(fx.sealedHost,"dsh-desktop-host/lib/cli.js"),"web","--no-open"];
+    assert.match((await read("restart",{method:"POST",expected:409})).error,/已阻止向桌面/);
     const body = {presetMode:"allowlist", includePresets:["Work"], applyScope:true, base:(await read("presets")).base};
     const submit = expected => read("presets",{method:"POST",body,expected});
     assert.match((await submit(409)).error, /共享补丁/);
     assert.equal(fs.readFileSync(sentinel,"utf8"),"existing app");
     fs.renameSync(path.join(fx.resources,"app"),path.join(fx.resources,"previous"));
+    write(path.join(fx.resources,"app.asar.unpacked","native","addon.node"),"native module");
     delete process.env.DSH_PROFILE;
     profileContext.dir = path.join(fx.home, "profiles", "desktop");
     assert.match((await submit(409)).error, /配置目录/);

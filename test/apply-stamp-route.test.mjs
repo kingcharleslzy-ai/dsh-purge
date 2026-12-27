@@ -68,7 +68,7 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     const routes = new Map();
     const ctx = {
       webServer: { host: "localhost", register(spec) { routes.set(spec.path, spec); return () => routes.delete(spec.path); } },
-      get(name) { if (name === "connection") return { admit: () => ({ peer: { principal: { kind: "owner" } } }) }; },
+      get(name) { if (name === "profileContext") throw Error("unknown service"); if (name === "connection") return { admit: () => ({ peer: { principal: { kind: "owner" } } }) }; },
       inject(_names, fn) { return fn(ctx); },
       effect(fn) { fn(); },
     };

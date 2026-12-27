@@ -108,6 +108,15 @@ test('published compatibility lock always contains complete metadata',t=>{
  try {
    Object.defineProperty(process,'platform',{value:'openharmony'});
    const options={fs:noLinks,kill:dead,birth:()=>NaN};
+   const full=new Proxy(noLinks,{get(target,key){
+     if(key==='writeFileSync')return (file,...args)=>{
+       if(typeof file==='number')throw Object.assign(Error('full'),{code:'ENOSPC'});
+       return target.writeFileSync(file,...args);
+     };
+     return target[key];
+   }});
+   assert.throws(()=>acquireMaintenanceLock(f.root,{...options,fs:full}),{code:'ENOSPC'});
+   assert.deepEqual(fs.readdirSync(f.root),[]);
    f.plant(process.pid);
    assert.throws(()=>acquireMaintenanceLock(f.root,options),{code:'MAINTENANCE_BUSY'});
    f.plant(DEAD);

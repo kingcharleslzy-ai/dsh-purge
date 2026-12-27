@@ -177,9 +177,22 @@ test("exclusive backup publication keeps the first complete copy", async t => {
     assertBackupPublished(copy, fs);
     code = "EIO";
     await assert.rejects(sandbox.atomicCopyFileNoReplace(src, copy), {code:"EIO"});
-    fs.writeFileSync(copy + ".incomplete", "");
-    assert.throws(() => assertBackupPublished(copy, fs), /备份尚未完成/);
-    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, copy), /备份尚未完成/);
+    const partial = copy + "-partial";
+    const interrupted = atomicFiles({...fs, promises:{...fs.promises,
+      link: async () => { throw Object.assign(Error("denied"), {code:"EACCES"}); },
+      async open(file, ...args) {
+        const handle = await fs.promises.open(file, ...args);
+        if (file === partial) handle.writeFile = async () => {
+          await handle.write("short");
+          throw Error("disk full");
+        };
+        return handle;
+      },
+    }});
+    await assert.rejects(interrupted.atomicCopyFileNoReplace(src, partial), /HarmonyOS.*disk full/);
+    assert.throws(() => assertBackupPublished(partial, fs), /备份尚未完成/);
+    await assert.rejects(sandbox.atomicCopyFileNoReplace(src, partial), /备份尚未完成/);
+    assert.equal(fs.readFileSync(src, "utf8"), "next revision");
   } finally { Object.defineProperty(process, "platform", platform); }
 });
 
