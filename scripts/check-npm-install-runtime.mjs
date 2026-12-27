@@ -30,7 +30,15 @@ try {
     const file=path.join(logs,dir,'pnpm.log');
     if(fs.existsSync(file)) console.error(`Isolated package-manager log ${dir}:\n${fs.readFileSync(file,'utf8').slice(-6000)}`);
   }
-  if(process.platform === 'win32') {
+  if(process.platform === 'win32' && process.env.PURGE_TEST_STORE_UPGRADE==='1') {
+    // Reproduce the frozen install with the actual second manager. A v10 add
+    // here can report a completely unrelated failure on short Windows paths.
+    const cwd=fs.realpathSync.native(path.join(home,'profiles/web'));
+    try {
+      execFileSync(process.execPath,[path.join(fixture,'next/node_modules/pnpm/bin/pnpm.mjs'),'install','--frozen-lockfile','--ignore-scripts','--config.confirmModulesPurge=false'],
+        {cwd,env:{...env,CI:'false'},timeout:120000,stdio:'inherit'});
+    } catch (replay) {console.error('Frozen store migration replay failed:',replay.status);}
+  } else if(process.platform === 'win32') {
     // Replay only inside this disposable fixture: the host suppresses pnpm output.
     const restored=path.join(home,'dsh-purge-community/restored');
     for(const stage of fs.existsSync(restored)?fs.readdirSync(restored):[]) {
