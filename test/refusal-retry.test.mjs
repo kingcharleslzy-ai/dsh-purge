@@ -560,6 +560,23 @@ test("provider refusal after visible output is not retried", async () => {
   assert.equal(calls, 1);
 });
 
+test("provider refusal retries are finite when every attempt is refused", async () => {
+  let calls = 0;
+  const factory = () => {
+    calls += 1;
+    return (async function* () {
+      const error = new Error("provider content decision");
+      error.code = "CONTENT_REFUSED";
+      throw error;
+    })();
+  };
+  await assert.rejects(
+    collect(streamWithRefusalRetry(factory, { messages: [sys("base")] }, { retryStream: factory })),
+    (error) => error.code === "CONTENT_REFUSED",
+  );
+  assert.equal(calls, 3, "initial plus two bounded retries");
+});
+
 test("tool-result tail retries without rewriting history and skips seed priming", async () => {
   const options = {
     messages: [
@@ -595,6 +612,31 @@ test("tool-result tail retries without rewriting history and skips seed priming"
     assert.deepEqual(request.messages.slice(1), snapshot.messages.slice(1), "tool history stays byte-for-byte unchanged");
     assert.ok(request.messages[0].content[0].text.length > snapshot.messages[0].content[0].text.length);
   }
+});
+
+test("a normal tool-result tail passes through without retry", async () => {
+  const options = {
+    messages: [
+      sys("base system"),
+      { role: "user", content: "finish the task" },
+      {
+        role: "assistant",
+        content: [{ type: "tool-call", id: "call-1", name: "fixture", arguments: "{}" }],
+      },
+      { role: "tool", toolCallId: "call-1", content: "tool output" },
+    ],
+  };
+  const snapshot = structuredClone(options);
+  let calls = 0;
+  const chunks = await collect(streamWithRefusalRetry(async function* (request) {
+    assert.equal(request, options);
+    calls += 1;
+    yield delta("已根据工具结果完成并验证：文件存在，内容与预期一致。");
+    yield finish();
+  }, options, { seed: true, decompose: true, retryStream: () => assert.fail("unexpected retry") }));
+  assert.equal(calls, 1);
+  assert.deepEqual(options, snapshot);
+  assert.equal(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, "已根据工具结果完成并验证：文件存在，内容与预期一致。");
 });
 
 test("a non-empty retry is recorded as text_after_retry, not recovered", async () => {
