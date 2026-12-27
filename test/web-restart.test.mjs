@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { Worker } from 'node:worker_threads';
+import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import {restartArgv,scheduleRestart} from '../lib/web.js';
@@ -60,4 +62,42 @@ test('Web restart checks live turns again at exit and still allows an idle host'
  await new Promise(resolve=>setTimeout(resolve,300));
  assert.equal(calls.length,1);
  assert.equal(calls[0][1].openBrowser,true);
+
+ // Run the embedded branch in an actual disposable worker. The fixture must
+ // survive an unverified launch and an active turn, and acknowledge before exit.
+ const run = async () => {
+   const {workerData, parentPort} = await import("node:worker_threads");
+   const path = await import("node:path");
+   const {EventEmitter} = await import("node:events");
+   const {scheduleRestart} = await import(workerData);
+   Object.defineProperty(process,"platform",{value:"openharmony"});
+   process.env.HOME = process.cwd();
+   process.env.DSH_ROOT = path.join(process.env.HOME,"payload","dsh");
+   process.env.DSH_RESFILE = path.join(process.env.HOME,"resources");
+   process.env.DSH_PORT = "3081";
+   const agent = {status:"idle"};
+   const ctx = {agents:{list:()=>[agent]}};
+   const response = new EventEmitter();
+   const restart = () => scheduleRestart({},ctx,{response,spawnHelper:()=>parentPort.postMessage("unexpected helper")});
+   parentPort.postMessage(restart().reason);
+   process.argv = [process.execPath,path.join(process.env.DSH_ROOT,"lib","bin.js"),
+     "--profile","web","--port","3081","--host","127.0.0.1","--no-open"];
+   const wait = () => new Promise(resolve=>setTimeout(resolve,350));
+   if (!restart().restarting) throw Error("managed worker refused");
+   await wait();
+   parentPort.postMessage("response pending");
+   agent.status = "running";
+   response.emit("finish");
+   await wait();
+   parentPort.postMessage("turn protected");
+   agent.status = "idle";
+   if (!restart().restarting) throw Error("idle worker refused");
+   response.emit("finish");
+   setTimeout(()=>process.exit(2),3000);
+ };
+ const worker = new Worker("(" + run + ")()", {eval:true, workerData:new URL("../lib/web.js",import.meta.url).href});
+ const events = [];
+ worker.on("message", event=>events.push(event));
+ assert.deepEqual(await once(worker,"exit"),[0]);
+ assert.deepEqual(events,["unverified-supervisor","response pending","turn protected"]);
 });

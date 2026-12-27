@@ -100,7 +100,31 @@ test('published compatibility lock always contains complete metadata',t=>{
    fs.linkSync(from,to); published=true; assert.equal(fs.readFileSync(to,'utf8'),fs.readFileSync(from,'utf8'));
  };return target[key];}});
  const g=acquireMaintenanceLock(f.root,{fs:io}); assert(published);g.check();g.release();
+ const platform=Object.getOwnPropertyDescriptor(process,'platform');
+ const noLinks=new Proxy(fs,{get(target,key){
+   if(key==='linkSync')return ()=>{ throw Object.assign(Error('not supported'),{code:'EACCES'}); };
+   return target[key];
+ }});
+ try {
+   Object.defineProperty(process,'platform',{value:'openharmony'});
+   const options={fs:noLinks,kill:dead,birth:()=>NaN};
+   f.plant(process.pid);
+   assert.throws(()=>acquireMaintenanceLock(f.root,options),{code:'MAINTENANCE_BUSY'});
+   f.plant(DEAD);
+   const owner=acquireMaintenanceLock(f.root,options);
+   assert.throws(()=>fs.writeFileSync(f.lock,'other',{flag:'wx'}),{code:'EEXIST'});
+   assert.throws(()=>acquireMaintenanceLock(f.root,options),{code:'MAINTENANCE_BUSY'});
+   owner.check();
+   assert.equal(owner.release(),null);
+   assert.deepEqual(fs.readdirSync(f.root),[]);
+   const held=acquireMaintenanceLock(f.root,options);
+   f.plant('different owner');
+   assert.throws(()=>held.check(),{code:'LOCK_LOST'});
+   assert.equal(held.release().code,'LOCK_LOST');
+   assert.equal(fs.readFileSync(f.lock,'utf8'),'different owner');
+ } finally { Object.defineProperty(process,'platform',platform); }
 });
+
 test('failed release retains exclusion and retries only its own released token',t=>{
  const f=fixture(t);let blocked=true;
  const io=new Proxy(fs,{get(target,key){if(key==='unlinkSync')return file=>{
