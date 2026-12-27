@@ -144,8 +144,8 @@ Linux CLI/Web 先按 README 下载脚本；只有已在仓库根目录才可用 
 - 拒绝检测：`purge-community retry on|off`（默认 **off**，存在 `tuning.json` 的 `refusalRetry`），`retry decompose on|off` 控 `refusalDecompose`（默认开）。实现在 `llm/stream` waterfall 上包一层，不改宿主、不改注入正文。
 - 稳定优先但不改默认推理档：`purge-community thinking off` 只把桌面 profile 的新会话默认改为 Off，`purge-community thinking max|high|low` 改回对应档；不改变已有对话，不自动设置。`purge-community retry rescue on` 是独立的 opt-in 救援开关：首次仍按用户所选档位正常思考，仅在已有拒答重试中改用 `off`、移除工具并只收纯文本，避免中途切档后工具回合 thinking 回放报错；带工具历史的请求不转换。默认关闭。两者都不是全局默认强制项，可按会话随时回到正常思考。
 - 判定流程：缓冲输出开头最多 400 字符（或遇工具调用/结束块/推理块）→ 去掉行首列表符号与 `结论：` 等前缀 → 匹配拒绝特征（中文对象后置句式如 `这条我不做`、`这份我不出` 必须命中）→ 命中则丢弃本次输出、在系统提示尾部追加加固语重跑一次 → 仍拒绝则第二次改用虚构框架（本地合成夹具，保留代码/步骤/占位符）→ `refusalDecompose` 开时第三次只要最小可交付组件 → 仍未通过则输出最后一次结果并记 `refused / exhausted`。**禁止无限重试。**
-- 宿主在真实用户消息后连续追加的已知提醒（`time-context` / `runtime-context` / `skill-catalog` / `agent-instructions`，且整条正文是 `<system-reminder>…</system-reminder>`）可作为拒答重试的尾缀；重试只改系统提示，不改写、删除或重排任何用户/提醒历史消息。该形状不执行会改写用户正文的 seed 臂，只走加固、虚构框架、拆分；其它附件、多模态、结构化、插件、技能调用、工具/助手或未知尾部仍原样透传一次，并在 `audit.jsonl` 记 `refusal_retry_skipped`（仅原因和固定分类，不记正文）。
-- 排查拒绝率先看 `purge-community audit --limit 20`：`refusal_retry` 记长度、前 80 字符、命中规则、`attempt`、`frame`；`refusal_retry_outcome` 记成功/耗尽，其 text/tool_call/reasoning_only/empty 只表示传输形态，error/cancelled 表示失败或取消——不能据此宣称任务成功或内容质量。再决定是否调 `injection` 或 `boost`。
+- 宿主在真实用户消息后连续追加的已知提醒（`time-context` / `runtime-context` / `skill-catalog` / `agent-instructions`，且整条正文是 `<system-reminder>…</system-reminder>`）或工具结果尾部可作为拒答重试的尾缀；重试只改系统提示，不改写、删除或重排任何用户、工具或提醒历史消息。这两种尾部都不执行会改写用户正文的 seed 臂，只走加固、虚构框架、拆分；其它附件、多模态、结构化、插件、技能调用、助手或未知尾部仍原样透传一次，并在 `audit.jsonl` 记 `refusal_retry_skipped`（仅原因和固定分类，不记正文）。
+- 用 `purge-community audit --limit 20` 查看本实例的重试记录。`refusal_retry` 记长度、命中规则、轮次和类别，不记正文。`refusal_retry_outcome` 的 `text_after_retry` 仅说明流结束时有文本，无法证明任务成功。发生 `error` 时，`emitted` 表示是否已经发出片段，`replay` 表示是否回退。已输出后中断会向宿主报告原错误，不会再拼接旧回复。
 
 <a id="t-inject-body"></a>
 

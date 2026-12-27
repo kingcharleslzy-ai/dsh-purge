@@ -42,8 +42,8 @@
 
 ## 审计字段
 
-`refusal_retry`：`chars`、`head`、`match`、`attempt`、`frame`。
-`refusal_retry_outcome`：`outcome`（`recovered` / `refused`）、`attempt`、`frame`。
+`refusal_retry` 记录 `chars`、`match`、`attempt`、`frame` 和可选的 `reason`。重试日志不保存回复片段或原始异常。
+`refusal_retry_outcome`：`outcome`（`text_after_retry` / `empty_after_retry` / `partial_refused` / `refused` / `error`）、`attempt`、`frame`。`text_after_retry` 只表示重试后出现了非拒绝文本，不代表已确认交付，不能当作成功率。
 
 ## 回归
 

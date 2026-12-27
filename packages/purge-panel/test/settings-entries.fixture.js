@@ -124,6 +124,16 @@ window.testEntries = async () => {
     "sidebar → bundle",
   );
   if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  // A change of draft must not move the next tap target under a user's finger.
+  const bundlePanel = document.querySelector("#bundle");
+  bundlePanel.style.maxWidth = "360px";
+  const rowTop = () => preset("bundle", "play").getBoundingClientRect().top;
+  const checkPosition = (before) => {
+    const shift = rowTop() - before;
+    if (Math.abs(shift) > 0.5)
+      throw Error("preset moved vertically by " + shift + " CSS pixels");
+  };
+  const top = rowTop();
   const counts = () =>
     document.querySelector("#bundle .dshpp-scope-toolbar").textContent;
   preset("bundle", "work-child-123").click();
@@ -131,11 +141,13 @@ window.testEntries = async () => {
     () => counts().includes("已选 1 / 3 · 内部子预设 1 / 1"),
     "separate internal preset count",
   );
+  checkPosition(top);
   preset("bundle", "work-child-123").click();
   await until(
     () => counts().includes("内部子预设 0 / 1"),
     "deselect internal preset",
   );
+  checkPosition(top);
   if (
     !document
       .querySelector("#bundle .dshpp-presets")
@@ -147,6 +159,10 @@ window.testEntries = async () => {
   button("bundle", "保存并生效").click();
   await until(() => preset("sidebar", "play")?.checked, "bundle → sidebar");
   if (dialog()) throw Error("repeated restart prompt");
+  const afterSave = rowTop();
+  preset("bundle", "play").click();
+  await until(() => !preset("bundle", "play").checked, "edit saved presets");
+  checkPosition(afterSave);
   root.render(row);
   await until(() => select("row")?.value === "24", "row detail after remount");
   // Exercise the shipped page, not just the count helpers. Tab return and
