@@ -664,3 +664,23 @@ test("Desktop runtime switches precede the main script, never scan application a
   fs.unlinkSync(entry);
   assert.equal(currentHost(options), "");
 });
+
+test("Desktop CLI prefers the Desktop's bundled Node when the invoking Node lacks import.meta.main", () => {
+  const f = fixture();
+  try {
+    const name = process.platform === "win32" ? "node.exe" : "node";
+    const node = path.join(f.resources, "runtime/primary-runtime/dependencies/node/bin", name);
+    fs.mkdirSync(path.dirname(node), { recursive: true });
+    fs.writeFileSync(node, "");
+    const base = { aiBase: f.desktop, env: {}, argv: [], execPath: process.execPath };
+    // A runtime that can run the CLI entry itself keeps using the invoking runtime.
+    assert.equal(resolveDshCli({ ...base, hasImportMetaMain: true }).command, process.execPath);
+    // Otherwise the CLI entry would load without running its main block; use the bundled Node.
+    const cli = resolveDshCli({ ...base, hasImportMetaMain: false });
+    assert.equal(cli.command, node);
+    assert.equal(cli.node, false);
+    // No bundled Node: keep the previous behaviour instead of failing lookup.
+    fs.rmSync(node);
+    assert.equal(resolveDshCli({ ...base, hasImportMetaMain: false }).command, process.execPath);
+  } finally { f.close(); }
+});
