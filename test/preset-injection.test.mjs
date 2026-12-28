@@ -108,7 +108,11 @@ test('withdrawPurgeInjection keeps empty named slots so DSH system admission can
   assert.ok(kept.every(s=>Number.isFinite(s.order)),'withdrawn slots keep the host order admission compares');
   const ordered={...clean,sections:[...clean.sections,{name:'dsh-purge',order:-100000,text:'OLD'}]};
   assert.deepEqual(withdrawPurgeInjection(ordered).sections.find(s=>s.name==='dsh-purge'),{name:'dsh-purge',order:-100000,text:'',interpolate:false});
-  assert.deepEqual(withdrawPurgeInjection(ordered).sections.filter(s=>!isPurgeSection(s)),clean.sections);
+  const twice={...ordered,sections:[...ordered.sections,{name:'dsh-purge',order:1,text:'OTHER'}]};
+  const once=withdrawPurgeInjection(twice);
+  assert.deepEqual(once,withdrawPurgeInjection(ordered));
+  assert.deepEqual(once,withdrawPurgeInjection(once));
+  assert.deepEqual(once.sections.filter(s=>!isPurgeSection(s)),clean.sections);
 }));
 
 test('switching removes owned rewrites and restores removed native sections without losing downstream edits', () => isolated(() => {

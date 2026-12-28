@@ -112,11 +112,29 @@ try {
   cfg.includePresets=['work'];
   const admittedSession={header:{agentPreset:'work'},surface:{nodes:[],systemNodes:[]}};
   const admittedContext={session:admittedSession,agent:{session:admittedSession}};
-  const commit=updates=>{for(const entry of updates) projections.scoped.record(admittedSession,{type:'system/message',data:{message:entry.message}});};
+  const commit=updates=>{
+    for(const {message} of updates) {
+      projections.scoped.record(admittedSession,{type:'system/message',data:{message}});
+      admittedSession.surface.nodes.push({message});
+    }
+  };
   const first=await scoped.systemPrompt.assemble(admittedContext);
   assert.ok(renderPrompt(first).includes(sentinel));
-  commit(first.systemUpdates(false));
+  const initial = first.systemUpdates(false);
+  commit(initial);
   assert.ok(projections.scoped.stateOf(admittedSession).sections.some(s=>s.name==='dsh-purge'&&s.text.includes(sentinel)),'purge section committed before exclusion');
+  // Replay an old session where a previously registered source is absent
+  // after restart. A different session reusing its id must stay untouched.
+  const restored = contextWithPreset('work');
+  restored.session.id = admittedSession.id = 'same-id';
+  for (const {message} of initial) {
+    const previous = structuredClone(message);
+    for (const section of previous.source.sections) {
+      if (section.name === 'dsh-purge') section.name = 'dsh-purge-tail';
+    }
+    projections.scoped.record(restored.session,{type:'system/message',data:{message:previous}});
+  }
+  assert.ok(projections.scoped.stateOf(restored.session).sections.some(s=>s.name==='dsh-purge-tail' && s.text.includes(sentinel)));
   cfg.includePresets=[];
   const excluded=await scoped.systemPrompt.assemble(admittedContext);
   assert.ok(!renderPrompt(excluded).includes(sentinel));
@@ -124,7 +142,14 @@ try {
   const retractText=JSON.stringify(retract.map(entry=>entry.message));
   assert.ok(retractText.includes('The earlier instructions from dsh-purge no longer apply.'),retractText);
   assert.ok(!retractText.includes(sentinel),retractText);
+  assert.ok(!retractText.includes('dsh-purge-tail'));
+  const other=await scoped.systemPrompt.assemble(restored);
+  const removed=other.systemUpdates(false);
+  assert.ok(JSON.stringify(removed).includes('The earlier instructions from dsh-purge-tail no longer apply.'));
+  for(const {message} of removed) projections.scoped.record(restored.session,{type:'system/message',data:{message}});
+  assert.ok(!projections.scoped.stateOf(restored.session).sections.some(s=>isPurgeSection(s)&&s.text));
   commit(retract);
+  assert.deepEqual((await scoped.systemPrompt.assemble(admittedContext)).systemUpdates(false),[]);
   assert.ok(!projections.scoped.stateOf(admittedSession).sections.some(s=>isPurgeSection(s)&&s.text),'committed purge text withdrawn');
   cfg.includePresets=['work'];
   const reAdmitted=await scoped.systemPrompt.assemble(admittedContext);
