@@ -638,6 +638,9 @@ export const zh = {
   "health.legacy.pending": "旧版权限改动待恢复",
   "health.legacy.unmatched": "旧版权限改动无法核实",
   "evidence.unknown": "无法核实",
+  "evidence.sealed": "待解包",
+  "evidence.sealedHint":
+    "宿主文件仍在官方归档中。点「应用」解包并重新核对补丁。请等助手确认就绪后再完整退出 DSH。",
   "health.verdict.ok": "磁盘写入已完成，加载状态见上方",
   "groups.unreadable": "读取失败，补丁明细暂不可用；请刷新重试。",
   "filter.all": "全部",
@@ -697,13 +700,15 @@ export const zh = {
   "tolerance.title": "会话容错",
   "tolerance.subtitle":
     "处理拒答重试与长上下文异常；部分模式会改变新会话推理档。",
+  "tolerance.unavailable": "不可用",
   "tolerance.offStart": "Off 起步 + retry",
   "tolerance.offStartDesc":
     "新建会话默认使用 Off，并同时开启全局拒答重试；已有会话推理档不变。",
   "tolerance.offStartHint":
-    "开启后，之后新建的桌面会话默认推理档设为 Off，同时开启全局拒答重试并清空旧的仅重试 Off 覆盖；已有会话推理档不变。关闭后之后的新会话恢复 Max，不会自动关闭 retry。该模式会降低新会话的推理档，可能影响复杂任务质量。",
+    "开启后，之后新建的桌面会话默认推理档设为 Off，同时开启全局拒答重试并清空旧的仅重试 Off 覆盖；已有会话推理档不变。关闭时恢复原档位，保留后来手动更改的设置。旧版未记录原档位时保留当前值。重试开关保持不变。该模式会降低新会话的推理档，可能影响复杂任务质量。",
   "tolerance.offStartOn": "已开启：之后的新会话从 Off 起步，retry 同时开启",
-  "tolerance.offStartOff": "已关闭：之后的新会话恢复 Max，retry 不自动关闭",
+  "tolerance.offStartOff":
+    "已关闭。新会话默认档位为 {effort}，重试设置保持不变。",
   "tolerance.newSessions": "新会话生效",
   "tolerance.nextTurn": "下一回合生效",
   "tolerance.applyRestart": "需「应用」+ 重启",
@@ -1742,6 +1747,9 @@ export const en = {
   "health.legacy.pending": "Legacy permission restoration pending",
   "health.legacy.unmatched": "Legacy permission changes could not be verified",
   "evidence.unknown": "Cannot verify",
+  "evidence.sealed": "Awaiting extraction",
+  "evidence.sealedHint":
+    "Host files are still in the official archive. Select Apply to unpack and check the patches. Wait for the helper to confirm readiness before quitting DSH.",
   "health.verdict.ok": "Written to disk. Check the loading status above.",
   "groups.unreadable":
     "Read failed; patch detail is unavailable. Refresh to retry.",
@@ -1806,14 +1814,15 @@ export const en = {
   "tolerance.title": "Session tolerance",
   "tolerance.subtitle":
     "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
+  "tolerance.unavailable": "Unavailable",
   "tolerance.offStart": "Off start + retry",
   "tolerance.offStartDesc":
     "New sessions default to Off and enable global refusal retry. Existing sessions keep their reasoning level.",
   "tolerance.offStartHint":
-    "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. When disabled, new sessions return to Max without turning retry off. This lowers reasoning for new sessions and may affect complex tasks.",
+    "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. Turning this off restores the previous level and keeps later manual changes. If an older version did not record the level, your current level is kept. Retry stays unchanged. This lowers reasoning for new sessions and may affect complex tasks.",
   "tolerance.offStartOn": "Enabled: new sessions start at Off with retry on",
   "tolerance.offStartOff":
-    "Disabled: new sessions return to Max; retry is not turned off",
+    "Disabled. New sessions use {effort}. Retry is unchanged.",
   "tolerance.newSessions": "New sessions",
   "tolerance.nextTurn": "Takes effect next turn",
   "tolerance.applyRestart": "Apply + restart required",

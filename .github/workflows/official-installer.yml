@@ -9,6 +9,9 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'bin/dsh-purge.js'
+      - 'bin/community.js'
+      - 'lib/windows-asar-handoff.cs'
+      - 'lib/patches/new-tools.mjs'
       - 'lib/desktop*.js'
       - 'lib/desktop*.mjs'
       - 'lib/windows*.js'

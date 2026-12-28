@@ -298,6 +298,37 @@ test("#71 missing and unreadable files remain visible in patch detail", () => {
   state.patch_status[71] = "unknown";
   state.patch_files[71][0].status = "unreadable";
   assert.match(render(), /无法读取/);
+  const archived = {
+    ...state,
+    ok: true,
+    asar_still_sealed: true,
+    compatibility: { sealed_host: true, runtime_supported: true },
+    host_layout: {
+      state: "archive_entry",
+      process: { matches_target: true },
+      disk: { archive_exists: true, unpacked_exists: false },
+    },
+    patch_status: { 1: "missing_file" },
+    patch_files: { 1: [] },
+  };
+  const health = (data) =>
+    renderToStaticMarkup(React.createElement(h.PatchHealth, { state: data }));
+  assert.match(health(archived), /宿主文件仍在官方归档中/);
+  assert.doesNotMatch(
+    health({ ...archived, ...state }),
+    /宿主文件仍在官方归档中/,
+  );
+  assert.doesNotMatch(
+    health({
+      ...archived,
+      patch_files: {
+        1: [{ status: "missing_file", path: "/fixture/entry.js" }],
+      },
+    }),
+    /宿主文件仍在官方归档中/,
+  );
+  archived.host_layout.disk.unpacked_exists = true;
+  assert.doesNotMatch(health(archived), /宿主文件仍在官方归档中/);
 });
 
 test("panel uses shared counts for required, optional and unknown states", async () => {

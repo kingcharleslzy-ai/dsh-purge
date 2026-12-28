@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { injectionPolicy, withoutPurgeInjection, isPurgeSection, requestInjectionContext } from '../lib/preset-injection.js';
+import { injectionPolicy, withoutPurgeInjection, withdrawPurgeInjection, isPurgeSection, requestInjectionContext } from '../lib/preset-injection.js';
 import { registerPromptSections, rewriteLiveAssembly, installHungPromptGlobal } from '../lib/index.js';
 import { ALL_PATCHES, applyReplacementsToText } from '../lib/core.js';
 import { writeTuning } from '../lib/tuning.js';
@@ -17,6 +17,18 @@ const original = () => ({sections: [
   {name: 'workspace:agents-md', text: 'USER RULES'},
   {name: 'external', text: 'A user can quote dsh-purge without losing this text.'},
 ], tools: [{name: 'read'}], variables: {literal: 'value'}, contexts: [{name: 'cwd', text: '/fixture'}]});
+// 未启用/排除时不能悄悄删掉 Purge 段：DSH 0.3+ 的系统提示词按会话提交，
+// 只有同名段仍出现在装配结果里且正文为空，宿主才会撤回已提交的旧指示。
+// 排除结果不得带任何 Purge 正文，也不能改动原生 / 用户段。
+function assertWithdrawnOnly(result, clean) {
+  assert.deepEqual(result.sections.filter(s => !isPurgeSection(s)), clean.sections);
+  for (const s of result.sections.filter(isPurgeSection)) {
+    assert.equal(s.text, '', `${s.name} must be withdrawn with empty text`);
+    assert.equal(s.retire, undefined);
+  }
+  assert.deepEqual({ ...result, sections: undefined }, { ...clean, sections: undefined });
+}
+
 async function isolated(fn) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'purge53-'));
   const before = process.env.DSH_HOME;
@@ -73,11 +85,34 @@ for (const position of ['head','tail','both']) test(`${position}: every register
   }
 }));
 
-test('exclusion removes stale plugin sections but preserves native/user content exactly', () => isolated(() => {
-  const clean=original();const dirty={...clean,sections:[...clean.sections,...['dsh-purge','dsh-purge-tail','dsh-purge-boost','dsh-purge:probe','dshpg-capabilities','dsh-purge:post'].map(name=>({name,text:'STALE'}))]};
+test('exclusion withdraws stale plugin sections and preserves native/user content exactly', () => isolated(() => {
+  const clean=original();const stale=['dsh-purge','dsh-purge-tail','dsh-purge-boost','dsh-purge:probe','dshpg-capabilities','dsh-purge:post'];
+  const dirty={...clean,sections:[...clean.sections,...stale.map(name=>({name,text:'STALE'}))]};
   const snapshot=structuredClone(dirty);
-  assert.deepEqual(rewriteLiveAssembly(config,dirty,context('minimal')),clean);
+  const result=rewriteLiveAssembly(config,dirty,context('minimal'));
+  assertWithdrawnOnly(result,clean);
+  assert.deepEqual(result.sections.filter(isPurgeSection).map(s=>s.name).sort(),[...stale].sort(),'withdrawn names keep the slots for system admission');
   assert.deepEqual(dirty,snapshot);
+}));
+
+test('withdrawPurgeInjection keeps empty named slots so DSH system admission can retract committed instructions', () => isolated(() => {
+  const clean=original();
+  assert.equal(withdrawPurgeInjection(clean).sections.some(isPurgeSection),false,'nothing to withdraw leaves native assembly untouched');
+  const active=rewriteLiveAssembly(config,clean,context('standard'));
+  const purgeNames=active.sections.filter(isPurgeSection).map(s=>s.name);
+  assert.ok(purgeNames.length>0);
+  const excluded=rewriteLiveAssembly(config,active,context('roleplay'));
+  const kept=excluded.sections.filter(isPurgeSection);
+  assert.deepEqual(kept.map(s=>s.name).sort(),[...purgeNames].sort(),'every previously present Purge section keeps its name');
+  assert.ok(kept.every(s=>s.text===''&&s.interpolate===false));
+  assert.ok(kept.every(s=>Number.isFinite(s.order)),'withdrawn slots keep the host order admission compares');
+  const ordered={...clean,sections:[...clean.sections,{name:'dsh-purge',order:-100000,text:'OLD'}]};
+  assert.deepEqual(withdrawPurgeInjection(ordered).sections.find(s=>s.name==='dsh-purge'),{name:'dsh-purge',order:-100000,text:'',interpolate:false});
+  const twice={...ordered,sections:[...ordered.sections,{name:'dsh-purge',order:1,text:'OTHER'}]};
+  const once=withdrawPurgeInjection(twice);
+  assert.deepEqual(once,withdrawPurgeInjection(ordered));
+  assert.deepEqual(once,withdrawPurgeInjection(once));
+  assert.deepEqual(once.sections.filter(s=>!isPurgeSection(s)),clean.sections);
 }));
 
 test('switching removes owned rewrites and restores removed native sections without losing downstream edits', () => isolated(() => {
@@ -85,7 +120,7 @@ test('switching removes owned rewrites and restores removed native sections with
   assert(active.sections.some(isPurgeSection));
   const copy={...active,sections:[...active.sections,{name:'other:late',text:'KEEP'}]};
   const restored=rewriteLiveAssembly(config,copy,context('roleplay'));
-  assert.deepEqual(restored,{...clean,sections:[...clean.sections,{name:'other:late',text:'KEEP'}]});
+  assertWithdrawnOnly(restored,{...clean,sections:[...clean.sections,{name:'other:late',text:'KEEP'}]});
   const changed={...active,sections:active.sections.map(s=>s.name==='external'?{...s,text:'DOWNSTREAM CHANGE'}:s)};
   assert.equal(withoutPurgeInjection(changed).sections.find(s=>s.name==='external').text,'DOWNSTREAM CHANGE');
   const again=rewriteLiveAssembly(config,restored,context('standard'));
@@ -191,8 +226,8 @@ test('ordinary assembly honors session exclusions and main-off without losing ot
   c.agent.session.id = 'private';
   const source = original();
   const dirty = {...source,sections:[...source.sections,{name:'dsh-purge',text:'STALE'}, {name:'dsh-purge:post',text:'POST'}]};
-  assert.deepEqual(rewriteLiveAssembly({excludeSessions:['private']}, dirty, c),source);
-  assert.deepEqual(rewriteLiveAssembly({enabled:false}, dirty, c),source);
+  assertWithdrawnOnly(rewriteLiveAssembly({excludeSessions:['private']}, dirty, c),source);
+  assertWithdrawnOnly(rewriteLiveAssembly({enabled:false}, dirty, c),source);
   const disabled = rewriteLiveAssembly({excludePresets:['minimal'],layers:{main:false},capabilityProtocol:false}, dirty, c);
   assert(!disabled.sections.some(s=>s.text.includes('ORDINARY PROMPT SENTINEL') || s.text.includes('STALE')));
   assert(disabled.sections.some(s=>s.name==='dsh-purge:post' && s.text==='POST'));
@@ -216,7 +251,7 @@ test('#444 #445 #446 reused sections pick up external edits and position changes
       assert(selected.every(s=>s.text===value && s.interpolate===false));
     }
   }
-  assert.deepEqual(rewriteLiveAssembly({enabled:false},assembled,c),original());
+  assertWithdrawnOnly(rewriteLiveAssembly({enabled:false},assembled,c),original());
 }));
 
 test('#446 the three layer switches are independent and exclusions win in every combination',()=>isolated(home=>{
@@ -235,8 +270,8 @@ test('#446 the three layer switches are independent and exclusions win in every 
     assert.equal(present('dsh-purge-boost'),boost);
     assert.equal(present('dshpg-capabilities'),protocol);
     if(!main) assert.deepEqual(actual.sections.filter(s=>!isPurgeSection(s)),src.sections);
-    assert.deepEqual(rewriteLiveAssembly({...cfg,excludeSessions:['fixture']},actual,c),src);
-    assert.deepEqual(rewriteLiveAssembly({...cfg,excludePresets:['standard']},actual,c),src);
+    assertWithdrawnOnly(rewriteLiveAssembly({...cfg,excludeSessions:['fixture']},actual,c),src);
+    assertWithdrawnOnly(rewriteLiveAssembly({...cfg,excludePresets:['standard']},actual,c),src);
   }
 }));
 
@@ -267,7 +302,7 @@ test('allowlist uses exact current IDs, including in parallel children, and deni
   for(const c of [context('work'),context('Work2'),context({name:'Work'}),undefined,child,switched,mounted,unavailable,blocked]){
     for(const layer of ['main','boost','protocol']) assert.equal(injectionPolicy(cfg,c,layer).allowed,false);
     assert.equal(hung(c),'');
-    assert.deepEqual(rewriteLiveAssembly(cfg,rewritten,c),original());
+    assertWithdrawnOnly(rewriteLiveAssembly(cfg,rewritten,c),original());
   }
   for(const cfg of [{presetMode:'allowlist'}, {includePresets:[]}, {includePresets:'Work'}, {presetMode:'bad'}])
     assert.equal(injectionPolicy(cfg,work).allowed,false);

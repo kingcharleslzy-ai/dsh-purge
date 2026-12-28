@@ -664,3 +664,41 @@ test("Desktop runtime switches precede the main script, never scan application a
   fs.unlinkSync(entry);
   assert.equal(currentHost(options), "");
 });
+
+test("Desktop CLI prefers the Desktop's bundled Node when the invoking Node lacks import.meta.main", () => {
+  const f = fixture();
+  try {
+    const name = process.platform === "win32" ? "node.exe" : "node";
+    const node = path.join(f.resources, "runtime/primary-runtime/dependencies/node/bin", name);
+    fs.mkdirSync(path.dirname(node), { recursive: true });
+    const entry = path.join(f.desktop, "dsh-desktop-host/lib/cli.js");
+    const base = { aiBase: f.desktop, env: {}, argv: [], execPath: process.execPath, hasImportMetaMain:false };
+    assert.equal(resolveDshCli(base).command, process.execPath, "legacy entry");
+    fs.writeFileSync(entry, 'if (import.meta.main) console.log("ran");');
+    fs.writeFileSync(path.join(f.desktop, "dsh-desktop-host/package.json"), '{"type":"module"}');
+    assert.equal(resolveDshCli({ ...base, hasImportMetaMain:true }).command, process.execPath);
+    assert.equal(resolveDshCli({ ...base, aiBase:f.npm }).command, process.execPath);
+    assert.throws(()=>resolveDshCli(base), /找不到内置 Node/);
+    const foreign = path.join(f.root, 'other-install');
+    fs.mkdirSync(foreign);
+    fs.writeFileSync(path.join(foreign,name), "");
+    const bin=path.dirname(node);
+    fs.rmdirSync(bin);
+    fs.symlinkSync(foreign, bin, process.platform === "win32" ? "junction" : "dir");
+    assert.throws(()=>resolveDshCli(base), /outside allowed roots/);
+    fs.unlinkSync(bin);
+    fs.mkdirSync(bin);
+    fs.writeFileSync(node, "", {mode:0o600});
+    assert.throws(()=>resolveDshCli(base), /EACCES|无法验证/);
+    fs.copyFileSync(process.execPath, node, fs.constants.COPYFILE_FICLONE);
+    fs.chmodSync(node, 0o755);
+    if ("main" in import.meta) {
+      const cli = resolveDshCli(base);
+      assert.equal(cli.command, node);
+      assert.equal(cli.node, false);
+      const run = spawnSync(cli.command, cli.args, {encoding:"utf8", windowsHide:true});
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(run.stdout.trim(), "ran");
+    } else assert.throws(()=>resolveDshCli(base), /无法验证/);
+  } finally { f.close(); }
+});

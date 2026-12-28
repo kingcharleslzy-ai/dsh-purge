@@ -10119,6 +10119,8 @@ var zh = {
   "health.legacy.pending": "\u65E7\u7248\u6743\u9650\u6539\u52A8\u5F85\u6062\u590D",
   "health.legacy.unmatched": "\u65E7\u7248\u6743\u9650\u6539\u52A8\u65E0\u6CD5\u6838\u5B9E",
   "evidence.unknown": "\u65E0\u6CD5\u6838\u5B9E",
+  "evidence.sealed": "\u5F85\u89E3\u5305",
+  "evidence.sealedHint": "\u5BBF\u4E3B\u6587\u4EF6\u4ECD\u5728\u5B98\u65B9\u5F52\u6863\u4E2D\u3002\u70B9\u300C\u5E94\u7528\u300D\u89E3\u5305\u5E76\u91CD\u65B0\u6838\u5BF9\u8865\u4E01\u3002\u8BF7\u7B49\u52A9\u624B\u786E\u8BA4\u5C31\u7EEA\u540E\u518D\u5B8C\u6574\u9000\u51FA DSH\u3002",
   "health.verdict.ok": "\u78C1\u76D8\u5199\u5165\u5DF2\u5B8C\u6210\uFF0C\u52A0\u8F7D\u72B6\u6001\u89C1\u4E0A\u65B9",
   "groups.unreadable": "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8865\u4E01\u660E\u7EC6\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002",
   "filter.all": "\u5168\u90E8",
@@ -10170,11 +10172,12 @@ var zh = {
   "sw.applyHint": "\u5F00\u5173\u53EA\u6539\u63D2\u4EF6\u8BBE\u7F6E\u3002\u70B9\u300C\u5E94\u7528\u300D\u5199\u5165\u5BBF\u4E3B\uFF0C\u518D\u6309\u63D0\u793A\u91CD\u542F\u3002",
   "tolerance.title": "\u4F1A\u8BDD\u5BB9\u9519",
   "tolerance.subtitle": "\u5904\u7406\u62D2\u7B54\u91CD\u8BD5\u4E0E\u957F\u4E0A\u4E0B\u6587\u5F02\u5E38\uFF1B\u90E8\u5206\u6A21\u5F0F\u4F1A\u6539\u53D8\u65B0\u4F1A\u8BDD\u63A8\u7406\u6863\u3002",
+  "tolerance.unavailable": "\u4E0D\u53EF\u7528",
   "tolerance.offStart": "Off \u8D77\u6B65 + retry",
   "tolerance.offStartDesc": "\u65B0\u5EFA\u4F1A\u8BDD\u9ED8\u8BA4\u4F7F\u7528 Off\uFF0C\u5E76\u540C\u65F6\u5F00\u542F\u5168\u5C40\u62D2\u7B54\u91CD\u8BD5\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u63A8\u7406\u6863\u4E0D\u53D8\u3002",
-  "tolerance.offStartHint": "\u5F00\u542F\u540E\uFF0C\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF0C\u540C\u65F6\u5F00\u542F\u5168\u5C40\u62D2\u7B54\u91CD\u8BD5\u5E76\u6E05\u7A7A\u65E7\u7684\u4EC5\u91CD\u8BD5 Off \u8986\u76D6\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u63A8\u7406\u6863\u4E0D\u53D8\u3002\u5173\u95ED\u540E\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u6062\u590D Max\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u5173\u95ED retry\u3002\u8BE5\u6A21\u5F0F\u4F1A\u964D\u4F4E\u65B0\u4F1A\u8BDD\u7684\u63A8\u7406\u6863\uFF0C\u53EF\u80FD\u5F71\u54CD\u590D\u6742\u4EFB\u52A1\u8D28\u91CF\u3002",
+  "tolerance.offStartHint": "\u5F00\u542F\u540E\uFF0C\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF0C\u540C\u65F6\u5F00\u542F\u5168\u5C40\u62D2\u7B54\u91CD\u8BD5\u5E76\u6E05\u7A7A\u65E7\u7684\u4EC5\u91CD\u8BD5 Off \u8986\u76D6\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u63A8\u7406\u6863\u4E0D\u53D8\u3002\u5173\u95ED\u65F6\u6062\u590D\u539F\u6863\u4F4D\uFF0C\u4FDD\u7559\u540E\u6765\u624B\u52A8\u66F4\u6539\u7684\u8BBE\u7F6E\u3002\u65E7\u7248\u672A\u8BB0\u5F55\u539F\u6863\u4F4D\u65F6\u4FDD\u7559\u5F53\u524D\u503C\u3002\u91CD\u8BD5\u5F00\u5173\u4FDD\u6301\u4E0D\u53D8\u3002\u8BE5\u6A21\u5F0F\u4F1A\u964D\u4F4E\u65B0\u4F1A\u8BDD\u7684\u63A8\u7406\u6863\uFF0C\u53EF\u80FD\u5F71\u54CD\u590D\u6742\u4EFB\u52A1\u8D28\u91CF\u3002",
   "tolerance.offStartOn": "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u4ECE Off \u8D77\u6B65\uFF0Cretry \u540C\u65F6\u5F00\u542F",
-  "tolerance.offStartOff": "\u5DF2\u5173\u95ED\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u6062\u590D Max\uFF0Cretry \u4E0D\u81EA\u52A8\u5173\u95ED",
+  "tolerance.offStartOff": "\u5DF2\u5173\u95ED\u3002\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u6863\u4F4D\u4E3A {effort}\uFF0C\u91CD\u8BD5\u8BBE\u7F6E\u4FDD\u6301\u4E0D\u53D8\u3002",
   "tolerance.newSessions": "\u65B0\u4F1A\u8BDD\u751F\u6548",
   "tolerance.nextTurn": "\u4E0B\u4E00\u56DE\u5408\u751F\u6548",
   "tolerance.applyRestart": "\u9700\u300C\u5E94\u7528\u300D+ \u91CD\u542F",
@@ -11032,6 +11035,8 @@ var en = {
   "health.legacy.pending": "Legacy permission restoration pending",
   "health.legacy.unmatched": "Legacy permission changes could not be verified",
   "evidence.unknown": "Cannot verify",
+  "evidence.sealed": "Awaiting extraction",
+  "evidence.sealedHint": "Host files are still in the official archive. Select Apply to unpack and check the patches. Wait for the helper to confirm readiness before quitting DSH.",
   "health.verdict.ok": "Written to disk. Check the loading status above.",
   "groups.unreadable": "Read failed; patch detail is unavailable. Refresh to retry.",
   "filter.all": "All",
@@ -11083,11 +11088,12 @@ var en = {
   "sw.applyHint": "The switch only changes the plugin setting. Press Apply above and restart to reach the host.",
   "tolerance.title": "Session tolerance",
   "tolerance.subtitle": "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
+  "tolerance.unavailable": "Unavailable",
   "tolerance.offStart": "Off start + retry",
   "tolerance.offStartDesc": "New sessions default to Off and enable global refusal retry. Existing sessions keep their reasoning level.",
-  "tolerance.offStartHint": "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. When disabled, new sessions return to Max without turning retry off. This lowers reasoning for new sessions and may affect complex tasks.",
+  "tolerance.offStartHint": "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. Turning this off restores the previous level and keeps later manual changes. If an older version did not record the level, your current level is kept. Retry stays unchanged. This lowers reasoning for new sessions and may affect complex tasks.",
   "tolerance.offStartOn": "Enabled: new sessions start at Off with retry on",
-  "tolerance.offStartOff": "Disabled: new sessions return to Max; retry is not turned off",
+  "tolerance.offStartOff": "Disabled. New sessions use {effort}. Retry is unchanged.",
   "tolerance.newSessions": "New sessions",
   "tolerance.nextTurn": "Takes effect next turn",
   "tolerance.applyRestart": "Apply + restart required",
@@ -11766,6 +11772,10 @@ function patchGroupOf(id) {
   if (CONTEXT_SET.has(n)) return "context";
   return "normal";
 }
+function archiveOnly(state) {
+  const layout = state?.host_layout;
+  return state?.asar_still_sealed === true && state.compatibility?.sealed_host === true && state.compatibility.runtime_supported === true && layout?.state === "archive_entry" && layout.process?.matches_target === true && layout.disk?.archive_exists === true && layout.disk.unpacked_exists === false && !layout.errors?.length && !state.runtime_issue;
+}
 function patchEvidence(state) {
   const empty = { kind: "unknown", rows: [], groups: [] };
   if (!state?.ai_base || state.ok === false) return empty;
@@ -11778,7 +11788,13 @@ function patchEvidence(state) {
     status: st,
     name: state.patch_names?.[id]
   })) : [];
-  if (source.length && source.every((p) => validId(p?.id)) && new Set(source.map((p) => Number(p.id))).size === source.length)
+  if (source.length && source.every((p) => validId(p?.id)) && new Set(source.map((p) => Number(p.id))).size === source.length) {
+    if (archiveOnly(state) && source.some((p) => p.status === "missing_file") && source.every(
+      (p) => p.status === "missing_file" && Number(p.id) !== 71 && Array.isArray(state.patch_files?.[p.id]) && state.patch_files[p.id].length === 0 || ["inactive", "pending", "applied"].includes(
+        patchStateCategory(p, p.status)
+      )
+    ))
+      return { ...empty, kind: "sealed" };
     return {
       kind: "detail",
       groups: [],
@@ -11791,6 +11807,7 @@ function patchEvidence(state) {
         settleWhenAbsent: p.settleWhenAbsent === true
       }))
     };
+  }
   const groups = Array.isArray(state.patches) ? state.patches.filter(
     (p) => p && typeof p === "object" && !Array.isArray(p)
   ) : [];
@@ -11864,6 +11881,8 @@ function statusConclusion(state, counts) {
     state.asar_handoff?.phase
   ))
     return "working";
+  if (archiveOnly(state) && !state.runtime_only && state.enabled !== false)
+    return "sealed";
   const runtime = state.runtime_evidence?.host_patches?.state;
   if (state.preset_restart_required || state.boot_full_quit || state.versions?.restart_required || ["ready", "waiting_for_quit"].includes(state.asar_handoff?.phase) || !state.runtime_only && runtime === "pending_reload")
     return "restart";
@@ -11897,6 +11916,8 @@ function PatchHealth({ state }) {
   const t = useT();
   if (!state || !state.ai_base) return null;
   const evidence = patchEvidence(state);
+  if (evidence.kind === "sealed")
+    return h("p", { role: "status" }, t("evidence.sealedHint"));
   if (evidence.kind !== "detail")
     return h("p", { role: "status" }, t("evidence." + evidence.kind));
   const counts = patchGroupCounts(evidence.rows);
@@ -11965,6 +11986,7 @@ function PatchHealth({ state }) {
 function Switch({
   on,
   busy,
+  disabled,
   label,
   desc,
   hintTitle,
@@ -11994,7 +12016,7 @@ function Switch({
           role: "switch",
           "aria-checked": on ? "true" : "false",
           "aria-label": label,
-          disabled: busy,
+          disabled: busy || disabled,
           onClick: onToggle
         },
         h("span", { className: "dshpp-knob" })
@@ -12022,7 +12044,8 @@ function PatchGroupSwitches({ state, onSaved }) {
       if (!d?.ok) throw Error(d?.error || t("page.contextError"));
       setFlags({
         contextManagement: d.contextManagement === true,
-        offStartRetry: d.offStartRetry === true
+        offStartRetry: d.offStartRetry === true,
+        offStartUnavailable: d.offStartUnavailable
       });
     }).catch((error) => {
       if (alive) setNote({ kind: "error", text: error.message });
@@ -12046,10 +12069,8 @@ function PatchGroupSwitches({ state, onSaved }) {
       body: JSON.stringify({ [key]: next })
     }).then((d) => {
       if (!d || !d.ok) throw new Error(d && d.error || "save failed");
-      const saved = {
-        contextManagement: d.contextManagement === true,
-        offStartRetry: d.offStartRetry === true
-      };
+      if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
+      const saved = { ...flags, [key]: d[key] };
       setFlags(saved);
       if (key === "contextManagement") {
         setNote({ kind: "ok", text: t("sw.saved") });
@@ -12057,7 +12078,7 @@ function PatchGroupSwitches({ state, onSaved }) {
       } else {
         setNote({
           kind: "ok",
-          text: saved.offStartRetry ? t("tolerance.offStartOn") : t("tolerance.offStartOff")
+          text: saved.offStartRetry ? t("tolerance.offStartOn") : t("tolerance.offStartOff", { effort: d.thinkingEffort || "\u2014" })
         });
       }
     }).catch(
@@ -12076,10 +12097,11 @@ function PatchGroupSwitches({ state, onSaved }) {
         on: offStartOn,
         busy: busy === "offStartRetry",
         label: t("tolerance.offStart"),
-        desc: t("tolerance.offStartDesc"),
+        disabled: !!flags.offStartUnavailable,
+        desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
         hintTitle: t("tolerance.offStart"),
         hint: t("tolerance.offStartHint"),
-        chip: offStartOn ? t("maint.enabled") : t("maint.disabled"),
+        chip: flags.offStartUnavailable ? t("tolerance.unavailable") : offStartOn ? t("maint.enabled") : t("maint.disabled"),
         effect: t("tolerance.newSessions"),
         onToggle: () => toggle("offStartRetry")
       }),
@@ -12120,8 +12142,8 @@ function PatchGroups({ state, focusIssues = false }) {
   const located = !!state.ai_base;
   if (!located) return null;
   const { kind, rows: allRows, groups } = patchEvidence(state);
-  if (kind === "unknown")
-    return h("p", { role: "status" }, t("evidence.unknown"));
+  if (kind === "unknown" || kind === "sealed")
+    return h("p", { role: "status" }, t("evidence." + kind));
   if (kind === "summary")
     return h(
       "ul",
