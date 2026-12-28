@@ -29,7 +29,9 @@ function printStatus(state) {
   out.push(`  注入文件       ${state.override_path}`);
   for (const row of state.liangshen_prompt?.files || []) out.push(["  梁神提示词",row.status,row.file,row.error].filter(Boolean).join(" "));
   if (state.host_layout) out.push("  运行入口证据   " + state.host_layout.note);
-  if (state.asar_handoff?.phase === "failed") out.push("  换包失败，磁盘计数不能确认已加载 " + (state.asar_handoff.detail || ""));
+  const handoff = state.asar_handoff;
+  if (handoff?.phase && !["not_scheduled", "unknown_target"].includes(handoff.phase))
+    out.push("  换包 / handoff " + handoff.phase + " · 磁盘计数不能确认已加载 " + (handoff.detail || ""));
   out.push(`  注入状态       ${state.override_status}`);
   out.push("");
   out.push(`  补丁 ${state.patches_applied}/${core.ALL_PATCHES.length} 已清洗, ${state.patches_pending} 待清洗`);
@@ -131,8 +133,12 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
     }
     console.log("");
     if (failed) {
-      console.error("应用未完成 / Apply incomplete. 请处理上述错误；重启不能修复写入失败。");
+      console.error("应用未完成 / Apply incomplete. 请处理上述错误。");
       process.exitCode = 1;
+    } else if (selected?.swap?.manualQuit) {
+      console.log("文件已写入，换包助手已就绪 / Handoff acknowledged。请完整退出 DSH，等待换包完成再打开并核对加载状态。");
+    } else if (selected) {
+      console.log("文件已写入 / Files written。请重新打开 DSH 后核对实际加载状态。");
     } else console.log("全部完成 / All done。重启 dsh 生效 / Restart dsh to take effect.");
   } else if (mode === "--revert") {
     let failed = false;

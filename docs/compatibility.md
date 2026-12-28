@@ -16,7 +16,7 @@
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
-| 0.4.0-rc.1 | `compatible` | [#633](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633) 的适配未包含在 1.9.1。官方 stable 和 develop 的 macOS arm64、Windows x64 文件副本均验证签名、篡改拒绝、重复应用及 67 个文件原样还原。Web 已验收设置重载和预设隔离。桌面应用启动未验收。 |
+| 0.4.0-rc.1 | `compatible` | [#633](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633) 的适配未包含在 1.9.1。官方 stable 和 develop 的 macOS arm64、Windows x64 文件副本均验证签名、篡改拒绝、重复应用及 67 个文件原样还原。Web 已验收设置重载和预设隔离。Windows x64 在 [#634](https://github.com/kingcharleslzy-ai/dsh-purge/pull/634) 用隔离宿主验证空闲及会话内启停。社区用户使用 1.9.4 在 [macOS arm64](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633#issuecomment-8142210051) 和 [Windows x64 stable](https://github.com/kingcharleslzy-ai/dsh-purge/pull/661) 的真实桌面配置上完成应用、完全退出及重开，均从解包目录加载并显示 61/61。Windows 用户从已安装的 1.9.4 调用应用流程，旧面板进程仍为 1.7.33，重开后核实加载。未做真实模型对照或探针测试。 |
 | 0.4.0-alpha.1 | `compatible` | 1.8.24 起支持。官方 develop 渠道 macOS arm64 和 Windows x64 隔离副本验证签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。Web 验证设置重载及预设隔离。[验收范围 #596](https://github.com/kingcharleslzy-ai/dsh-purge/pull/596) |
 | 0.3.0-rc.5 | `compatible` | 1.8.23 起支持。官方 stable macOS arm64 和 Windows x64 在隔离副本中核对 3 个签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。另验收 Web 设置双向保存与重载。[验收范围 #589](https://github.com/kingcharleslzy-ai/dsh-purge/pull/589) |
 | 0.3.0-rc.4 | `compatible` | 1.8.13 起支持。macOS arm64 官方 stable/develop 签名包：按归档头、相对路径与签名后完整 SHA-256 核对 3 个原生模块，验证替换拒绝、解包、补丁应用、重复应用与还原（66 个文件）；Windows stable/develop 核对托管记录的签名、运行时提取/篡改拒绝与还原。npm rc.4 Web 回放 56/56，重复应用零改写，64 个文件原样还原。不推定后续版本兼容。 |
