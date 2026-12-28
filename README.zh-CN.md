@@ -282,7 +282,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 | 组件 | 值 |
 | --- | --- |
 | 插件 | `dsh-purge-community` 1.9.4 |
-| 已验证宿主 | DSH Desktop [0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
+| 已验证宿主 | DSH Desktop [0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
 | 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |
