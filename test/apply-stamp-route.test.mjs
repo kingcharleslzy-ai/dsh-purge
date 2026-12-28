@@ -37,7 +37,7 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     process.env.DSH_PROFILE = "desktop";
     process.env.PURGE_PROFILE_DIR = profile;
 
-    const reapply = await import("../lib/reapply.js?scope=1");
+    const reapply = await import("../lib/reapply.js?scope=657");
     const core = await import("../lib/core.js");
     const instance = await import("../lib/instance.js");
     const { runningVersion } = await import("../lib/update.js");
@@ -48,7 +48,7 @@ test("manual apply route renews stamps and retains pending restart", async (t) =
     fs.writeFileSync(stampPath, JSON.stringify({ version: "0.0.1", phase: "boot-verified", pid: 1 }));
 
     let writes = 0;
-    mock.module(new URL("../lib/reapply.js?scope=1", import.meta.url), { namedExports: {
+    mock.module(new URL("../lib/reapply.js?scope=657", import.meta.url), { namedExports: {
       ...reapply,
       applySelectedHost: async () => (writes++, { multi: { report: [], hosts: [] }, summary: { applied: 0, already: 1, failed: [] }, complete: true, hostWritten: true, scrubbed: [], errors: [] }),
     } });

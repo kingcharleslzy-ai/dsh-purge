@@ -392,6 +392,7 @@ export function PatchHealth({ state }) {
 export function Switch({
   on,
   busy,
+  disabled,
   label,
   desc,
   hintTitle,
@@ -421,7 +422,7 @@ export function Switch({
           role: "switch",
           "aria-checked": on ? "true" : "false",
           "aria-label": label,
-          disabled: busy,
+          disabled: busy || disabled,
           onClick: onToggle,
         },
         h("span", { className: "dshpp-knob" }),
@@ -454,6 +455,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
         setFlags({
           contextManagement: d.contextManagement === true,
           offStartRetry: d.offStartRetry === true,
+          offStartUnavailable: d.offStartUnavailable,
         });
       })
       .catch((error) => {
@@ -479,10 +481,8 @@ export function PatchGroupSwitches({ state, onSaved }) {
     })
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
-        const saved = {
-          contextManagement: d.contextManagement === true,
-          offStartRetry: d.offStartRetry === true,
-        };
+        if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
+        const saved = { ...flags, [key]: d[key] };
         setFlags(saved);
         if (key === "contextManagement") {
           setNote({ kind: "ok", text: t("sw.saved") });
@@ -492,7 +492,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
             kind: "ok",
             text: saved.offStartRetry
               ? t("tolerance.offStartOn")
-              : t("tolerance.offStartOff"),
+              : t("tolerance.offStartOff", { effort: d.thinkingEffort || "—" }),
           });
         }
       })
@@ -514,10 +514,15 @@ export function PatchGroupSwitches({ state, onSaved }) {
           on: offStartOn,
           busy: busy === "offStartRetry",
           label: t("tolerance.offStart"),
-          desc: t("tolerance.offStartDesc"),
+          disabled: !!flags.offStartUnavailable,
+          desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
           hintTitle: t("tolerance.offStart"),
           hint: t("tolerance.offStartHint"),
-          chip: offStartOn ? t("maint.enabled") : t("maint.disabled"),
+          chip: flags.offStartUnavailable
+            ? t("tolerance.unavailable")
+            : offStartOn
+              ? t("maint.enabled")
+              : t("maint.disabled"),
           effect: t("tolerance.newSessions"),
           onToggle: () => toggle("offStartRetry"),
         }),

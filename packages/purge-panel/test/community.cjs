@@ -358,10 +358,20 @@ win.confirm = () => true;
     toleranceSwitch("Off 起步 + retry").props["aria-checked"],
     "true",
   );
+  responses["/dsh-purge/boost"] = { ok: true, contextManagement: true };
+  await toggleTolerance("上下文管理");
+  assert.deepEqual(writes.at(-1), {
+    path: "/dsh-purge/boost",
+    body: { contextManagement: true },
+  });
+  assert.equal(
+    toleranceSwitch("Off 起步 + retry").props["aria-checked"],
+    "true",
+  );
   responses["/dsh-purge/boost"] = {
-    ...boost,
+    ok: true,
     offStartRetry: false,
-    thinkingEffort: "max",
+    thinkingEffort: "low",
     refusalRetry: true,
     refusalRetryEffort: "",
   };
@@ -374,15 +384,7 @@ win.confirm = () => true;
     toleranceSwitch("Off 起步 + retry").props["aria-checked"],
     "false",
   );
-  responses["/dsh-purge/boost"] = {
-    ...boost,
-    contextManagement: true,
-  };
-  await toggleTolerance("上下文管理");
-  assert.deepEqual(writes.at(-1), {
-    path: "/dsh-purge/boost",
-    body: { contextManagement: true },
-  });
+  assert(JSON.stringify(tree.toJSON()).includes("新会话默认档位为 low"));
   assert.equal(toleranceSwitch("上下文管理").props["aria-checked"], "true");
   responses["/dsh-purge/boost"] = {
     ...boost,
