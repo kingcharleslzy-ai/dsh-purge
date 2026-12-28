@@ -50,7 +50,6 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
   };
   const [boost, setBoost] = useState(null);
   const [rescue, setRescue] = useState(null);
-  const [thinkingOff, setThinkingOff] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const patchStates = JSON.stringify(status?.patch_status);
@@ -65,7 +64,6 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
       .then((r) => {
         setBoost(!!r.enabled);
         setRescue(r.refusalRetryEffort === "off");
-        setThinkingOff(r.thinkingEffort === "off");
       })
       .catch((e) => {
         setBoost(null);
@@ -98,30 +96,19 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
       setBusy(false);
     }
   }
-  async function switchSetting(field) {
+  async function switchRescue() {
     try {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          [field]: !(field === "rescue" ? rescue : thinkingOff),
-        }),
+        body: JSON.stringify({ rescue: !rescue }),
       });
-      if (field === "rescue") {
-        setRescue(r.refusalRetryEffort === "off");
-        setNotice(
-          r.refusalRetryEffort === "off"
-            ? t("maint.rescueOn")
-            : t("maint.rescueOff"),
-        );
-      } else {
-        setThinkingOff(r.thinkingEffort === "off");
-        setNotice(
-          r.thinkingEffort === "off"
-            ? t("maint.defaultOff")
-            : t("maint.defaultMax"),
-        );
-      }
+      setRescue(r.refusalRetryEffort === "off");
+      setNotice(
+        r.refusalRetryEffort === "off"
+          ? t("maint.rescueOn")
+          : t("maint.rescueOff"),
+      );
     } catch (e) {
       setNotice(e.message);
     }
@@ -367,8 +354,8 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
       h(
         "span",
         { className: "dshpp-line-main" },
-        t("maint.plain"),
-        h(HelpTip, { title: t("maint.plain") }, t("maint.plainHint")),
+        t("maint.plainLegacy"),
+        h(HelpTip, { title: t("maint.plainLegacy") }, t("maint.plainHint")),
         h(
           "b",
           null,
@@ -384,37 +371,9 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
         {
           tiny: true,
           disabled: rescue === null,
-          onClick: () => switchSetting("rescue"),
+          onClick: () => switchRescue(),
         },
         rescue ? t("maint.off") : t("maint.on"),
-      ),
-    ),
-    h(
-      "div",
-      { className: "dshpp-line" },
-      h(
-        "span",
-        { className: "dshpp-line-main" },
-        t("maint.default"),
-        h(HelpTip, { title: t("maint.default") }, t("maint.defaultHint")),
-        h(
-          "b",
-          null,
-          thinkingOff === null
-            ? "…"
-            : thinkingOff
-              ? t("maint.newOff")
-              : t("maint.newMax"),
-        ),
-      ),
-      h(
-        Btn,
-        {
-          tiny: true,
-          disabled: thinkingOff === null,
-          onClick: () => switchSetting("thinkingOff"),
-        },
-        thinkingOff ? t("maint.off") : t("maint.on"),
       ),
     ),
     evidence

@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { createCompactionGuard } from "../lib/compaction-guard.js";
-import { readTuning } from "../lib/tuning.js";
+import { readTuning, writeTuning } from "../lib/tuning.js";
 
 const BIND = "192.168.1.50";
 const CANARY = "CANARY_ROUTE_PRIVATE_9f8e7d6c";
@@ -273,4 +273,89 @@ test("route reset, mode switch and boost integration reject retired settings", a
   assert.equal(badOp.code, 400);
   const badMethod = await call(route, { method: "DELETE" });
   assert.equal(badMethod.code, 405);
+});
+
+test("off-start retry sets new sessions Off, enables retry, and clears the legacy rescue override", async (t) => {
+  const { call, home } = await bootRoutes(t);
+  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
+  fs.mkdirSync(path.dirname(profile), { recursive: true });
+  fs.writeFileSync(
+    profile,
+    [
+      "- id: agent-default-model",
+      "  config:",
+      "    provider: deepseek-account",
+      "    model: deepseek-flash",
+      "    reasoningEffort: max",
+      "",
+    ].join("\n"),
+  );
+  writeTuning(
+    { refusalRetry: false, refusalRetryEffort: "off" },
+    home,
+  );
+
+  const before = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(before.ok, true);
+  assert.equal(before.thinkingEffort, "max");
+  assert.equal(before.refusalRetry, false);
+  assert.equal(before.refusalRetryEffort, "off");
+  assert.equal(before.offStartRetry, false);
+
+  const enabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: true },
+  });
+  assert.equal(enabled.code, 200);
+  assert.deepEqual(
+    {
+      ok: JSON.parse(enabled.body).ok,
+      offStartRetry: JSON.parse(enabled.body).offStartRetry,
+      thinkingEffort: JSON.parse(enabled.body).thinkingEffort,
+      refusalRetry: JSON.parse(enabled.body).refusalRetry,
+      refusalRetryEffort: JSON.parse(enabled.body).refusalRetryEffort,
+      effective: JSON.parse(enabled.body).effective,
+    },
+    {
+      ok: true,
+      offStartRetry: true,
+      thinkingEffort: "off",
+      refusalRetry: true,
+      refusalRetryEffort: "",
+      effective: "new-conversations",
+    },
+  );
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
+  assert.deepEqual(
+    {
+      refusalRetry: readTuning(home).refusalRetry,
+      refusalRetryEffort: readTuning(home).refusalRetryEffort,
+    },
+    { refusalRetry: true, refusalRetryEffort: "" },
+  );
+  assert.equal(
+    JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry,
+    true,
+  );
+
+  const disabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: false },
+  });
+  assert.equal(disabled.code, 200);
+  assert.equal(JSON.parse(disabled.body).offStartRetry, false);
+  assert.equal(JSON.parse(disabled.body).thinkingEffort, "max");
+  assert.equal(JSON.parse(disabled.body).refusalRetry, true);
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: max/);
+  assert.equal(readTuning(home).refusalRetry, true);
+  assert.equal(readTuning(home).refusalRetryEffort, "");
+
+  // The legacy retry-only rescue still works independently in the advanced section.
+  const legacy = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { rescue: true },
+  });
+  assert.equal(legacy.code, 200);
+  assert.equal(JSON.parse(legacy.body).refusalRetryEffort, "off");
+  assert.equal(readTuning(home).refusalRetryEffort, "off");
 });

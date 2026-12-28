@@ -360,6 +360,7 @@ export function Switch({
   hintTitle,
   hint,
   chip,
+  effect,
   onToggle,
 }) {
   const t = useT();
@@ -394,6 +395,9 @@ export function Switch({
       "div",
       { className: "dshpp-sw-f" },
       h("span", { className: "dshpp-chip" + (on ? " is-on" : "") }, chip),
+      effect
+        ? h("span", { className: "dshpp-chip dshpp-chip-effect" }, effect)
+        : null,
       busy ? h("span", { className: "dshpp-chip" }, t("sw.saving")) : null,
     ),
   );
@@ -412,6 +416,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
         if (!d?.ok) throw Error(d?.error || t("page.contextError"));
         setFlags({
           contextManagement: d.contextManagement === true,
+          offStartRetry: d.offStartRetry === true,
         });
       })
       .catch((error) => {
@@ -437,11 +442,22 @@ export function PatchGroupSwitches({ state, onSaved }) {
     })
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
-        setFlags({
+        const saved = {
           contextManagement: d.contextManagement === true,
-        });
-        setNote({ kind: "ok", text: t("sw.saved") });
-        if (typeof onSaved === "function") onSaved();
+          offStartRetry: d.offStartRetry === true,
+        };
+        setFlags(saved);
+        if (key === "contextManagement") {
+          setNote({ kind: "ok", text: t("sw.saved") });
+          if (typeof onSaved === "function") onSaved();
+        } else {
+          setNote({
+            kind: "ok",
+            text: saved.offStartRetry
+              ? t("tolerance.offStartOn")
+              : t("tolerance.offStartOff"),
+          });
+        }
       })
       .catch((e) =>
         setNote({ kind: "error", text: t("sw.fail", { error: String(e) }) }),
@@ -449,12 +465,25 @@ export function PatchGroupSwitches({ state, onSaved }) {
       .then(() => setBusy(""));
   };
   const ctxOn = flags ? flags.contextManagement : false;
+  const offStartOn = flags ? flags.offStartRetry : false;
   return h(
     "div",
     null,
     h(
       "div",
       { className: "dshpp-switches" },
+      flags &&
+        h(Switch, {
+          on: offStartOn,
+          busy: busy === "offStartRetry",
+          label: t("tolerance.offStart"),
+          desc: t("tolerance.offStartDesc"),
+          hintTitle: t("tolerance.offStart"),
+          hint: t("tolerance.offStartHint"),
+          chip: offStartOn ? t("maint.enabled") : t("maint.disabled"),
+          effect: t("tolerance.newSessions"),
+          onToggle: () => toggle("offStartRetry"),
+        }),
       flags &&
         h(Switch, {
           on: ctxOn,
@@ -479,6 +508,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
                         t("health.verdict.issues", { n: contextCounts.issues })
                       : "")
                 : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
+          effect: t("tolerance.applyRestart"),
           onToggle: () => toggle("contextManagement"),
         }),
     ),
@@ -493,7 +523,6 @@ export function PatchGroupSwitches({ state, onSaved }) {
           note.text,
         )
       : null,
-    h("p", { className: "dshpp-sw-hint" }, t("sw.applyHint")),
   );
 }
 

@@ -380,6 +380,9 @@ const panelZh = {
   "maint.off": "关闭",
   "maint.on": "开启",
   "maint.plain": "拒答 Off 纯文本救援",
+  "maint.plainLegacy": "旧版：拒答 Off 纯文本救援",
+  "maint.plainDesc":
+    "首次请求正常思考；仅拒答后的重试改用 Off、无工具、纯文本。",
   "maint.plainHint":
     "可选兜底，默认关闭。首次请求仍按 Max/High 正常思考；只有模型拒答后的重试改用 Off，并移除工具，只接收纯文本正文。已有工具历史的请求不改档。",
   "maint.default": "新会话默认关闭思考",
@@ -691,6 +694,20 @@ export const zh = {
   "sw.saved": "已保存，点「应用」写入宿主",
   "sw.fail": "保存失败：{error}",
   "sw.applyHint": "开关只改插件设置。点「应用」写入宿主，再按提示重启。",
+  "tolerance.title": "会话容错",
+  "tolerance.subtitle":
+    "处理拒答重试与长上下文异常；部分模式会改变新会话推理档。",
+  "tolerance.offStart": "Off 起步 + retry",
+  "tolerance.offStartDesc":
+    "新建会话默认使用 Off，并同时开启全局拒答重试；已有会话推理档不变。",
+  "tolerance.offStartHint":
+    "开启后，之后新建的桌面会话默认推理档设为 Off，同时开启全局拒答重试并清空旧的仅重试 Off 覆盖；已有会话推理档不变。关闭后之后的新会话恢复 Max，不会自动关闭 retry。该模式会降低新会话的推理档，可能影响复杂任务质量。",
+  "tolerance.offStartOn": "已开启：之后的新会话从 Off 起步，retry 同时开启",
+  "tolerance.offStartOff": "已关闭：之后的新会话恢复 Max，retry 不自动关闭",
+  "tolerance.newSessions": "新会话生效",
+  "tolerance.nextTurn": "下一回合生效",
+  "tolerance.applyRestart": "需「应用」+ 重启",
+  "tolerance.immediate": "立即生效",
   "steps.title": "写入流程",
   "steps.1.t": "点「应用」",
   "steps.1.d": "把开关对应的补丁写进宿主文件，写前自动备份。",
@@ -1441,6 +1458,9 @@ const panelEn = {
   "maint.off": "Turn off",
   "maint.on": "Turn on",
   "maint.plain": "Plain text fallback after refusal",
+  "maint.plainLegacy": "Legacy: plain text fallback after refusal",
+  "maint.plainDesc":
+    "Initial requests think normally; only retries after refusal use Off, no tools, and plain text.",
   "maint.plainHint":
     "Optional and off by default. Initial requests retain their reasoning level. Only retries after refusal use plain text without tools or thinking. Requests with existing tool history keep their settings.",
   "maint.default": "Disable thinking for new sessions",
@@ -1783,6 +1803,21 @@ export const en = {
   "sw.fail": "Save failed: {error}",
   "sw.applyHint":
     "The switch only changes the plugin setting. Press Apply above and restart to reach the host.",
+  "tolerance.title": "Session tolerance",
+  "tolerance.subtitle":
+    "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
+  "tolerance.offStart": "Off start + retry",
+  "tolerance.offStartDesc":
+    "New sessions default to Off and enable global refusal retry. Existing sessions keep their reasoning level.",
+  "tolerance.offStartHint":
+    "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. When disabled, new sessions return to Max without turning retry off. This lowers reasoning for new sessions and may affect complex tasks.",
+  "tolerance.offStartOn": "Enabled: new sessions start at Off with retry on",
+  "tolerance.offStartOff":
+    "Disabled: new sessions return to Max; retry is not turned off",
+  "tolerance.newSessions": "New sessions",
+  "tolerance.nextTurn": "Takes effect next turn",
+  "tolerance.applyRestart": "Apply + restart required",
+  "tolerance.immediate": "Takes effect immediately",
   "steps.title": "Write flow",
   "steps.1.t": "Press Apply",
   "steps.1.d":
