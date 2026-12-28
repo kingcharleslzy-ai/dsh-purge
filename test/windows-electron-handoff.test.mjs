@@ -25,17 +25,12 @@ test('real Windows Electron: helper executes and survives its launcher exiting',
   const holder = spawn(exe, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
   const launcher = path.join(root, 'launcher.mjs');
   fs.writeFileSync(launcher, `
-    import {setTimeout as wait} from 'node:timers/promises';
-    import {scheduleWindowsAsarHandoff,readWindowsAsarHandoff} from ${JSON.stringify(new URL('../lib/windows-asar-handoff.js', import.meta.url).href)};
+    import {scheduleWindowsAsarHandoff,confirmWindowsAsarHandoff} from ${JSON.stringify(new URL('../lib/windows-asar-handoff.js', import.meta.url).href)};
     if(!process.versions.electron) throw Error('actual Electron required');
     const asar=${JSON.stringify(asar)};
-    scheduleWindowsAsarHandoff({exe:${JSON.stringify(exe)},asar});
-    for(let i=0;i<100;i++){
-      await wait(100);
-      const s=readWindowsAsarHandoff(asar);
-      if(s?.phase==='waiting_for_quit') { console.log(JSON.stringify({electron:process.versions.electron,phase:s.phase})); break; }
-      if(s?.phase==='failed'||i===99) throw Error(JSON.stringify(s));
-    }
+    const launch=scheduleWindowsAsarHandoff({exe:${JSON.stringify(exe)},asar});
+    const {handoff}=await confirmWindowsAsarHandoff({asar},launch);
+    console.log(JSON.stringify({electron:process.versions.electron,phase:handoff.phase}));
   `);
   let helperPid;
   try {

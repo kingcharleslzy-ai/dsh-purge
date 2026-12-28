@@ -10119,6 +10119,8 @@ var zh = {
   "health.legacy.pending": "\u65E7\u7248\u6743\u9650\u6539\u52A8\u5F85\u6062\u590D",
   "health.legacy.unmatched": "\u65E7\u7248\u6743\u9650\u6539\u52A8\u65E0\u6CD5\u6838\u5B9E",
   "evidence.unknown": "\u65E0\u6CD5\u6838\u5B9E",
+  "evidence.sealed": "\u5F85\u89E3\u5305",
+  "evidence.sealedHint": "\u5BBF\u4E3B\u6587\u4EF6\u4ECD\u5728\u5B98\u65B9\u5F52\u6863\u4E2D\u3002\u70B9\u300C\u5E94\u7528\u300D\u89E3\u5305\u5E76\u91CD\u65B0\u6838\u5BF9\u8865\u4E01\u3002\u8BF7\u7B49\u52A9\u624B\u786E\u8BA4\u5C31\u7EEA\u540E\u518D\u5B8C\u6574\u9000\u51FA DSH\u3002",
   "health.verdict.ok": "\u78C1\u76D8\u5199\u5165\u5DF2\u5B8C\u6210\uFF0C\u52A0\u8F7D\u72B6\u6001\u89C1\u4E0A\u65B9",
   "groups.unreadable": "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8865\u4E01\u660E\u7EC6\u6682\u4E0D\u53EF\u7528\uFF1B\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002",
   "filter.all": "\u5168\u90E8",
@@ -11032,6 +11034,8 @@ var en = {
   "health.legacy.pending": "Legacy permission restoration pending",
   "health.legacy.unmatched": "Legacy permission changes could not be verified",
   "evidence.unknown": "Cannot verify",
+  "evidence.sealed": "Awaiting extraction",
+  "evidence.sealedHint": "Host files are still in the official archive. Select Apply to unpack and check the patches. Wait for the helper to confirm readiness before quitting DSH.",
   "health.verdict.ok": "Written to disk. Check the loading status above.",
   "groups.unreadable": "Read failed; patch detail is unavailable. Refresh to retry.",
   "filter.all": "All",
@@ -11766,6 +11770,10 @@ function patchGroupOf(id) {
   if (CONTEXT_SET.has(n)) return "context";
   return "normal";
 }
+function archiveOnly(state) {
+  const layout = state?.host_layout;
+  return state?.asar_still_sealed === true && state.compatibility?.sealed_host === true && state.compatibility.runtime_supported === true && layout?.state === "archive_entry" && layout.process?.matches_target === true && layout.disk?.archive_exists === true && layout.disk.unpacked_exists === false && !layout.errors?.length && !state.runtime_issue;
+}
 function patchEvidence(state) {
   const empty = { kind: "unknown", rows: [], groups: [] };
   if (!state?.ai_base || state.ok === false) return empty;
@@ -11778,7 +11786,13 @@ function patchEvidence(state) {
     status: st,
     name: state.patch_names?.[id]
   })) : [];
-  if (source.length && source.every((p) => validId(p?.id)) && new Set(source.map((p) => Number(p.id))).size === source.length)
+  if (source.length && source.every((p) => validId(p?.id)) && new Set(source.map((p) => Number(p.id))).size === source.length) {
+    if (archiveOnly(state) && source.some((p) => p.status === "missing_file") && source.every(
+      (p) => p.status === "missing_file" && Number(p.id) !== 71 && Array.isArray(state.patch_files?.[p.id]) && state.patch_files[p.id].length === 0 || ["inactive", "pending", "applied"].includes(
+        patchStateCategory(p, p.status)
+      )
+    ))
+      return { ...empty, kind: "sealed" };
     return {
       kind: "detail",
       groups: [],
@@ -11791,6 +11805,7 @@ function patchEvidence(state) {
         settleWhenAbsent: p.settleWhenAbsent === true
       }))
     };
+  }
   const groups = Array.isArray(state.patches) ? state.patches.filter(
     (p) => p && typeof p === "object" && !Array.isArray(p)
   ) : [];
@@ -11864,6 +11879,8 @@ function statusConclusion(state, counts) {
     state.asar_handoff?.phase
   ))
     return "working";
+  if (archiveOnly(state) && !state.runtime_only && state.enabled !== false)
+    return "sealed";
   const runtime = state.runtime_evidence?.host_patches?.state;
   if (state.preset_restart_required || state.boot_full_quit || state.versions?.restart_required || ["ready", "waiting_for_quit"].includes(state.asar_handoff?.phase) || !state.runtime_only && runtime === "pending_reload")
     return "restart";
@@ -11897,6 +11914,8 @@ function PatchHealth({ state }) {
   const t = useT();
   if (!state || !state.ai_base) return null;
   const evidence = patchEvidence(state);
+  if (evidence.kind === "sealed")
+    return h("p", { role: "status" }, t("evidence.sealedHint"));
   if (evidence.kind !== "detail")
     return h("p", { role: "status" }, t("evidence." + evidence.kind));
   const counts = patchGroupCounts(evidence.rows);
@@ -12120,8 +12139,8 @@ function PatchGroups({ state, focusIssues = false }) {
   const located = !!state.ai_base;
   if (!located) return null;
   const { kind, rows: allRows, groups } = patchEvidence(state);
-  if (kind === "unknown")
-    return h("p", { role: "status" }, t("evidence.unknown"));
+  if (kind === "unknown" || kind === "sealed")
+    return h("p", { role: "status" }, t("evidence." + kind));
   if (kind === "summary")
     return h(
       "ul",

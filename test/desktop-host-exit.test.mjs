@@ -41,6 +41,10 @@ test("#382 migrates both old handler variants and is idempotent", () => {
     assert.equal(applyReplacementsToText(old, patch).text, fixed.text);
   }
   assert.deepEqual(applyReplacementsToText(fixed.text, patch), { text: fixed.text, changed: false });
+  const oldDesktop = official.replace("else if (message.type", "if (message.type");
+  const guarded = applyReplacementsToText(oldDesktop, patch);
+  assert.equal(guarded.text, fixed.text.replace("else if (message.type", "if (message.type"));
+  assert.equal(applyReplacementsToText(guarded.text, patch).changed, false);
   const changedUpstream = oldBoth.replace("return; }", "return void 0; }");
   for (const input of [changedUpstream, oldBoth.replace("url: message.url", "url: message.endpoint"), oldBoth + "\n" + old83]) {
     const result = applyReplacementsToText(input, patch);

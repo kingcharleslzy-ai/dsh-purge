@@ -65,16 +65,29 @@ if ($Mode -eq 'candidate') {
     $baseline = Join-Path $root 'baseline.tgz'
     curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.17/dsh-purge-community-1.8.17.tgz
     if ($LASTEXITCODE) { throw 'Historical plugin download failed' }
-    $builds = node --input-type=module -e "import {windowsRuntimes} from './lib/windows-runtime-releases.mjs'; console.log(JSON.stringify(Object.fromEntries(windowsRuntimes)))" | ConvertFrom-Json
-    if ($LASTEXITCODE) { throw 'Missing official build information' }
+    # Keep the legacy install and #657 upgrade origin. Follow the newest pinned
+    # stable desktop, never a moving network URL or a preview installer.
+    $plan = node --input-type=module -e @'
+import {windowsRuntimes} from "./lib/windows-runtime-releases.mjs";
+import {versionIsNewer} from "./lib/update-state.js";
+const start = "0.3.0-rc.2";
+let latest = start;
+for (const [v, build] of windowsRuntimes) {
+  if (build.channel === "stable/" && versionIsNewer(v,latest)) latest = v;
+}
+if (latest === start) throw Error("No pinned Desktop upgrade target");
+const steps = {before:"0.2.2-rc.5", upgrade:start, after:latest};
+console.log(JSON.stringify(Object.entries(steps).map(([step,version])=>({step,version,...windowsRuntimes.get(version)}))));
+'@ | ConvertFrom-Json
+    if ($LASTEXITCODE -or $plan.Count -ne 3) { throw 'Missing official build information' }
     $env:TEMP = $env:TMP = $env:RUNNER_TEMP
-    foreach ($step in 'before','after') {
-        $release = if ($step -eq 'before') { '0.2.2-rc.5' } else { '0.3.0-rc.4' }
+    foreach ($build in $plan) {
+        $step = $build.step
+        $release = $build.version
         $flags = if ($step -eq 'before') { '' } else { '--updated ' }
-        $build = $builds.$release
         $hashes = @($build.installer) + @($build.alternateInstallers | ForEach-Object { $_.installer })
         Install-Signed $release $build.channel $hashes $flags
-        node test/fixtures/windows-lifecycle.mjs $step $root $pkg
+        node test/fixtures/windows-lifecycle.mjs $step $root $pkg $release
         if ($LASTEXITCODE) { throw "Desktop lifecycle failed on $release" }
     }
     return
