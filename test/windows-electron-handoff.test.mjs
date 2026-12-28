@@ -25,12 +25,12 @@ test('real Windows Electron: helper executes and survives its launcher exiting',
   const holder = spawn(exe, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
   const launcher = path.join(root, 'launcher.mjs');
   fs.writeFileSync(launcher, `
-    import {scheduleWindowsAsarHandoff,confirmWindowsAsarHandoff} from ${JSON.stringify(new URL('../lib/windows-asar-handoff.js', import.meta.url).href)};
+    import {scheduleWindowsAsarHandoff} from ${JSON.stringify(new URL('../lib/windows-asar-handoff.js', import.meta.url).href)};
     if(!process.versions.electron) throw Error('actual Electron required');
     const asar=${JSON.stringify(asar)};
     const launch=scheduleWindowsAsarHandoff({exe:${JSON.stringify(exe)},asar});
-    const {handoff}=await confirmWindowsAsarHandoff({asar},launch);
-    console.log(JSON.stringify({electron:process.versions.electron,phase:handoff.phase}));
+    // The caller returns immediately. No polling or sleeps in this process.
+    console.log(JSON.stringify({electron:process.versions.electron,phase:launch.handoff.phase}));
   `);
   let helperPid;
   try {
@@ -38,7 +38,8 @@ test('real Windows Electron: helper executes and survives its launcher exiting',
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', DSH_HOME: path.join(root, 'home') },
       encoding: 'utf8', timeout: 15000,
     });
-    assert.equal(JSON.parse(out.trim()).phase, 'waiting_for_quit');
+    assert.equal(JSON.parse(out.trim()).phase, 'starting');
+    assert.equal(readWindowsAsarHandoff(asar)?.phase, 'waiting_for_quit');
     helperPid = readWindowsAsarHandoff(asar).pid;
     await wait(1000);
     assert.doesNotThrow(() => process.kill(helperPid, 0), 'helper must outlive its Electron launcher');

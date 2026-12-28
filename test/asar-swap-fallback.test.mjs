@@ -294,8 +294,10 @@ test('#450/#657 only the current, acknowledged worker can confirm a handoff', as
     t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
     const state=f.asar+'.purge-handoff.json';
     const child=new EventEmitter();
-    child.unref=()=>{};
+    let released=false;
+    child.unref=()=>{released=true;};
     const request=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>child});
+    assert.equal(released,false,"a short-lived launcher still owns its job until acknowledgement");
     const {handoff}=request;
     const ack=confirmWindowsAsarHandoff({asar:f.asar},request);
     t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+handoff.token+'.ps1'),{force:true}));
@@ -317,6 +319,7 @@ test('#450/#657 only the current, acknowledged worker can confirm a handoff', as
       assert.equal(confirmed.handoff.phase,phase);
       assert.equal(confirmed.manualQuit,phase!=='complete');
     } else await assert.rejects(ack,/换包/);
+    assert.equal(released,true,"never await the swap itself");
     assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
   }
 });
