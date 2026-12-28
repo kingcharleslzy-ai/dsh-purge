@@ -683,12 +683,16 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
   const backup=file+".dshpurge.bak";
   const entry={options:{name:"dsh-purge-community"}};
   let saved={enabled:true,custom:"untouched"}, refuse=true, edits=0;
+  const profile=path.join(fx.home,"profiles/desktop/cordis.patch.yml");
+  const original="- id: agent-default-model\n  config: {provider: a, model: b, reasoningEffort: low} # keep\n";
+  write(profile,original);
   const {read,dispose}=await boot(fx,{config:{...saved},services:{
     loader:{entries:()=>[entry]},
     agentPresets:{list:()=>[{id:"Work"}]},
     configEditor:{edit:async (owner,edit)=>{
       assert.equal(owner,entry);
       assert.equal(fs.readFileSync(file,"utf8"),pattern);
+      assert.equal(fs.readFileSync(profile,"utf8"),original);
       edits++;
       if(refuse) throw Error("editor refused");
       saved=edit(saved);
@@ -696,6 +700,9 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
   }});
   try {
     const {base}=await read("presets");
+    await read("boost",{method:"POST",body:{offStartRetry:true}});
+    const before=fs.readFileSync(profile,"utf8");
+    assert.match(before,/reasoningEffort: "off"/);
     const body={presetMode:"allowlist",includePresets:["Work"],base,applyScope:true};
     const submit=(changes={},expected=409)=>read("presets",{method:"POST",expected,body:{...body,...changes}});
     assert.match((await submit({applyScope:false})).error,/刷新/);
@@ -709,9 +716,13 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
     write(file,replace);
     assert.match((await submit()).error,/editor refused/);
     assert.equal(fs.readFileSync(file,"utf8"),replace);
+    assert.equal(fs.readFileSync(profile,"utf8"),before);
+    assert.equal((await read("boost")).offStartRetry,true);
     assert.equal((await read("presets")).restart_required,false);
     refuse=false;
     const first=await submit({},200);
+    assert.equal(fs.readFileSync(profile,"utf8"),original);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(fx.home,"dsh-purge","tuning.json"))).offStartRestore,null);
     assert.equal(first.transition.restored,1);
     assert.equal(first.transition.restart_required,true);
     assert.equal((await read("presets")).restart_required,true);
