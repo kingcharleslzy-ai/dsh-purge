@@ -860,6 +860,59 @@
   white-space: nowrap;
   width: 52px;
 }
+.dshpp-tolerance {
+  margin-top: 16px;
+}
+.dshpp-tolerance-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dshpp-tolerance-head strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.dshpp-tolerance-head span {
+  color: var(--dshpp-mute);
+  font-size: 12.5px;
+}
+.dshpp-tolerance-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.dshpp-tolerance-grid > *,
+.dshpp-tolerance-pair,
+.dshpp-tolerance-pair > div {
+  min-width: 0;
+}
+.dshpp-tolerance-pair .dshpp-switches {
+  margin-top: 0;
+}
+.dshpp-tolerance-grid > .dshpp-cg-section {
+  margin-top: 0;
+}
+.dshpp-tolerance .dshpp-sw {
+  min-height: 136px;
+}
+@container purge-page (min-width: 740px) {
+  .dshpp-tolerance-grid.is-triple {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .dshpp-tolerance-grid.is-triple .dshpp-tolerance-pair .dshpp-switches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dshpp-tolerance-grid.is-triple:has(.dshpp-cg-section details[open]) {
+    display: block;
+  }
+  .dshpp-tolerance-grid.is-triple:has(.dshpp-cg-section details[open])
+    .dshpp-cg-section {
+    margin-top: 12px;
+  }
+}
 .dshpp-options > * {
   min-width: 0;
 }
@@ -989,6 +1042,10 @@
 .dshpp-chip.is-on {
   color: var(--dshpp-accent);
   border-color: currentColor;
+}
+.dshpp-chip-effect {
+  border-color: transparent;
+  background: var(--dshpp-bg-2);
 }
 .dshpp-track {
   position: relative;

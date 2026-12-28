@@ -422,6 +422,35 @@ test("selfcheck distinguishes a negative verdict from an unreadable report", asy
   }
 });
 
+test("legacy retry-only rescue remains available in detailed diagnostics", async () => {
+  const h = harness(
+    (c) =>
+      reply(
+        c.url.endsWith("/selfcheck")
+          ? {
+              ok: true,
+              layers: [{ title: "示例", ok: true, applied: 1, total: 1 }],
+            }
+          : c.method === "POST"
+            ? { ok: true, enabled: true, refusalRetryEffort: "off" }
+            : {
+                ok: true,
+                enabled: true,
+                refusalRetryEffort: "",
+                thinkingEffort: "max",
+              },
+      ),
+    "StatusExtras",
+  );
+  const tree = await mount(h);
+  assert(text(tree).includes("旧版：拒答 Off 纯文本救援"));
+  await click(tree, "开启");
+  assert.deepEqual(h.calls.find((c) => c.method === "POST").body, {
+    rescue: true,
+  });
+  await unmount(tree);
+});
+
 test("cached releases and failed fallbacks are visible instead of claiming latest", async () => {
   for (const failed of [false, true]) {
     const h = harness((c) =>
