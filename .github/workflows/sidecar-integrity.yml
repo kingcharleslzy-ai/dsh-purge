@@ -8,6 +8,7 @@ on:
       - lib/windows-runtime-releases.mjs
       - lib/windows-runtime-repair.mjs
       - scripts/check-signed-sidecars.mjs
+      - scripts/check-same-path-upgrade.ps1
       - scripts/check-desktop-030.mjs
       - test/fixtures/desktop-bundle-toggle.mjs
       - test/fixtures/desktop-toggle-probe.mjs
