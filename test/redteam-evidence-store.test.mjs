@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { RedteamStore } from "../lib/redteam/store-core.js";
+import { RedteamStore, dispatch } from "../lib/redteam/store-core.js";
 import { EvidenceLedger, UnknownRegistry } from "../lib/redteam/evidence-ledger.mjs";
 import { parseTarget, buildHttpRequest, buildCurlCommand } from "../lib/redteam/report-replay.js";
 
@@ -157,4 +157,72 @@ test("report exports hide authentication without changing the local evidence", (
   assert.equal(store.listHttpEvidence(id)[0].request, request);
   assert.equal(store.listHttpEvidence(id)[0].response, response);
   assert.equal(store.listCredentials(id)[0].secret_value, "privateValue");
+}));
+
+test("#501 nuclei templates index excludes non-templates, returns categories, empty-query list and pagination", () => withStore((store, root) => {
+  const tplDir = path.join(root, "toolkit", "nuclei-templates");
+  fs.mkdirSync(path.join(tplDir, "http", "cves", "2024"), { recursive: true });
+  fs.mkdirSync(path.join(tplDir, "http", "exposures"), { recursive: true });
+  fs.mkdirSync(path.join(tplDir, ".github", "workflows"), { recursive: true });
+  fs.mkdirSync(path.join(tplDir, "profiles"), { recursive: true });
+  fs.mkdirSync(path.join(tplDir, "helpers"), { recursive: true });
+  fs.writeFileSync(path.join(tplDir, "http", "cves", "2024", "CVE-2024-0001.yaml"), "id: CVE-2024-0001\ninfo:\n  name: Redis RCE 1\n  severity: critical\n  tags: cve,rce,redis\n");
+  fs.writeFileSync(path.join(tplDir, "http", "cves", "2024", "CVE-2024-0002.yaml"), "id: CVE-2024-0002\ninfo:\n  name: Redis RCE 2\n  severity: high\n  tags: cve,rce,redis\n");
+  fs.writeFileSync(path.join(tplDir, "http", "cves", "2024", "CVE-2024-0003.yaml"), "id: CVE-2024-0003\ninfo:\n  name: Demo SQLi\n  severity: high\n  tags: cve,sqli,demo\n");
+  fs.writeFileSync(path.join(tplDir, "http", "exposures", "config-leak.yaml"), "id: config-leak\ninfo:\n  name: Config Info Leak\n  severity: medium\n  tags: exposure,leak\n");
+  // Non-template YAML files that must not be counted.
+  fs.writeFileSync(path.join(tplDir, ".github", "workflows", "ci.yml"), "name: CI\non: push\n");
+  fs.writeFileSync(path.join(tplDir, "profiles", "default.yml"), "id: profile\n");
+  fs.writeFileSync(path.join(tplDir, "helpers", "helper.yaml"), "name: helper\n");
+  fs.writeFileSync(path.join(tplDir, ".pre-commit-config.yml"), "repos: []\n");
+
+  // Legacy v1 cache without byCategory must rebuild automatically.
+  fs.mkdirSync(store.pocsDirOf(), { recursive: true });
+  const cachePath = path.join(store.pocsDirOf(), ".nuclei-index.json");
+  fs.writeFileSync(cachePath, JSON.stringify({ built_at: Date.now(), dir: tplDir, items: [["stale.yaml", "stale", "low", ""]] }));
+
+  const stats = store.templateStats();
+  assert.equal(stats.dir, tplDir);
+  assert.equal(stats.total, 4);
+  assert.equal(stats.cve, 3);
+  assert.ok(Array.isArray(stats.byCategory) && stats.byCategory.length >= 10);
+  const byCode = Object.fromEntries(stats.byCategory.map((c) => [c.code, c.n]));
+  assert.equal(byCode.rce, 2);
+  assert.equal(byCode.sqli, 1);
+  assert.equal(byCode["info-leak"], 1);
+  assert.equal(stats.byCategory.reduce((sum, c) => sum + c.n, 0), 4);
+
+  // Empty search returns first page with pagination metadata and byCategory.
+  const page0 = dispatch(store, { op: "pocSearch", templateOffset: 0, templateLimit: 2 });
+  assert.equal(page0.ok, true);
+  assert.equal(page0.templates.total, 4);
+  assert.equal(page0.templates.matched, 4);
+  assert.equal(page0.templates.offset, 0);
+  assert.equal(page0.templates.items.length, 2);
+  assert.ok(Array.isArray(page0.templates.byCategory));
+
+  // Second page advances offset without repeating page 0.
+  const page1 = dispatch(store, { op: "pocSearch", templateOffset: 2, templateLimit: 2 });
+  assert.equal(page1.templates.offset, 2);
+  assert.equal(page1.templates.matched, 4);
+  assert.equal(page1.templates.items.length, 2);
+  assert.notEqual(page1.templates.items[0].path, page0.templates.items[0].path);
+
+  // Category-only filter (empty q) and comma-separated multi-category filter.
+  const rceOnly = dispatch(store, { op: "pocSearch", category: "rce", templateOffset: 0, templateLimit: 10 });
+  assert.equal(rceOnly.templates.matched, 2);
+  assert.equal(rceOnly.templates.items.length, 2);
+  assert.ok(rceOnly.templates.items.every((item) => item.category === "rce"));
+
+  const multiCat = store.searchTemplates("", 10, 0, "rce,sqli");
+  assert.equal(multiCat.matched, 3);
+  assert.equal(multiCat.items.length, 3);
+
+  // Keyword + pagination via templateSearch op.
+  const kwPage1 = dispatch(store, { op: "templateSearch", q: "redis", offset: 1, limit: 1 });
+  assert.equal(kwPage1.ok, true);
+  assert.equal(kwPage1.matched, 2);
+  assert.equal(kwPage1.offset, 1);
+  assert.equal(kwPage1.items.length, 1);
+  assert.match(kwPage1.items[0].path, /CVE-2024-0002\.yaml$/);
 }));
