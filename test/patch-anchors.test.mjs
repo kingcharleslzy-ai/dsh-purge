@@ -340,7 +340,7 @@ test("0.3 complete presentation retains only active Purge additions and required
   assert.deepEqual(data.contexts, [{required:true}]);
 });
 
-test("0.3 projection rebuilds a changed owned prompt without duplicating retries or altering ordinary sessions", () => {
+test("0.3 projection rebuilds a changed owned prompt without duplicating retries, preserving cache on non-Purge deltas", () => {
   const code = [
     "\t\tif (retry && !state.needsRebuild) return [];",
     "\t\tconst admission = assembleSystemAdmission(state, sections);",
@@ -349,20 +349,85 @@ test("0.3 projection rebuilds a changed owned prompt without duplicating retries
   ].join("\n");
   const patched = applyReplacementsToText(code, patch(55));
   assert.ok(patched.changed);
+  assert.equal(patchApplied(patched.text, patch(55)), true);
   assert.equal(applyReplacementsToText(patched.text, patch(55)).changed, false);
   const run = new Function("state", "sections", "retry", "assembleSystemAdmission", patched.text);
-  const ordinary = {name:"book", text:"Summarize."};
-  const custom = {name:"dsh-purge", text:"Write in French."};
-  const state = {sections:[ordinary, custom]};
+  const ordinary = {name:"book", order:100, text:"Summarize."};
+  const skill = {name:"skill-a", order:200, text:"Use tool A."};
+  const custom = {name:"dsh-purge", order:10, text:"Write in French."};
+  const state = {sections:[ordinary, custom], complete:false};
   const project = s => s.needsRebuild ? {kind:"rebuild",message:"replace"} : {kind:"append",messages:["delta"]};
   const unchanged = s => s.needsRebuild ? project(s) : {kind:"append",messages:[]};
+  // Retry and unchanged turns stay silent.
   assert.deepEqual(run(state, state.sections, true, project), []);
   assert.deepEqual(run(state, state.sections, false, unchanged), []);
+  // Owned section withdrawn/retired, text edited, order changed, or added triggers head rebuild.
   assert.deepEqual(run(state, [ordinary], false, unchanged), ["replace"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, kind:"retired"}], false, unchanged), ["replace"]);
   assert.deepEqual(run(state, [ordinary, {...custom, text:"New."}], false, project), ["replace"]);
-  assert.deepEqual(run({sections:[ordinary]}, [ordinary], false, project), ["delta"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, order:999}], false, project), ["replace"]);
+  assert.deepEqual(run({sections:[ordinary], complete:false}, [ordinary, custom], false, project), ["replace"]);
+  // Non-Purge section added or edited while dsh-purge is unchanged stays on native append delta (preserves KV cache).
+  assert.deepEqual(run(state, [ordinary, skill, custom], false, project), ["delta"]);
+  assert.deepEqual(run(state, [{...ordinary, text:"Updated."}, custom], false, project), ["delta"]);
+  // Complete mode transition or complete-mode update with Purge active still rebuilds head.
+  assert.deepEqual(run(state, [{...ordinary, complete:true}, custom], false, project), ["replace"]);
+  assert.deepEqual(run({...state, complete:true}, [{...ordinary, text:"Updated.", complete:true}, custom], false, project), ["replace"]);
+  // Ordinary sessions without Purge and explicit needsRebuild keep native behavior.
+  assert.deepEqual(run({sections:[ordinary], complete:false}, [ordinary], false, project), ["delta"]);
   assert.deepEqual(run({...state, needsRebuild:true}, state.sections, true, project), ["replace"]);
   assert.equal(state.needsRebuild, undefined);
+
+  // Hosts already patched by pre-1.9.8 #55 are detected via forbid and upgraded in place.
+  const legacy55 = [
+    "\t\tif (retry && !state.needsRebuild) return [];",
+    "\t\tlet admission = assembleSystemAdmission(state, sections);",
+    "\t\tconst ownsSection = s => /^dsh-purge(?:$|[-:])/u.test(s.name) && s.text?.trim();",
+    "\t\tif (admission.kind === \"append\" && state.sections.length && (state.sections.some(ownsSection) || sections.some(ownsSection)) &&",
+    "\t\t\t(admission.messages.length || state.sections.some(s => ownsSection(s) && !sections.some(next => next.name === s.name && ownsSection(next))))) {",
+    "\t\t\tadmission = assembleSystemAdmission({ ...state, needsRebuild: true }, sections); // [dsh-purge] system prompt replaces the first node",
+    "\t\t}",
+    "\t\tif (admission.kind === \"append\") return admission.messages;",
+    "        return [admission.message];",
+  ].join("\n");
+  assert.equal(patchApplied(legacy55, patch(55)), false);
+  const upgraded = applyReplacementsToText(legacy55, patch(55));
+  assert.equal(upgraded.changed, true);
+  assert.equal(upgraded.text, patched.text);
+  assert.equal(patchApplied(upgraded.text, patch(55)), true);
+  assert.equal(applyReplacementsToText(upgraded.text, patch(55)).changed, false);
+});
+
+test("#388 applyPatches creates before-host-patches snapshot on real write and skips it on no-op re-apply", async (t) => {
+  const { applyPatches } = await import("../lib/core.js");
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "purge-lazy-snap-"));
+  const home = path.join(root, "home");
+  const base = path.join(root, "host", "@deepseek-ai");
+  const profile = path.join(home, "profiles", "web");
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, "package.json"), "{}");
+  const target = path.join(base, "dsh-skill-badge", "lib", "index.js");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const stock = 'Add the official “powered by dsh” badge to documents, pull requests, merge requests, and other content produced with DeepSeek Harness.';
+  fs.writeFileSync(target, stock);
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const backupDir = path.join(home, "dsh-purge-community", "backups");
+  const listBackups = () => (fs.existsSync(backupDir) ? fs.readdirSync(backupDir).filter((n) => !n.startsWith(".")) : []);
+
+  const first = await applyPatches(base, [patch(94)], { surface: "web" });
+  assert.equal(first[0].status, "applied");
+  const afterFirst = listBackups();
+  assert.equal(afterFirst.length, 1, "first real write must create a before-host-patches snapshot");
+
+  const second = await applyPatches(base, [patch(94)], { surface: "web" });
+  assert.equal(second[0].status, "already");
+  assert.deepEqual(listBackups(), afterFirst, "no-op re-apply must not create a redundant snapshot");
 });
 
 test('#452 partial update of a nested npm pair is recoverable, incompatible pairs are not written', async t => {
