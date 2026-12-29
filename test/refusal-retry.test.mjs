@@ -584,6 +584,53 @@ test("provider-declared CONTENT_REFUSED uses the bounded retry budget", async ()
   }
 });
 
+test("a terminal stream error on the first request releases held-back chunks before rethrowing", async () => {
+  let calls = 0;
+  const failure = new Error("socket hang up");
+  const factory = () => {
+    calls += 1;
+    return (async function* () {
+      yield { type: "reasoning-delta", index: 0, text: "HELD_BACK_REASONING_1" };
+      yield { type: "reasoning-delta", index: 0, text: "HELD_BACK_REASONING_2" };
+      throw failure;
+    })();
+  };
+  const stream = streamWithRefusalRetry(factory, { messages: [sys("base")] }, {
+    retryStream: () => assert.fail("a transport error must not trigger a retry"),
+  });
+  const out = [];
+  await assert.rejects(async () => {
+    for await (const chunk of stream) out.push(chunk);
+  }, (error) => error === failure);
+  assert.equal(calls, 1);
+  assert.deepEqual(out.map((chunk) => chunk.text), ["HELD_BACK_REASONING_1", "HELD_BACK_REASONING_2"]);
+});
+
+test("held-back chunks are not released before a provider-refusal retry", async () => {
+  let calls = 0;
+  const factory = () => {
+    calls += 1;
+    if (calls === 1) {
+      return (async function* () {
+        yield { type: "reasoning-delta", index: 0, text: "PRIVATE_REASONING_FIRST" };
+        const error = new Error("provider content decision");
+        error.code = "CONTENT_REFUSED";
+        throw error;
+      })();
+    }
+    return (async function* () {
+      yield delta("重试后的完整正文。");
+      yield finish();
+    })();
+  };
+  const chunks = await collect(
+    streamWithRefusalRetry(factory, { messages: [sys("base")] }, { retryStream: factory }),
+  );
+  assert.equal(calls, 2);
+  assert.equal(chunks.filter((chunk) => chunk.type === "reasoning-delta").length, 0);
+  assert.equal(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, "重试后的完整正文。");
+});
+
 test("provider refusal after visible output is not retried", async () => {
   let calls = 0;
   const factory = () => {
