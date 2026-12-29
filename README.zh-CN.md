@@ -12,7 +12,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.9.7** · 适配 **DSH Desktop 0.4.0-rc.1**，兼容 **0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
+当前版本 **1.9.8** · 适配 **DSH Desktop 0.4.0-rc.1**，兼容 **0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
 
 ## 重大更新 · Purge Community 正式支持 dsh-go
 
@@ -20,9 +20,9 @@
 
 [手机安装、升级与重启](#dsh-go) · [实测版本与限制](docs/compatibility.md#dsh-go)
 
-**1.9.7 预设兼容与流式保真修复**　修复可选预设组件的链接目标失效时挡住后续查找、导致预设缺失的问题；开启拒答重试时，原始请求在判定窗口内意外断线会先按原顺序交回已扣住的思考/正文片段，再抛出原错误。默认提示词、推理档与 tuning 未改。
+**1.9.8 查新限流隔离、模板分页与缓存性能优化**　稳定版检查更新与安装优先复用官方 `SHA256SUMS.txt` 并隔离限流状态；演练台知识库补齐本机 nuclei 模板首屏分页、归类统计与索引过滤缓存；优化 #55 补丁避免非 Purge 段落变更击穿前缀缓存，并减少全绿空转应用快照与 Windows 重复注册表扫描。默认提示词、推理档与 tuning 未改。
 
-[查看 1.9.7 发行说明](docs/releases/1.9.7.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
+[查看 1.9.8 发行说明](docs/releases/1.9.8.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
@@ -144,7 +144,7 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 下面命令适用于**已经安装 `dsh` 命令、且使用 `web` profile 的 CLI/Web 用户**，在 macOS/Linux 终端或 Windows PowerShell 中运行。桌面版用户优先用上面的界面；不要为了安装插件再用 `npx` 下载另一套宿主。
 
 ```sh
-dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.7/dsh-purge-community-1.9.7.tgz"
+dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.8/dsh-purge-community-1.9.8.tgz"
 ```
 
 `web` 必须与实际启动的 profile 一致；自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
@@ -281,7 +281,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 
 | 组件 | 值 |
 | --- | --- |
-| 插件 | `dsh-purge-community` 1.9.7 |
+| 插件 | `dsh-purge-community` 1.9.8 |
 | 已验证宿主 | DSH Desktop [0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
