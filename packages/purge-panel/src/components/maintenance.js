@@ -860,15 +860,22 @@ export function CommunityMaintenance({
       });
       assertMaintenanceResult(r);
       if (!mounted.current) return;
-      if (op === "check") {
+      if (op === "check" || op === "versions") {
         if (!Array.isArray(r.versions)) throw new Error(t("maint.badRelease"));
+        const choices = r.versions.filter((v) => v.asset);
+        setReleases(choices);
+        setRelease(choices[0]?.ref || "");
+        if (op === "versions") {
+          setNotice(
+            r.degraded || (choices.length ? "" : t("maint.badRelease")),
+          );
+          return;
+        }
         onCheck?.(
           r.error || r.degraded || r.stale || typeof r.hasUpdate !== "boolean"
             ? null
             : r,
         );
-        setReleases(r.versions.filter((v) => v.asset));
-        setRelease(r.versions.find((v) => v.asset)?.ref || "");
         setNotice(
           r.degraded
             ? `${r.degraded}${t("maint.partialList")}${r.stale ? t("maint.stale") : t("maint.fallback")}`
@@ -883,13 +890,17 @@ export function CommunityMaintenance({
       }
     } catch (e) {
       if (mounted.current) {
-        if (op === "check") onCheck?.(null);
+        if (op === "check" || op === "versions") {
+          setReleases(null);
+          setRelease("");
+          if (op === "check") onCheck?.(null);
+        }
         setNotice(e.message === "timeout" ? t("maint.timeout") : e.message);
       }
     } finally {
       // A failed write may already have created a recovery snapshot. Read once;
       // never replay the mutation to discover whether it succeeded.
-      if (op !== "check" && mounted.current) await load();
+      if (op !== "check" && op !== "versions" && mounted.current) await load();
       if (mounted.current && ["update", "rollback"].includes(op)) onRefresh?.();
       running.current = false;
       if (mounted.current) setBusy(false);
@@ -940,6 +951,11 @@ export function CommunityMaintenance({
       "div",
       { className: "dshpp-row" },
       h(Btn, { disabled: busy, onClick: () => run("check") }, t("maint.check")),
+      h(
+        Btn,
+        { disabled: busy, onClick: () => run("versions") },
+        t("maint.versions"),
+      ),
       h(
         Btn,
         {

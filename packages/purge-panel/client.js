@@ -9945,6 +9945,7 @@ var panelZh = {
   "maint.check": "\u68C0\u67E5\u793E\u533A\u7248\u66F4\u65B0",
   "maint.noHistory": "\u8FD8\u6CA1\u6709\u52A8\u4F5C\u8BB0\u5F55",
   "maint.history": "\u6700\u8FD1\u52A8\u4F5C",
+  "maint.versions": "\u5386\u53F2\u7248\u672C",
   "maint.releases": "\u53D1\u884C\u8BB0\u5F55",
   "maint.chooseRelease": "\u9009\u62E9\u793E\u533A\u53D1\u884C\u7248\u672C",
   "maint.installSelected": "\u5B89\u88C5\u6240\u9009\u7248\u672C",
@@ -10861,6 +10862,7 @@ var panelEn = {
   "maint.check": "Check for community updates",
   "maint.noHistory": "No recent activity",
   "maint.history": "Recent activity",
+  "maint.versions": "Version history",
   "maint.releases": "Release notes",
   "maint.chooseRelease": "Choose a community release",
   "maint.installSelected": "Install selected version",
@@ -16886,13 +16888,20 @@ function CommunityMaintenance({
       });
       assertMaintenanceResult(r);
       if (!mounted.current) return;
-      if (op === "check") {
+      if (op === "check" || op === "versions") {
         if (!Array.isArray(r.versions)) throw new Error(translate("maint.badRelease"));
+        const choices = r.versions.filter((v) => v.asset);
+        setReleases(choices);
+        setRelease(choices[0]?.ref || "");
+        if (op === "versions") {
+          setNotice(
+            r.degraded || (choices.length ? "" : translate("maint.badRelease"))
+          );
+          return;
+        }
         onCheck?.(
           r.error || r.degraded || r.stale || typeof r.hasUpdate !== "boolean" ? null : r
         );
-        setReleases(r.versions.filter((v) => v.asset));
-        setRelease(r.versions.find((v) => v.asset)?.ref || "");
         setNotice(
           r.degraded ? `${r.degraded}${translate("maint.partialList")}${r.stale ? translate("maint.stale") : translate("maint.fallback")}` : r.error ? translate("maint.checkFailed", { error: r.error }) : r.hasUpdate ? translate("maint.found", { version: r.remoteVersion }) : translate("maint.latest")
         );
@@ -16901,11 +16910,15 @@ function CommunityMaintenance({
       }
     } catch (e) {
       if (mounted.current) {
-        if (op === "check") onCheck?.(null);
+        if (op === "check" || op === "versions") {
+          setReleases(null);
+          setRelease("");
+          if (op === "check") onCheck?.(null);
+        }
         setNotice(e.message === "timeout" ? translate("maint.timeout") : e.message);
       }
     } finally {
-      if (op !== "check" && mounted.current) await load();
+      if (op !== "check" && op !== "versions" && mounted.current) await load();
       if (mounted.current && ["update", "rollback"].includes(op)) onRefresh?.();
       running.current = false;
       if (mounted.current) setBusy(false);
@@ -16941,6 +16954,11 @@ function CommunityMaintenance({
       "div",
       { className: "dshpp-row" },
       h(Btn, { disabled: busy, onClick: () => run("check") }, translate("maint.check")),
+      h(
+        Btn,
+        { disabled: busy, onClick: () => run("versions") },
+        translate("maint.versions")
+      ),
       h(
         Btn,
         {

@@ -48,7 +48,7 @@ test('official metadata unavailable does not accept mirror supplied checksums or
  const base=`https://github.com/${REPOSITORY}/releases/download/v1.6.74/`;
  const release={ref:'v1.6.74',version:'1.6.74',asset:base+PACKAGE+'-1.6.74.tgz',sums:base+'SHA256SUMS.txt'};
  let count=0;
- await assert.rejects(withUpdateEnvironment({PURGE_GH_MIRROR:mirror},()=>prepareRelease({base:home},release,async url=>{count++;assert.equal(new URL(url).hostname,'api.github.com');throw Error('official metadata unavailable');})),/official metadata unavailable/);
+ await assert.rejects(withUpdateEnvironment({PURGE_GH_MIRROR:mirror},()=>prepareRelease({base:home},release,async url=>{count++;assert.equal(String(url),release.sums);throw Error('official metadata unavailable');})),/official metadata unavailable/);
  assert.equal(count,1);assert.deepEqual(fs.readdirSync(home),[]);
 });
 test('foreign release URLs stop before any network request or cache write',async t=>{
