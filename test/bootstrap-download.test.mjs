@@ -24,11 +24,18 @@ test('two transport failures fall back to curl with each redirect explicitly che
   assert(!logs.join('\n').includes('private'));assert(logs.at(-1).includes('transport=curl recovered'));
 });
 test('HTTP retries are bounded, permanent errors and certificate failures do not switch transport',async()=>{
-  for(const status of [400,401,403,404,410]){
+  for(const status of [400,401,403,404,410,429]){
     let count=0;await assert.rejects(downloadReleaseFile(url,20,{...options,request:async()=>{count++;return new Response(null,{status});}}),new RegExp('HTTP_'+status));assert.equal(count,1);
   }
   for(const code of ['CERT_HAS_EXPIRED','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE'])
     await assert.rejects(downloadReleaseFile(url,20,{...options,request:async()=>{throw network(code);}}),new RegExp(code));
+  for(const status of [403,429,503]) {
+    let attempts=0;
+    await assert.rejects(downloadReleaseFile(url,20,{...options,request:async()=>{
+      attempts++;return new Response(null,{status,headers:{'retry-after':'60'}});
+    }}), new RegExp('HTTP_'+status));
+    assert.equal(attempts,1);
+  }
   let count=0,curls=0;
   await assert.rejects(downloadReleaseFile(url,20,{...options,request:async()=>{count++;return new Response(null,{status:503});},curlRequest:async()=>{curls++;return {status:503,headers:new Headers(),body:Buffer.alloc(0)};}}),/attempt=3\/3 code=HTTP_503/);
   assert.equal(count,2);assert.equal(curls,1);

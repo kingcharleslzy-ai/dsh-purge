@@ -9,11 +9,11 @@ import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 const exec = promisify(execFile);
 const repo = "kingcharleslzy-ai/dsh-purge";
-const hosts = new Set(["api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]);
+const hosts = new Set(["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]);
 
 // Keep this module self-contained: the raw installer runs before dependencies exist.
 const transientCodes = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET', 'UND_ERR_DESTROYED', 'TimeoutError', 'AbortError']);
-const retryStatus = new Set([408, 429, 500, 502, 503, 504]);
+const retryStatus = new Set([408, 500, 502, 503, 504]);
 function failure(code, retryable = false) { return Object.assign(new Error(code), { code, retryable }); }
 function trustedURL(value) {
   let u;
@@ -90,7 +90,7 @@ export function curlReleaseRequest(url, { timeout, limit, env = process.env } = 
 }
 
 export async function downloadReleaseFile(url, limit, { request = fetch, curlRequest = curlReleaseRequest, log = console.log,
-  stage = 'release', budget = 60000, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  stage = 'release', onRedirect, budget = 60000, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   trustedURL(url);
   const deadline = Date.now() + budget;
   const failures = [];
@@ -135,10 +135,15 @@ export async function downloadReleaseFile(url, limit, { request = fetch, curlReq
           const location = result.headers.get('location');
           if (!location) throw failure('INVALID_RELEASE_REDIRECT');
           try { current = new URL(location, u).href; } catch { throw failure('INVALID_RELEASE_REDIRECT'); }
-          trustedURL(current);
+          onRedirect?.(trustedURL(current));
           continue;
         }
-        if (result.status < 200 || result.status >= 300) throw failure(`HTTP_${result.status}`, retryStatus.has(result.status));
+        if (result.status < 200 || result.status >= 300) {
+          const limited = result.status === 429 || result.status === 403 &&
+            (result.headers.get("x-ratelimit-remaining") === "0" || result.headers.has("retry-after"));
+          if (limited) throw failure(`HTTP_${result.status}_RATE_LIMITED`);
+          throw failure(`HTTP_${result.status}`, retryStatus.has(result.status) && !result.headers.has('retry-after'));
+        }
         if (!Buffer.isBuffer(result.body) || result.body.length > limit) throw failure('RELEASE_FILE_TOO_LARGE');
         if (attempt) log(`[download] stage=${stage} transport=${transport} recovered; SHA256 verification is still required.`);
         return result.body;
@@ -148,6 +153,7 @@ export async function downloadReleaseFile(url, limit, { request = fetch, curlReq
       const codes = [...new Set(errorCodes(error))].join(',') || 'NETWORK_OR_RESPONSE_ERROR';
       const diagnostic = `stage=${stage} host=${lastHost} transport=${transport} attempt=${attempt + 1}/3 code=${codes}`;
       failures.push(diagnostic);
+      if (codes.endsWith('_RATE_LIMITED')) throw Error(`Release download rate limited: ${diagnostic}. Nothing installed. Retry later.`);
       if (!retryable(error) || attempt === 2 || deadline - Date.now() <= 1000) {
         throw new Error(`Release download failed: ${failures.join(' | ')}. Nothing installed. Check the existing network/proxy and certificate configuration; do not disable TLS or SHA256 verification.`);
       }
@@ -164,10 +170,39 @@ export function archiveDownloadBudget(env = process.env) {
   return Number(raw);
 }
 
+// Keep identical in scripts/bootstrap-install.mjs and lib/update-download.js.
+// The standalone installer runs before the package exists.
+export function checksumRedirect(url, repo, version) {
+  if (url.hostname !== "github.com") {
+    if (["release-assets.githubusercontent.com", "objects.githubusercontent.com"].includes(url.host)) return version;
+    throw Error("Invalid SHA256 redirect host");
+  }
+  const tag = url.pathname.split("/").at(-2);
+  if (!/^v\d+\.\d+\.\d+$/.test(tag) || url.host !== "github.com" ||
+      url.pathname !== `/${repo}/releases/download/${tag}/SHA256SUMS.txt` ||
+      (version && tag !== "v" + version)) throw Error("Invalid SHA256 release tag");
+  return tag.slice(1);
+}
+
+export function parseReleaseChecksums(text, version) {
+  let listed, alias;
+  for (const line of text.trim().split(/\r?\n/)) {
+    const row = /^([a-fA-F0-9]{64})[ \t]+\*?dsh-purge-community(?:-(\d+\.\d+\.\d+))?\.tgz$/.exec(line.trim());
+    if (!row) throw Error("Invalid SHA256SUMS.txt");
+    const sha256 = row[1].toLowerCase();
+    if (row[2] && !listed) listed = { version: row[2], sha256 };
+    else if (!row[2] && !alias) alias = sha256;
+    else throw Error("Duplicate or ambiguous SHA256 entries");
+  }
+  if (!listed || (version && version !== listed.version) || (alias && alias !== listed.sha256))
+    throw Error("SHA256 version or alias mismatch");
+  return listed;
+}
+
 export function verifyChecksum(bytes, text, filename) {
-  const lines = text.trim().split(/\r?\n/).map(line => /^([a-f0-9]{64})\s+\*?([^\s]+)$/i.exec(line));
-  const matches = lines.filter(row => row && row[2] === filename);
-  if (matches.length !== 1 || matches[0][1].toLowerCase() !== createHash("sha256").update(bytes).digest("hex")) throw Error(`SHA256 verification failed: ${filename}`);
+  const { version, sha256 } = parseReleaseChecksums(text);
+  if (filename !== `dsh-purge-community-${version}.tgz` || sha256 !== createHash("sha256").update(bytes).digest("hex"))
+    throw Error(`SHA256 verification failed: ${filename}`);
 }
 
 // BEGIN shared desktop CLI resolution (also embedded in lib/desktop-cli.js)
@@ -353,18 +388,19 @@ export async function bootstrapInstall(options = {}) {
   if (local && (!options.archiveFile || !/^[a-f0-9]{64}$/i.test(options.sha256 || ""))) throw Error("Local install requires --archive and a 64-character --sha256");
   let version = options.version || (local ? /^dsh-purge-community-(\d+\.\d+\.\d+)\.tgz$/.exec(path.basename(options.archiveFile))?.[1] : undefined);
   if (local && !version) throw Error("Specify --version for this local archive");
-  if (!version) {
-    const release = JSON.parse((await downloadReleaseFile(`https://api.github.com/repos/${repo}/releases/latest`, 1024 * 1024, { ...download, request, log, stage: "metadata" })).toString("utf8"));
-    if (release.draft || release.prerelease) throw Error("Latest release is not stable");
-    version = String(release.tag_name || "").replace(/^v/, "");
-  }
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error("Invalid release version");
+  if (version && !/^\d+\.\d+\.\d+$/.test(version)) throw Error("Invalid release version");
+  // Discover and pin the same release before fetching the archive. Never combine
+  // two "latest" requests, which can resolve to different tags during a release.
+  const releases = `https://github.com/${repo}/releases`;
+  const source = version ? `download/v${version}` : "latest/download";
+  const onRedirect = url => { version = checksumRedirect(url, repo, version); };
+  const sums = local ? `${options.sha256}  dsh-purge-community-${version}.tgz\n`
+    : (await downloadReleaseFile(`${releases}/${source}/SHA256SUMS.txt`, 64 * 1024, { ...download, request, log, stage: "checksum", onRedirect })).toString("utf8");
+  version = parseReleaseChecksums(sums, version).version;
   const filename = `dsh-purge-community-${version}.tgz`;
-  const base = `https://github.com/${repo}/releases/download/v${version}`;
   log(`${local ? "Verifying local" : "Downloading"} Purge Community ${version}...`);
   if (local && fs.statSync(options.archiveFile).size > 50 * 1024 * 1024) throw Error("Release file too large");
-  const archive = local ? fs.readFileSync(options.archiveFile) : await downloadReleaseFile(`${base}/${filename}`, 50 * 1024 * 1024, { ...download, request, log, stage: "archive", budget: archiveDownloadBudget() });
-  const sums = local ? `${options.sha256}  ${filename}\n` : (await downloadReleaseFile(`${base}/SHA256SUMS.txt`, 64 * 1024, { ...download, request, log, stage: "checksum" })).toString("utf8");
+  const archive = local ? fs.readFileSync(options.archiveFile) : await downloadReleaseFile(`${releases}/download/v${version}/${filename}`, 50 * 1024 * 1024, { ...download, request, log, stage: "archive", budget: archiveDownloadBudget() });
   verifyChecksum(archive, sums, filename);
   if (dryRun) { log("SHA256 verified; dry run, nothing installed."); return { version, dryRun: true }; }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "purge-installer-"));

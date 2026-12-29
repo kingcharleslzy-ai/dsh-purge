@@ -31,7 +31,7 @@ test('mirror is opt-in, contains no token, and unrelated redirects are blocked',
   await downloadArchive(archive,{env:{},request:async url=>{direct.push(String(url));return new Response('ok');}});
   assert.deepEqual(direct,[archive]);
 });
-test('mirror verification fetches official API digest; forged content fails before cache/install', async t => {
+test('mirror verification fetches official checksums; forged content fails before cache/install', async t => {
   const previous=process.env.PURGE_GH_MIRROR;
   process.env.PURGE_GH_MIRROR='https://mirror.example/';
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'purge-mirror-'));
@@ -40,20 +40,37 @@ test('mirror verification fetches official API digest; forged content fails befo
   const release={ref:'v1.6.36',version:'1.6.36',asset:archive,sums:archive.replace(/[^/]+$/,'SHA256SUMS.txt')};
   const request=async url=>{
     urls.push(String(url));
-    return String(url).startsWith('https://api.github.com/') ? Response.json({tag_name:release.ref,assets:[{name:PACKAGE+'-1.6.36.tgz',browser_download_url:archive,digest:'sha256:'+createHash('sha256').update(bytes).digest('hex')}]}) : new Response('tampered bytes');
+    return String(url) === release.sums
+      ? new Response(createHash('sha256').update(bytes).digest('hex')+'  '+PACKAGE+'-1.6.36.tgz')
+      : new Response('tampered bytes');
   };
   await assert.rejects(prepareRelease({base},release,request),/SHA256/);
   assert.equal(urls.length,2);
-  assert(urls[0].startsWith('https://api.github.com/'));
+  assert.equal(urls[0],release.sums);
   assert(urls[1].startsWith('https://mirror.example/'));
+  const fallback=[];
+  await assert.rejects(prepareRelease({base},release,async url=>{
+    fallback.push(url.hostname);
+    if(url.hostname==='github.com')return new Response(null,{status:503});
+    if(url.hostname==='api.github.com')return Response.json({tag_name:release.ref,draft:false,prerelease:false,assets:[
+      {name:PACKAGE+'-1.6.36.tgz',browser_download_url:archive,digest:'sha256:'+createHash('sha256').update(bytes).digest('hex')},
+    ]});
+    return new Response('tampered bytes');
+  }),/SHA256/);
+  assert.deepEqual(fallback.slice(-2),['api.github.com','mirror.example']);
   assert.deepEqual(fs.readdirSync(base),[]);
   await assert.rejects(prepareRelease({base},release,async()=>{throw Error('official metadata unavailable');}),/metadata unavailable/);
 });
-test('older API metadata falls back only to direct official checksum', async t => {
+test('digest-only releases require official metadata; invalid sums cannot downgrade to a different source', async t => {
   const previous=process.env.PURGE_GH_MIRROR;process.env.PURGE_GH_MIRROR='https://mirror.example/';
   t.after(()=>{if(previous===undefined)delete process.env.PURGE_GH_MIRROR;else process.env.PURGE_GH_MIRROR=previous;});
   const sums=archive.replace(/[^/]+$/,'SHA256SUMS.txt'); const urls=[];
-  const request=async url=>{urls.push(String(url));if(urls.length===1)return Response.json({tag_name:'v1.6.36',assets:[{name:PACKAGE+'-1.6.36.tgz',browser_download_url:archive}]});throw Error('official sums unavailable');};
-  await assert.rejects(prepareRelease({}, {ref:'v1.6.36',version:'1.6.36',asset:archive,sums}, request),/official sums unavailable/);
-  assert.deepEqual(urls,[`https://api.github.com/repos/${REPOSITORY}/releases/tags/v1.6.36`,sums]);
+  const release={ref:'v1.6.36',version:'1.6.36',asset:archive,sums};
+  const request=async url=>{urls.push(String(url));return new Response('',{status:403,headers:{'x-ratelimit-remaining':'0'}});};
+  await assert.rejects(prepareRelease({}, {...release,sums:'',digest:'sha256:'+'0'.repeat(64)}, request),/额度耗尽/);
+  await assert.rejects(prepareRelease({}, release, async url=>{urls.push(String(url));return new Response('not a manifest');}),/SHA256/);
+  await assert.rejects(prepareRelease({}, {...release,manifestSha256:'a'.repeat(64)}, async url=>{
+    urls.push(String(url));return new Response('b'.repeat(64)+'  '+PACKAGE+'-1.6.36.tgz');
+  }),/已变更/);
+  assert.deepEqual(urls,[`https://api.github.com/repos/${REPOSITORY}/releases/tags/v1.6.36`,sums,sums]);
 });

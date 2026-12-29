@@ -69,13 +69,53 @@ test('installed revision seeding cannot advance an existing applied version', t 
   assert.equal(fs.readFileSync(path.join(dir,'applied.json'),'utf8'),before);
 });
 test('actual checkUpdate uses all profile disk versions rather than the running package version', async t => {
-  const {targets} = fixture(t);
-  const {checkUpdate} = await import('../lib/update.js');
-  const services = { installSites:()=>targets, listVersions:async()=>({versions:[{...release,channel:'stable',source:'fork',kind:'release'}],releases:[release],upstream:{available:true}}) };
+  const {home,targets} = fixture(t);
+  const {checkUpdate,lastUpdateResult,channelPublic,autoUpdateIfNeeded,listForkReleases} = await import('../lib/update.js');
+  const {withUpdateEnvironment,requestUpdate} = await import('../lib/update-http.js');
+  const host={}, sibling={};
+  const check=(ctx,version=release.version)=>withUpdateEnvironment({DSH_HOME:home},async()=>{
+    const result=await checkUpdate({installSites:()=>targets,request:async url=>{
+      calls.push(url.href);
+      assert.equal(url.href,'https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest/download/SHA256SUMS.txt');
+      return new Response('a'.repeat(64)+'  '+PACKAGE+'-'+version+'.tgz');
+    }});
+    assert.equal(lastUpdateResult().remoteVersion,version);
+    return result;
+  },ctx);
+  const calls=[];
+  await assert.rejects(withUpdateEnvironment({DSH_HOME:home},()=>requestUpdate('https://api.github.com/x',{
+    fetch:async()=>new Response(null,{status:429,headers:{'retry-after':'300'}}),
+  }),host),/限流/);
   fs.writeFileSync(path.join(targets[0].dir,'package.json'),JSON.stringify({name:PACKAGE,version:release.version}));
-  let r=await checkUpdate(services); assert.equal(r.hasUpdate,true);assert.equal(r.retryIncomplete,true);assert.equal(r.targets.length,2);
+  const [first,again,other]=await Promise.all([check(host),check(host),check(sibling,'1.6.27')]);
+  assert.equal(calls.length,2);
+  for(const result of [first,again]){
+    assert.equal(result.hasUpdate,true);assert.equal(result.retryIncomplete,true);
+    assert.equal(result.targets.length,2);assert.equal(result.remoteVersion,release.version);
+  }
+  assert.equal(other.hasUpdate,false);
+  assert.notEqual(lastUpdateResult(host).remoteVersion,lastUpdateResult(sibling).remoteVersion);
   fs.writeFileSync(path.join(targets[1].dir,'package.json'),JSON.stringify({name:PACKAGE,version:release.version}));
-  r=await checkUpdate(services);assert.equal(r.hasUpdate,false);assert.equal(r.lanes.stable.hasUpdate,false);
+  const r=await check(host);assert.equal(calls.length,2);assert.equal(r.hasUpdate,false);assert.equal(r.lanes.stable.hasUpdate,false);
+
+  const pinned=path.join(home,'sibling');
+  fs.mkdirSync(path.join(pinned,'dsh-purge'),{recursive:true});
+  const pinFile=path.join(pinned,'dsh-purge/channel.json');
+  const original=JSON.stringify({channel:'stable',pin:'v1.6.23'});
+  fs.writeFileSync(pinFile,original);
+  await withUpdateEnvironment({DSH_HOME:pinned},async()=>{
+    assert.equal(channelPublic().pin,'v1.6.23');
+    assert.equal((await autoUpdateIfNeeded()).skipped,'pinned');
+    assert.equal(fs.readFileSync(pinFile,'utf8'),original);
+    const history=await listForkReleases({services:{releases:async()=>[release,{ref:'v1.6.27',version:'1.6.27'}]}});
+    assert.equal(history.rows.length,2);
+    const failed=await checkUpdate({request:async()=>new Response('broken')});
+    assert.equal(failed.hasUpdate,null);
+    const selected=await installForkRelease({ref:'v1.6.27'},{installSites:()=>[],request:async()=>assert.fail('unrelated latest')}).catch(e=>e);
+    assert.match(selected.message,/未找到已安装/);
+  },sibling);
+  assert.equal(channelPublic().pin,'');
+  assert.equal(lastUpdateResult(host).remoteVersion,release.version);
 });
 
 test('download/integrity failure never starts a backup, install or rollback', async t => {

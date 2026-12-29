@@ -132,12 +132,24 @@ test("HTTP 200 business failure shows the update error and rereads recovery back
         hasUpdate: true,
         remoteVersion: "1.6.4",
       });
+    if (c.body.op === "versions")
+      return reply({
+        ok: true,
+        versions: [{ asset: "tgz", ref: "v1.6.3", label: "1.6.3" }],
+      });
     recovered = true;
     return reply({ ok: false, errors: ["CLI not located"] });
   });
   const tree = await mount(h);
   await click(tree, "检查社区版更新");
+  assert.equal(
+    h.calls.some((c) => c.body?.op === "versions"),
+    false,
+  );
+  assert(text(tree).includes("Purge Community 1.6.4"));
+  await click(tree, "历史版本");
   await click(tree, "安装所选版本");
+  assert.equal(h.calls.find((c) => c.body?.op === "update").body.ref, "v1.6.3");
   assert(text(tree).includes("CLI not located"));
   assert(text(tree).includes("recovery"));
   assert(!text(tree).includes("备份已创建：undefined"));

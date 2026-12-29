@@ -25,7 +25,7 @@ test('transient errors retry at most twice and preserve authorization on each at
 });
 test('HTTP, TLS, proxy probe and size failures are not retried or downgraded to direct',async()=>{
   for(const status of [401,403,407,429,500,503]){
-    let calls=0;await assert.rejects(requestUpdate(url,{fetch:async()=>{calls++;return new Response('',{status});}}),new RegExp('HTTP '+status));assert.equal(calls,1);
+    let calls=0;await assert.rejects(requestUpdate(url,{env:{DSH_HOME:String(status)},fetch:async()=>{calls++;return new Response('',{status});}}),new RegExp('HTTP '+status));assert.equal(calls,1);
   }
   let calls=0;await assert.rejects(requestUpdate(url,{fetch:async()=>{calls++;throw Object.assign(Error('certificate'),{code:'CERT_HAS_EXPIRED'});}}),/CERT_HAS_EXPIRED/);assert.equal(calls,1);
   calls=0;await assert.rejects(requestUpdate(url,{env:{},discoverProxy:async()=>{calls++;throw reset();}}),e=>/代理.*ECONNRESET/.test(e.message)&&!e.message.includes('secret proxy'));assert.equal(calls,1);

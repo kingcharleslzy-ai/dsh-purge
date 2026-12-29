@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {bootstrapInstall,verifyChecksum,desktopCli} from '../scripts/bootstrap-install.mjs';
+import {parseReleaseChecksums as updaterParser, checksumRedirect as updaterRedirect} from '../lib/update-download.js';
+import {bootstrapInstall,verifyChecksum,desktopCli,parseReleaseChecksums,checksumRedirect} from '../scripts/bootstrap-install.mjs';
 const version='1.6.8',filename=`dsh-purge-community-${version}.tgz`;
 function fixture(t){
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'purge 空格 '));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
@@ -16,12 +17,18 @@ function fixture(t){
  fs.writeFileSync(path.join(pack,'package/bin/community.js'),`require('node:fs').writeFileSync(process.env.DSH_HOME+'/called.json',JSON.stringify({args:process.argv.slice(2),env:process.env.DSH_PROFILE,cli:process.env.PURGE_DSH_CLI}));`);
  const file=path.join(tmp,filename);const tar=process.platform==='win32'?path.join(process.env.SystemRoot,'System32/tar.exe'):'tar';execFileSync(tar,['-czf',filename,'-C','pack','package'],{cwd:tmp});const bytes=fs.readFileSync(file);
  const sum=createHash('sha256').update(bytes).digest('hex');
- const request=async url=>new Response(url.includes('releases/latest')?JSON.stringify({tag_name:'v'+version}):url.endsWith('.tgz')?bytes:`${sum}  ${filename}\n${sum}  dsh-purge-community.tgz\n`);
+ const request=async url=>new Response(url.endsWith('.tgz')?bytes:`${sum}  ${filename}\n${sum}  dsh-purge-community.tgz\n`);
  return {tmp,home,profileDir:profile,bytes,sum,request,cli:path.join(tmp,'fake-cli.js')};
 }
 test('checksum validates only downloaded filename, rejects mismatch and duplicates',()=>{
+ assert.equal(parseReleaseChecksums.toString(),updaterParser.toString());
+ assert.equal(checksumRedirect.toString(),updaterRedirect.toString());
  const b=Buffer.from('archive'),s=createHash('sha256').update(b).digest('hex');
  assert.doesNotThrow(()=>verifyChecksum(b,`${s}  ${filename}\n${s}  dsh-purge-community.tgz`,filename));
+ assert.deepEqual(parseReleaseChecksums(`${s} *${filename}\r\n`),{version,sha256:s});
+ for(const text of [`${s}  dsh-purge-community.tgz`,`${s}  ../${filename}`,`${s}  ${filename}\n${s}  dsh-purge-community-1.7.0.tgz`,
+   `${s}  ${filename}\n${'0'.repeat(64)}  dsh-purge-community.tgz`,`${s}  ${filename.replace(version,'1.6.8-beta')}`])
+   assert.throws(()=>parseReleaseChecksums(text),/SHA256/);
  assert.throws(()=>verifyChecksum(b,'0'.repeat(64)+'  '+filename,filename),/SHA256/);
  assert.throws(()=>verifyChecksum(b,`${s}  ${filename}\n${s}  ${filename}`,filename),/SHA256/);
 });
@@ -36,7 +43,23 @@ test('real extracted migration subprocess handles spaces/non-ASCII and selected 
  assert(!fs.existsSync(called.args[1]),'temporary download removed after subprocess finishes');
 });
 test('latest stable version selection works and invalid versions/profiles do not execute',async t=>{
- const f=fixture(t);assert.equal((await bootstrapInstall({...f,dryRun:true,log:()=>{}})).version,version);
+ const f=fixture(t);
+ const base='https://github.com/kingcharleslzy-ai/dsh-purge/releases/';
+ for(const status of [403,429]){
+   const seen=[];
+   const request=async url=>{
+     seen.push(url);
+     if(url.startsWith('https://api.github.com/'))return new Response('',{status});
+     if(url===base+'latest/download/SHA256SUMS.txt')return Response.redirect(base+'download/v'+version+'/SHA256SUMS.txt');
+     return f.request(url);
+   };
+   assert.equal((await bootstrapInstall({...f,request,dryRun:true,log:()=>{}})).version,version);
+   assert.deepEqual(seen,[base+'latest/download/SHA256SUMS.txt',base+'download/v'+version+'/SHA256SUMS.txt',base+'download/v'+version+'/'+filename]);
+ }
+ const mismatch=async url=>url.includes('/latest/')
+   ? Response.redirect(base+'download/v1.6.9/SHA256SUMS.txt') : f.request(url);
+ await assert.rejects(bootstrapInstall({...f,request:mismatch,run:()=>assert.fail()}),/SHA256/);
+ await assert.rejects(bootstrapInstall({...f,version:'1.6.9',run:()=>assert.fail()}),/SHA256/);
  await assert.rejects(bootstrapInstall({...f,version:'../evil',run:()=>assert.fail()}),/Invalid release/);
  await assert.rejects(bootstrapInstall({...f,profile:'../evil',run:()=>assert.fail()}),/Invalid profile/);
  await assert.rejects(bootstrapInstall({...f,home:path.join(f.tmp,'missing')}),/not initialized/);
