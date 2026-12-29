@@ -6,6 +6,7 @@ import path from "node:path";
 import { bundledPresetDir } from "../lib/presets.js";
 import { readPresetDefinition } from "../lib/redteam/preset-composition.js";
 import {
+  adaptWorkflowRows,
   migratePresetDefinition,
   backupPresetMigration,
   registerPresetDefinitions,
@@ -237,53 +238,73 @@ test("registration defers only to an effective declaration in the running profil
   assert.equal(profileOwnsPreset({}, "notes"), false);
 });
 
-test("list_agents is adapted for rc.2 as well as rc.1", async t => {
+test("list_agents migration follows the registered provider across host versions", async t => {
   const { adaptListAgents } = await import("../lib/preset-compat.js");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "preset-provider-rc2-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "preset-provider-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const name = "@deepseek-ai/dsh-tool-subagent-control";
-  const dir = path.join(root, "node_modules", name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version: "0.2.2-rc.2", exports: { ".": "./index.js", "./package.json": "./package.json" } }));
-  fs.writeFileSync(path.join(dir, "index.js"), "function registerListAgents(){}");
-  const anchor = path.join(root, "package.json");
   const main = { id: "control", name, disabled: false };
   const legacy = { id: "tool-subagent-list-agents", name: name + "/list-agents", disabled: false };
   const input = { plugins: [{ name: "group", group: true, config: [main, legacy] }] };
   const copy = structuredClone(input);
-  const out = adaptListAgents(input, anchor);
-  assert.deepEqual(out.plugins[0].config, [main]);
+  for (const [version, source, expected] of [
+    ["0.2.2-rc.2", "function registerListAgents(){}", [main]],
+    ["0.2.3-rc.1", "function registerListAgents(){}\nfunction apply(ctx){registerListAgents(ctx)}", [main]],
+    ["0.2.3-rc.1", "export function apply(){}", [main, legacy]],
+  ]) {
+    const host = fs.mkdtempSync(path.join(root, version));
+    const dir = path.join(host, "node_modules", name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version, exports: { ".": "./index.js", "./package.json": "./package.json" } }));
+    fs.writeFileSync(path.join(dir, "index.js"), source);
+    const out = adaptListAgents(input, path.join(host, "package.json"));
+    assert.deepEqual(out.plugins[0].config, expected);
+    assert.deepEqual(input, copy);
+  }
+});
+
+test("optional workflow rows follow link targets only in the active profile", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "preset-links-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = "@deepseek-ai/dsh-base";
+  const host = path.join(root, "host", "node_modules", base);
+  fs.mkdirSync(host, { recursive: true });
+  fs.writeFileSync(path.join(host, "package.json"), JSON.stringify({
+    name: base, dependencies: { "@deepseek-ai/dsh-agent-preset-registry": "1" },
+  }));
+  fs.writeFileSync(path.join(host, "index.js"), "");
+  const input = { id: "notes", plugins: ["workflow-ptc", "tool-workflow", "tool-ralph"].map(id =>
+    ({ id, name: "@deepseek-ai/dsh-" + id })) };
+  const copy = structuredClone(input);
+  const current = name => ({
+    dir: path.join(root, name, "profiles", "web"),
+    installAnchor: path.join(root, "host", "package.json"),
+  });
+  const a = current("a"), b = current("b");
+  const link = (profile, row, target) => {
+    const file = path.join(profile.dir, "..", "node_modules", row.name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.symlinkSync(target, file, process.platform === "win32" ? "junction" : "dir");
+    return file;
+  };
+  const target = path.join(root, "old");
+  fs.mkdirSync(target);
+  const dangling = link(a, input.plugins[1], target);
+  link(a, input.plugins[2], target);
+  fs.rmdirSync(target);
+  const present = path.join(root, "present");
+  fs.mkdirSync(present);
+  fs.writeFileSync(path.join(present, "index.js"), "");
+  link(b, input.plugins[1], present);
+  const incomplete = path.join(root, "incomplete");
+  fs.mkdirSync(incomplete);
+  link(b, input.plugins[2], incomplete);
+  const warnings = [];
+  assert.deepEqual(adaptWorkflowRows(input, a, msg => warnings.push(msg)).plugins.map(r => r.disabled), [true, true, true]);
+  assert.match(warnings[0], /tool-workflow.*链接/);
+  assert.deepEqual(adaptWorkflowRows(input, b).plugins.filter(r => !r.disabled), input.plugins.slice(1));
+  assert.ok(fs.lstatSync(dangling).isSymbolicLink());
   assert.deepEqual(input, copy);
-});
-
-test("a future 0.2.x version migrates when the entry still registers list_agents", async t => {
-  const { adaptListAgents } = await import("../lib/preset-compat.js");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "preset-provider-future-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const name = "@deepseek-ai/dsh-tool-subagent-control";
-  const dir = path.join(root, "node_modules", name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version: "0.2.3-rc.1", exports: { ".": "./index.js", "./package.json": "./package.json" } }));
-  fs.writeFileSync(path.join(dir, "index.js"), "function registerListAgents(){}\nfunction apply(ctx){registerListAgents(ctx)}");
-  const main = { id: "control", name, disabled: false };
-  const legacy = { id: "tool-subagent-list-agents", name: name + "/list-agents", disabled: false };
-  const out = adaptListAgents({ plugins: [{ name: "group", group: true, config: [main, legacy] }] }, path.join(root, "package.json"));
-  assert.deepEqual(out.plugins[0].config, [main]);
-});
-
-test("a host that stops providing list_agents keeps the legacy row visible", async t => {
-  const { adaptListAgents } = await import("../lib/preset-compat.js");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "preset-provider-gone-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const name = "@deepseek-ai/dsh-tool-subagent-control";
-  const dir = path.join(root, "node_modules", name);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version: "0.2.3-rc.1", exports: { ".": "./index.js", "./package.json": "./package.json" } }));
-  fs.writeFileSync(path.join(dir, "index.js"), "export function apply(){}");
-  const main = { id: "control", name, disabled: false };
-  const legacy = { id: "tool-subagent-list-agents", name: name + "/list-agents", disabled: false };
-  const before = { plugins: [{ name: "group", group: true, config: [main, legacy] }] };
-  assert.deepEqual(adaptListAgents(before, path.join(root, "package.json")), before);
 });
 
 test("a preset that mounts its own tools row gets one native executor in that scope", async t => {

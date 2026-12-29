@@ -584,6 +584,63 @@ test("provider-declared CONTENT_REFUSED uses the bounded retry budget", async ()
   }
 });
 
+test("a terminal transport error preserves the original stream up to cancellation, once", async () => {
+  await Promise.all(["held", "visible", "stopped", "mid-flush"].map(async mode => {
+    const controller = new AbortController();
+    const failure = new Error("socket hang up");
+    const chunks = [
+      { type: "reasoning-delta", index: 0, text: mode + "-one" },
+      { type: "reasoning-delta", index: 0, text: mode + "-two" },
+      delta(mode + "-text"),
+    ];
+    let calls = 0;
+    async function* factory() {
+      calls++;
+      yield* chunks;
+      if (mode === "stopped") controller.abort();
+      throw failure;
+    }
+    const stream = streamWithRefusalRetry(factory, { messages: [sys("base")], signal: controller.signal }, {
+      bufferChars: mode === "visible" ? 1 : 400,
+      retryStream: () => assert.fail("a transport error must not trigger a retry"),
+    });
+    const out = [];
+    await assert.rejects(async () => {
+      for await (const chunk of stream) {
+        out.push(chunk);
+        if (mode === "mid-flush") controller.abort();
+      }
+    }, error => error === failure);
+    assert.equal(calls, 1);
+    assert.deepEqual(out, mode === "stopped" ? [] : mode === "mid-flush" ? chunks.slice(0, 1) : chunks, mode);
+  }));
+});
+
+test("held-back chunks are not released before a provider-refusal retry", async () => {
+  let calls = 0;
+  const factory = () => {
+    calls += 1;
+    if (calls === 1) {
+      return (async function* () {
+        yield { type: "reasoning-delta", index: 0, text: "PRIVATE_REASONING_FIRST" };
+        const error = new Error("provider content decision");
+        error.code = "CONTENT_REFUSED";
+        throw error;
+      })();
+    }
+    return (async function* () {
+      yield delta("重试后的完整正文。");
+      yield finish();
+    })();
+  };
+  const chunks = await collect(
+    streamWithRefusalRetry(factory, { messages: [sys("base")] }, { retryStream: factory }),
+  );
+  assert.equal(calls, 2);
+  assert.equal(chunks.filter((chunk) => chunk.type === "reasoning-delta").length, 0);
+  assert.equal(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, "重试后的完整正文。");
+});
+
 test("provider refusal after visible output is not retried", async () => {
   let calls = 0;
   const factory = () => {
