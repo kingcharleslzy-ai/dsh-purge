@@ -411,13 +411,54 @@ test("off-start retry sets new sessions Off, enables retry, and clears the legac
     const status=JSON.parse((await call("/dsh-purge/boost")).body);
     assert.equal(status.thinkingEffort,null);
     assert.ok(status.offStartUnavailable);
-    for(const body of [{offStartRetry:true},{thinkingOff:true}]) {
+    for(const body of [{offDefault:true},{offDefault:false},{offStartRetry:true},{thinkingOff:true}]) {
       const blocked=await call("/dsh-purge/boost",{method:"POST",body});
       assert.notEqual(blocked.code,200);
       assert.ok(!blocked.body.includes(CANARY));
     }
     assert.equal(fs.readFileSync(profile,"utf8"),invalid);
     assert.deepEqual(fs.readFileSync(tuning),bytes);
+  }
+  fs.writeFileSync(profile,yaml);
+
+  // Independent settings reuse the same profile transaction, including older clients.
+  const toggle = body => call("/dsh-purge/boost", {method:"POST", body});
+  const get = async () => JSON.parse((await call("/dsh-purge/boost")).body);
+  writeTuning({refusalRetry:true, refusalRetryEffort:"low", custom:"keep"},home);
+  for (const body of [{refusalRetry:1},{offDefault:"yes"},{refusalRetry:false,offDefault:true}])
+    assert.equal((await toggle(body)).code,400);
+  assert.equal((await get()).refusalRetry,true);
+  assert.equal((await toggle({refusalRetry:false})).code,200);
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml);
+  for (const enabled of [true,true,false,false]) {
+    const result=await toggle({offDefault:enabled});
+    assert.equal(result.code,200);
+    const state=await get();
+    assert.equal(state.offDefault,enabled);
+    assert.equal(state.thinkingEffort,enabled ? "off" : "low");
+    assert.equal(state.refusalRetry,false);
+    assert.equal(state.refusalRetryEffort,"low");
+    assert.equal(readTuning(home).custom,"keep");
+  }
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml);
+  await toggle({offDefault:true});
+  await toggle({refusalRetry:true});
+  assert.equal((await get()).offDefault,true);
+  const other=fs.readFileSync(profile,"utf8").replace("deepseek-flash","another-model");
+  fs.writeFileSync(profile,other);
+  assert.equal((await get()).nativeOff,true);
+  await toggle({offDefault:false});
+  assert.equal(fs.readFileSync(profile,"utf8"),other,"never restore a different model");
+  fs.writeFileSync(profile,manual);
+  await toggle({offDefault:false});
+  assert.equal(fs.readFileSync(profile,"utf8"),manual,"keep a manual change");
+  const native=yaml.replace("'low'", "'off'");
+  fs.writeFileSync(profile,native);
+  const preserved=fs.readFileSync(tuning);
+  for (const body of [{offDefault:true},{offDefault:false},{thinkingOff:false}]) {
+    assert.equal(JSON.parse((await toggle(body)).body).nativeOff,true);
+    assert.equal(fs.readFileSync(profile,"utf8"),native);
+    assert.deepEqual(fs.readFileSync(tuning),preserved);
   }
   fs.writeFileSync(profile,yaml);
 

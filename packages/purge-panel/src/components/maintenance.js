@@ -8,6 +8,7 @@ import {
 import { apiJson, hostText } from "../api/client.js";
 import { diagnosticText, useT, translate as t } from "../shared/locale.js";
 import { Btn, HelpTip } from "./primitives.js";
+import { publishSwitch } from "./patch-status.js";
 /**
  * 词条未注册时 t() 会原样返回 key；这里兜一层中文，
  * 免得面板上出现「updch.open」这种字样。
@@ -100,10 +101,19 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
     try {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(status?.draft_namespace && {
+            "x-purge-instance": status.draft_namespace,
+          }),
+        },
         body: JSON.stringify({ rescue: !rescue }),
       });
       setRescue(r.refusalRetryEffort === "off");
+      if (typeof r.refusalRetry === "boolean")
+        publishSwitch(status?.draft_namespace, {
+          refusalRetry: r.refusalRetry,
+        });
       setNotice(
         r.refusalRetryEffort === "off"
           ? t("maint.rescueOn")

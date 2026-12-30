@@ -4,7 +4,7 @@ import {
   summarizePatchRows,
 } from "../../../../lib/patch-state.mjs";
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
-import { h, useEffect, useState } from "../shared/react.js";
+import { h, react, useEffect, useState } from "../shared/react.js";
 import { diagnosticText, useT } from "../shared/locale.js";
 import { Pill, HelpTip } from "./primitives.js";
 import { apiJson, hostText } from "../api/client.js";
@@ -441,21 +441,45 @@ export function Switch({
   );
 }
 
+// The sidebar and plugin detail can both be mounted. Share only confirmed
+// field changes from their own backend, never a full snapshot or a draft.
+const switchListeners = new Set();
+export function publishSwitch(owner, patch) {
+  if (owner) for (const receive of switchListeners) receive(owner, patch);
+}
+
 export function PatchGroupSwitches({ state, onSaved }) {
   const t = useT();
+  const owner = state?.draft_namespace;
+  const headers = owner ? { "x-purge-instance": owner } : {};
   const [flags, setFlags] = useState(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(null);
   useEffect(() => {
     let alive = true;
-    apiJson("/dsh-purge/boost")
+    const newer = {};
+    const receive = (instance, patch) => {
+      if (instance !== owner) return;
+      Object.assign(newer, patch);
+      setFlags((before) => before && { ...before, ...patch });
+      setNote(null);
+    };
+    switchListeners.add(receive);
+    apiJson("/dsh-purge/boost", { headers })
       .then((d) => {
         if (!alive) return;
         if (!d?.ok) throw Error(d?.error || t("page.contextError"));
         setFlags({
           contextManagement: d.contextManagement === true,
-          offStartRetry: d.offStartRetry === true,
+          // Earlier backends treat unknown POST fields as a request to turn boost off.
+          separate:
+            typeof d.offDefault === "boolean" &&
+            typeof d.refusalRetry === "boolean",
+          refusalRetry: d.refusalRetry === true,
+          offDefault: d.offDefault === true,
+          nativeOff: d.nativeOff === true,
           offStartUnavailable: d.offStartUnavailable,
+          ...newer,
         });
       })
       .catch((error) => {
@@ -463,36 +487,60 @@ export function PatchGroupSwitches({ state, onSaved }) {
       });
     return () => {
       alive = false;
+      switchListeners.delete(receive);
     };
-  }, []);
+  }, [owner]);
   const { kind, rows } = patchEvidence(state);
   const contextCounts = patchGroupCounts(
     rows.filter((r) => patchGroupOf(r.id) === "context"),
   );
+  const unavailable = flags && !flags.separate ? t("tolerance.restart") : "";
+  const offUnavailable =
+    unavailable ||
+    flags?.offStartUnavailable ||
+    (flags?.nativeOff ? t("tolerance.nativeOff") : "");
   const toggle = (key) => {
     if (!flags || busy) return;
+    if (
+      (key === "refusalRetry" && unavailable) ||
+      (key === "offDefault" && offUnavailable)
+    )
+      return;
     const next = !flags[key];
     setBusy(key);
     setNote(null);
     apiJson("/dsh-purge/boost", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ [key]: next }),
     })
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
         if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
-        const saved = { ...flags, [key]: d[key] };
-        setFlags(saved);
+        const saved = { [key]: d[key] };
+        if (key === "offDefault") saved.nativeOff = d.nativeOff === true;
+        if (owner) publishSwitch(owner, saved);
+        else setFlags((before) => ({ ...before, ...saved }));
         if (key === "contextManagement") {
           setNote({ kind: "ok", text: t("sw.saved") });
           if (typeof onSaved === "function") onSaved();
+        } else if (key === "refusalRetry") {
+          setNote({
+            kind: "ok",
+            text: saved.refusalRetry
+              ? t("tolerance.retryOn")
+              : t("tolerance.retryOff"),
+          });
         } else {
           setNote({
             kind: "ok",
-            text: saved.offStartRetry
-              ? t("tolerance.offStartOn")
-              : t("tolerance.offStartOff", { effort: d.thinkingEffort || "—" }),
+            text: saved.nativeOff
+              ? t("tolerance.nativeOff")
+              : saved.offDefault
+                ? t("tolerance.offDefaultOn")
+                : t("tolerance.offDefaultOff", {
+                    effort: d.thinkingEffort || "—",
+                  }),
           });
         }
       })
@@ -502,58 +550,83 @@ export function PatchGroupSwitches({ state, onSaved }) {
       .then(() => setBusy(""));
   };
   const ctxOn = flags ? flags.contextManagement : false;
-  const offStartOn = flags ? flags.offStartRetry : false;
+  const retryOn = flags ? flags.refusalRetry : false;
+  const offDefaultOn = flags ? flags.offDefault : false;
   return h(
-    "div",
+    react.Fragment,
     null,
-    h(
-      "div",
-      { className: "dshpp-switches" },
-      flags &&
-        h(Switch, {
-          on: offStartOn,
-          busy: busy === "offStartRetry",
-          label: t("tolerance.offStart"),
-          disabled: !!flags.offStartUnavailable,
-          desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
-          hintTitle: t("tolerance.offStart"),
-          hint: t("tolerance.offStartHint"),
-          chip: flags.offStartUnavailable
+    flags &&
+      h(Switch, {
+        on: retryOn,
+        busy: busy === "refusalRetry",
+        label: t("tolerance.retry"),
+        disabled: !!unavailable || !!busy,
+        desc:
+          unavailable ||
+          t(
+            state?.runtime_only
+              ? "tolerance.retryScoped"
+              : "tolerance.retryDesc",
+          ),
+        hintTitle: t("tolerance.retry"),
+        hint: t("tolerance.retryHint"),
+        chip: unavailable
+          ? t("tolerance.unavailable")
+          : retryOn
+            ? t("maint.enabled")
+            : t("maint.disabled"),
+        effect: t("tolerance.nextTurn"),
+        onToggle: () => toggle("refusalRetry"),
+      }),
+    flags &&
+      !state?.runtime_only &&
+      h(Switch, {
+        on: offDefaultOn,
+        busy: busy === "offDefault",
+        label: t("tolerance.offDefault"),
+        disabled: !!offUnavailable || !!busy,
+        desc: offUnavailable || t("tolerance.offDefaultDesc"),
+        hintTitle: t("tolerance.offDefault"),
+        hint: t("tolerance.offDefaultHint"),
+        chip: flags.nativeOff
+          ? t("tolerance.native")
+          : offUnavailable
             ? t("tolerance.unavailable")
-            : offStartOn
+            : offDefaultOn
               ? t("maint.enabled")
               : t("maint.disabled"),
-          effect: t("tolerance.newSessions"),
-          onToggle: () => toggle("offStartRetry"),
-        }),
-      flags &&
-        h(Switch, {
-          on: ctxOn,
-          busy: busy === "contextManagement",
-          label: t("sw.context"),
-          desc: t("sw.context.desc"),
-          hintTitle: t("sw.context"),
-          hint: t("sw.context.hint"),
-          chip:
-            kind !== "detail"
-              ? t("evidence." + kind)
-              : ctxOn
-                ? contextCounts.total !== CONTEXT_PATCH_IDS.length
-                  ? t("evidence.unknown")
-                  : t("sw.chip.on", {
-                      n: contextCounts.total,
-                      written: contextCounts.applied,
-                      pending: contextCounts.pending,
-                    }) +
-                    (contextCounts.issues
-                      ? " · " +
-                        t("health.verdict.issues", { n: contextCounts.issues })
-                      : "")
-                : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
-          effect: t("tolerance.applyRestart"),
-          onToggle: () => toggle("contextManagement"),
-        }),
-    ),
+        effect: t("tolerance.newSessions"),
+        onToggle: () => toggle("offDefault"),
+      }),
+    flags &&
+      !state?.runtime_only &&
+      h(Switch, {
+        on: ctxOn,
+        busy: busy === "contextManagement",
+        disabled: !!busy,
+        label: t("sw.context"),
+        desc: t("sw.context.desc"),
+        hintTitle: t("sw.context"),
+        hint: t("sw.context.hint"),
+        chip:
+          kind !== "detail"
+            ? t("evidence." + kind)
+            : ctxOn
+              ? contextCounts.total !== CONTEXT_PATCH_IDS.length
+                ? t("evidence.unknown")
+                : t("sw.chip.on", {
+                    n: contextCounts.total,
+                    written: contextCounts.applied,
+                    pending: contextCounts.pending,
+                  }) +
+                  (contextCounts.issues
+                    ? " · " +
+                      t("health.verdict.issues", { n: contextCounts.issues })
+                    : "")
+              : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
+        effect: t("tolerance.applyRestart"),
+        onToggle: () => toggle("contextManagement"),
+      }),
     note
       ? h(
           "p",

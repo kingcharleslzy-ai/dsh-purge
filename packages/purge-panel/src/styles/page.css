@@ -884,33 +884,25 @@
   align-items: start;
   gap: 12px;
 }
-.dshpp-tolerance-grid > *,
-.dshpp-tolerance-pair,
-.dshpp-tolerance-pair > div {
+.dshpp-tolerance-grid > * {
   min-width: 0;
-}
-.dshpp-tolerance-pair .dshpp-switches {
-  margin-top: 0;
 }
 .dshpp-tolerance-grid > .dshpp-cg-section {
   margin-top: 0;
+}
+.dshpp-tolerance-grid .dshpp-sw-note {
+  order: 1;
+  grid-column: 1 / -1;
 }
 .dshpp-tolerance .dshpp-sw {
   min-height: 136px;
 }
 @container purge-page (min-width: 740px) {
-  .dshpp-tolerance-grid.is-triple {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-  .dshpp-tolerance-grid.is-triple .dshpp-tolerance-pair .dshpp-switches {
+  .dshpp-tolerance-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .dshpp-tolerance-grid.is-triple:has(.dshpp-cg-section details[open]) {
-    display: block;
-  }
-  .dshpp-tolerance-grid.is-triple:has(.dshpp-cg-section details[open])
-    .dshpp-cg-section {
-    margin-top: 12px;
+  .dshpp-tolerance-grid > .dshpp-cg-section:has(details[open]) {
+    grid-column: 1 / -1;
   }
 }
 .dshpp-options > * {
@@ -992,12 +984,6 @@
   color: var(--dshpp-mute);
 }
 
-.dshpp-switches {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin-top: 12px;
-}
 .dshpp-sw {
   border: 1px solid var(--dshpp-line);
   border-radius: 12px;
@@ -1216,9 +1202,6 @@
   }
   .dshpp-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .dshpp-switches {
-    grid-template-columns: 1fr;
   }
   .dshpp-steps {
     grid-template-columns: 1fr;

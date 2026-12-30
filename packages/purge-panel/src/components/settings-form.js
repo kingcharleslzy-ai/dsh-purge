@@ -1266,18 +1266,13 @@ export function PurgifySection({
           ),
           h(
             "div",
-            {
-              className:
-                "dshpp-tolerance-grid" +
-                (readSettings && !scoped ? " is-triple" : ""),
-            },
+            { className: "dshpp-tolerance-grid" },
             readSettings &&
-              !scoped &&
-              h(
-                "div",
-                { className: "dshpp-tolerance-pair" },
-                h(PatchGroupSwitches, { state: s, onSaved: refreshStatus }),
-              ),
+              h(PatchGroupSwitches, {
+                key: JSON.stringify([s?.draft_namespace, scoped, refreshKey]),
+                state: s,
+                onSaved: refreshStatus,
+              }),
             h(CompactionGuardSection, {
               active,
               namespace: s?.draft_namespace ?? null,
