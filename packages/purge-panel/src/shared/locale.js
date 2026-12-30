@@ -236,6 +236,8 @@ const panelZh = {
   "diagnostic.evidence.none": "尚未找到应用记录。",
   "diagnostic.evidence.pendingReload":
     "本进程写入的补丁仍待重启。请完整退出并重开当前宿主后再核对。",
+  "diagnostic.evidence.pendingCoreReload":
+    "当前核心写入的补丁仍待重启。请等会话空闲后重启核心，再核对加载状态。",
   "diagnostic.evidence.versionMismatch":
     "磁盘应用记录为 {applied}，当前加载的是 {loaded}；不能当作已加载。",
   "diagnostic.evidence.stampRenewed":
@@ -243,9 +245,9 @@ const panelZh = {
   "diagnostic.evidence.loadedObserved":
     "本次启动在改写宿主前已核对补丁与安装一致，随后记录了该证据。",
   "diagnostic.evidence.staleRecord":
-    "这是另一个进程的启动记录；当前进程尚未重新核对，不能显示为本次已加载。",
+    "这是之前的启动记录，当前宿主尚未重新核对，不能显示为本次已加载。",
   "diagnostic.evidence.unconfirmedReload":
-    "这是另一进程的磁盘应用记录，尚无本次启动的加载核对；继续看补丁自检，不要只凭记录判定已加载。",
+    "磁盘已有写入记录，本次启动尚未核对加载情况，请查看补丁自检。",
   "diagnostic.evidence.legacyUnverified":
     "旧版应用记录没有阶段/进程证据；只能证明曾写盘，完整重开一次并再次应用后才会生成可核对的启动证据。",
   "diagnostic.probe.none":
@@ -1458,6 +1460,8 @@ const panelEn = {
   "diagnostic.evidence.none": "No apply record found yet.",
   "diagnostic.evidence.pendingReload":
     "Patches written by this process require a restart. Fully quit and reopen DSH, then check again.",
+  "diagnostic.evidence.pendingCoreReload":
+    "Patches written by the current core require a restart. Wait for active sessions to finish, restart the core, then check again.",
   "diagnostic.evidence.versionMismatch":
     "Disk apply record is {applied}, while the loaded plugin is {loaded}; cannot treat patches as loaded.",
   "diagnostic.evidence.stampRenewed":
@@ -2623,6 +2627,14 @@ diagnosticTemplates.push(
   [
     "diagnostic.untested",
     "DSH {version} 未在已验证清单内：仍可应用，写入前备份，应用后请看逐条诊断确认锚点是否漂移。",
+  ],
+  [
+    "diagnostic.evidence.staleRecord",
+    "这是另一个进程的启动记录；当前进程尚未重新核对，不能显示为本次已加载。",
+  ],
+  [
+    "diagnostic.evidence.unconfirmedReload",
+    "这是另一进程的磁盘应用记录，尚无本次启动的加载核对；继续看补丁自检，不要只凭记录判定已加载。",
   ],
 );
 for (const [key, template] of diagnosticTemplates) {
