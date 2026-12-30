@@ -6,7 +6,7 @@ import {
   useRef,
 } from "../shared/react.js";
 import { apiJson, hostText } from "../api/client.js";
-import { useT, translate as t } from "../shared/locale.js";
+import { diagnosticText, useT, translate as t } from "../shared/locale.js";
 import { Btn, HelpTip } from "./primitives.js";
 /**
  * 词条未注册时 t() 会原样返回 key；这里兜一层中文，
@@ -208,7 +208,8 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
       t("overview.diagnostics"),
       h("b", null, t("maint.checkTitle"), " · ", checkSummary),
     ),
-    check?.readError && h("p", { role: "alert" }, check.readError),
+    check?.readError &&
+      h("p", { role: "alert" }, diagnosticText(check.readError)),
     permission &&
       h("p", { className: "dshpp-hint" }, t("maint.permissionHint")),
     h(
@@ -260,7 +261,11 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                           ? "is-ok"
                           : "is-bad"),
                   }),
-                  h("span", { className: "dshpp-check-name" }, layer.title),
+                  h(
+                    "span",
+                    { className: "dshpp-check-name" },
+                    diagnosticText(layer.title),
+                  ),
                   h(
                     "span",
                     { className: "dshpp-check-val" },
@@ -281,7 +286,11 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                               : `${layer.applied}/${layer.required ?? layer.total}`,
                   ),
                   layer.note
-                    ? h(HelpTip, { title: layer.title }, layer.note)
+                    ? h(
+                        HelpTip,
+                        { title: diagnosticText(layer.title) },
+                        diagnosticText(layer.note),
+                      )
                     : null,
                 ),
               )
@@ -311,10 +320,10 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
                 headers: { "content-type": "application/json" },
                 body: "{}",
               });
-              setNotice(r.message || "");
+              setNotice(diagnosticText(r.message) || "");
               onStatus();
             } catch (e) {
-              setNotice(e.message);
+              setNotice(diagnosticText(e.message));
             } finally {
               setBusy(false);
             }
@@ -391,9 +400,9 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
           h(
             "div",
             { className: "dshpp-muted" },
-            evidence.host_patches?.note || "",
+            diagnosticText(evidence.host_patches?.note) || "",
             " ",
-            evidence.probe?.note || "",
+            diagnosticText(evidence.probe?.note) || "",
           ),
         )
       : null,
@@ -417,10 +426,13 @@ export function maintenanceNotice(op, result) {
     return t("maint.created", { id: result.id });
   }
   if (op === "rollback")
-    return (result.note || t("maint.rolledBack")) + t("maint.mustRestart");
+    return (
+      (diagnosticText(result.note) || t("maint.rolledBack")) +
+      t("maint.mustRestart")
+    );
   if (op === "update") {
     if (result.applied === false || result.skipped)
-      return result.note || t("maint.noUpdate");
+      return diagnosticText(result.note) || t("maint.noUpdate");
     if (result.applied || result.needRestart || result.restart_required) {
       const version =
         result.release?.version || result.localVersion || result.remoteVersion;
@@ -440,9 +452,9 @@ export function maintenanceNotice(op, result) {
         t("maint.mustRestart")
       );
     }
-    return result.note || t("maint.checkStatus");
+    return diagnosticText(result.note) || t("maint.checkStatus");
   }
-  return result.note || t("maint.done");
+  return diagnosticText(result.note) || t("maint.done");
 }
 
 export function UpdatePreferences({
@@ -578,7 +590,9 @@ export function UpdatePreferences({
           error,
         ].filter(Boolean),
       ),
-    ].map((message) => h("p", { key: message, role: "alert" }, message)),
+    ].map((message) =>
+      h("p", { key: message, role: "alert" }, diagnosticText(message)),
+    ),
   );
 }
 

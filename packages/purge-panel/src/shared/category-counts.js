@@ -1,3 +1,5 @@
+import { translate } from "./locale.js";
+
 export const validCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
 
 export function categoryCounts(files) {
@@ -25,7 +27,8 @@ export function categoryCounts(files) {
   const catShown = (category) => {
     const local = localCount(category);
     const stored = validCount(category.n);
-    if (local == null || stored == null) return stored ? "库 " + stored : "—";
+    if (local == null || stored == null)
+      return stored ? translate("drill.counts.stored", { n: stored }) : "—";
     return String(stored + local);
   };
   return { fileCount, localCount, catShown, conflict };
