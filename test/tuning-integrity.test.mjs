@@ -81,6 +81,13 @@ test("linked tuning keeps the link, including when the target is missing", { ski
   assert.equal(fs.statSync(target).mode & 0o777, 0o640);
 });
 
+test("refusal retry defaults on and an explicit false still disables it", t => {
+  const { home, file } = fixture(t);
+  assert.equal(readTuning(home).refusalRetry, true);
+  fs.writeFileSync(file, JSON.stringify({ refusalRetry: false }));
+  assert.equal(readTuning(home).refusalRetry, false);
+});
+
 test("refusal retry rescue is opt-in and invalid values fall back", t => {
   const { home, file } = fixture(t);
   assert.equal(readTuning(home).refusalRetryEffort, "");

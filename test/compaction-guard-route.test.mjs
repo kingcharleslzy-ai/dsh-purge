@@ -430,3 +430,56 @@ test("off-start retry sets new sessions Off, enables retry, and clears the legac
   assert.equal(JSON.parse(legacy.body).refusalRetryEffort, "off");
   assert.equal(readTuning(home).refusalRetryEffort, "off");
 });
+
+test("off-start retry toggle still works with refusal retry enabled by default", async (t) => {
+  const { call, home } = await bootRoutes(t);
+  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
+  fs.mkdirSync(path.dirname(profile), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(profile), "package.json"), "{}");
+  fs.writeFileSync(
+    profile,
+    [
+      "- id: agent-default-model",
+      "  config:",
+      "    provider: deepseek-account",
+      "    model: deepseek-flash",
+      "    reasoningEffort: max",
+      "",
+    ].join("\n"),
+  );
+
+  const before = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(before.refusalRetry, true);
+  assert.equal(before.thinkingEffort, "max");
+  assert.equal(before.offStartRetry, false);
+
+  const enabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: true },
+  });
+  assert.equal(enabled.code, 200);
+  const on = JSON.parse(enabled.body);
+  assert.deepEqual(
+    {
+      offStartRetry: on.offStartRetry,
+      thinkingEffort: on.thinkingEffort,
+      refusalRetry: on.refusalRetry,
+      refusalRetryEffort: on.refusalRetryEffort,
+    },
+    { offStartRetry: true, thinkingEffort: "off", refusalRetry: true, refusalRetryEffort: "" },
+  );
+  assert.equal(readTuning(home).refusalRetry, true);
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
+
+  const disabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: false },
+  });
+  assert.equal(disabled.code, 200);
+  const off = JSON.parse(disabled.body);
+  assert.equal(off.offStartRetry, false);
+  assert.equal(off.thinkingEffort, "max");
+  assert.equal(off.refusalRetry, true);
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: max/);
+  assert.equal(JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry, false);
+});
