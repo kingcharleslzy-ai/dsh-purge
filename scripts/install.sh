@@ -67,6 +67,21 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/purge-bootstrap.XXXXXX")
 trap 'rm -rf "$TMP"' 0
 trap 'exit 130' INT
 trap 'exit 143' TERM
-curl -fsSL --connect-timeout 20 --max-time 90 https://raw.githubusercontent.com/kingcharleslzy-ai/dsh-purge/master/scripts/bootstrap-install.mjs -o "$TMP/bootstrap-install.mjs"
+BOOTSTRAP_REF="v1.9.11"
+curl -fsSL --connect-timeout 20 --max-time 90 "https://raw.githubusercontent.com/kingcharleslzy-ai/dsh-purge/${BOOTSTRAP_REF}/scripts/bootstrap-install.mjs" -o "$TMP/bootstrap-install.mjs"
+if [ -n "${PURGE_BOOTSTRAP_SHA256:-}" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL_SHA256="$(sha256sum "$TMP/bootstrap-install.mjs" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    ACTUAL_SHA256="$(shasum -a 256 "$TMP/bootstrap-install.mjs" | awk '{print $1}')"
+  else
+    echo 'Cannot verify PURGE_BOOTSTRAP_SHA256: neither sha256sum nor shasum found.' >&2
+    exit 1
+  fi
+  if [ "$ACTUAL_SHA256" != "$PURGE_BOOTSTRAP_SHA256" ]; then
+    echo "bootstrap-install.mjs SHA256 mismatch: expected $PURGE_BOOTSTRAP_SHA256, got $ACTUAL_SHA256" >&2
+    exit 1
+  fi
+fi
 if [ -n "${PURGE_VERSION:-}" ]; then set -- "--version=$PURGE_VERSION" "$@"; fi
 ELECTRON_RUN_AS_NODE=1 "$RUNTIME" "$TMP/bootstrap-install.mjs" "$@"
