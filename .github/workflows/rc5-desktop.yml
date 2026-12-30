@@ -33,8 +33,14 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-rc5-v1-${{ hashFiles('scripts/check-rc5-desktop.ps1') }}
       - name: Inspect the signed rc.5 installation and open its desktop window
         shell: pwsh
+        env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
         run: ./scripts/check-rc5-desktop.ps1 -Upgrade:('${{ matrix.install }}' -eq 'upgrade')
 
   same-path-upgrade:
@@ -52,6 +58,12 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-samepath-v1-${{ matrix.mode }}-${{ hashFiles('scripts/check-same-path-upgrade.ps1') }}
       - name: Compare signed same-path upgrades with and without the old runtime junction
         shell: pwsh
+        env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
         run: ./scripts/check-same-path-upgrade.ps1 -Mode '${{ matrix.mode }}'

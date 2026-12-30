@@ -113,12 +113,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./test/install-windows.ps1
+      - name: Cache Electron runtime binary
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Real Windows Electron handoff lifecycle
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           $runtime = Join-Path ([IO.Path]::GetTempPath()) 'purge-electron'
-          npm install --prefix $runtime --no-package-lock --no-audit --no-fund electron@44.7.0
+          npm install --prefix $runtime --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node (Join-Path $runtime 'node_modules/electron/install.js')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -141,10 +149,12 @@ jobs:
       - name: Real macOS Electron diagnostics and manual-quit handoff
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           set -euo pipefail
           runtime="$RUNNER_TEMP/purge-electron"
-          npm install --prefix "$runtime" --no-package-lock --no-audit --no-fund electron@44.7.0
+          npm install --prefix "$runtime" --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
           node "$runtime/node_modules/electron/install.js"
           export PURGE_ELECTRON_EXEC="$runtime/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
           npm run test:electron
@@ -205,10 +215,17 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
         env: *npm-ci-cache
+      - name: Cache Electron runtime binary
+        if: runner.os != 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Actual official host upgrade, rollback and failed rollback recovery
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
           PURGE_TEST_NEXT_DSH: ${{ matrix.os == 'ubuntu-latest' && '0.4.0-rc.1' || matrix.os == 'macos-latest' && '0.3.0-rc.2' || '0.2.1-rc.2' }}
         run: |
           set -euo pipefail
@@ -257,7 +274,7 @@ jobs:
           export PURGE_LINK_TEST_PNPM="$PURGE_TEST_NPM_ROOT/node_modules/pnpm/bin/pnpm.cjs"
           engine="$(command -v node)"
           if [ "$RUNNER_OS" != Linux ]; then
-            npm install --prefix "$RUNNER_TEMP/linked-electron" --no-package-lock --no-audit --no-fund electron@44.7.0
+            npm install --prefix "$RUNNER_TEMP/linked-electron" --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
             node "$RUNNER_TEMP/linked-electron/node_modules/electron/install.js"
             if [ "$RUNNER_OS" = Windows ]; then
               engine="$RUNNER_TEMP/linked-electron/node_modules/electron/dist/electron.exe"
@@ -267,8 +284,20 @@ jobs:
             export ELECTRON_RUN_AS_NODE=1
           fi
           "$engine" --test test/remove-tree.test.mjs
-          "$engine" scripts/check-linked-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
-          "$engine" scripts/check-npm-alias-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          candidate_tgz="dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          linked_log="$RUNNER_TEMP/linked-install.log"
+          alias_log="$RUNNER_TEMP/npm-alias.log"
+          pnpm_config_store_dir="$RUNNER_TEMP/pnpm-store-linked" "$engine" scripts/check-linked-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "$candidate_tgz" >"$linked_log" 2>&1 &
+          linked_pid=$!
+          pnpm_config_store_dir="$RUNNER_TEMP/pnpm-store-alias" "$engine" scripts/check-npm-alias-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "$candidate_tgz" >"$alias_log" 2>&1 &
+          alias_pid=$!
+          linked_rc=0
+          wait "$linked_pid" || linked_rc=$?
+          alias_rc=0
+          wait "$alias_pid" || alias_rc=$?
+          cat "$linked_log"
+          cat "$alias_log"
+          test "$linked_rc" -eq 0 && test "$alias_rc" -eq 0
 
   native-prompt-022:
     strategy:
@@ -285,8 +314,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
         env: *npm-ci-cache
+      - name: Cache Electron runtime binary
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Official prompt and persona services in isolated Electron
         shell: bash
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           set -euo pipefail
           runtime="$RUNNER_TEMP/purge-native-prompt-022"
