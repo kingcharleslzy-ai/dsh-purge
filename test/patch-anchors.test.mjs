@@ -664,4 +664,35 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
     if (fault==='unreadable') fs.rmdirSync(files[1]);
   }
+  // Probed 0.4.x builds must verify both exact attribution suffixes and sibling dsh-agent-loop version.
+  const probedTails = [
+    ' Messages from other agents begin with \\"Agent <name> sent a message:\\". Other user messages come from the human user, who reads this conversation directly. You can still message other agents to coordinate, but answer the human user in your reply."',
+    " Messages from other agents begin with '\n    + '\"Agent <name> sent a message:\". Other user messages come from the human user, who reads this conversation '\n    + 'directly. You can still message other agents to coordinate, but answer the human user in your reply.'",
+  ];
+  const probed = selected[0].replacements.map(({pattern}, i) =>
+    ('const SUBAGENT_DELEGATION_CONTEXT = ' + (i ? '' : '"') + pattern + probedTails[i] + ';\n').replaceAll('\n', '\r\n'));
+  const loopManifest = path.join(pkg, '../dsh-agent-loop/package.json');
+  fs.mkdirSync(path.dirname(loopManifest), {recursive: true});
+  const writeProbed = () => files.forEach((file, i) => fs.writeFileSync(file, probed[i]));
+  for (const version of ['0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2']) {
+    writeProbed();
+    setVersion(version);
+    fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version}));
+    assert.equal((await check()).status[37], 'pending', version);
+    assert.equal((await apply()).applied, 2, version);
+    assert.equal((await check()).status[37], 'applied', version);
+    assert.equal((await apply()).status, 'already', version);
+    assert.deepEqual((await revertAll(base)).errors, [], version);
+    files.forEach((file, i) => assert.equal(fs.readFileSync(file, 'utf8'), probed[i], version));
+  }
+  // Sibling version drift and attribution suffix tampering are still blocked on probed builds.
+  writeProbed();
+  setVersion('0.4.0-rc.2');
+  fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version: '0.4.0-rc.1'}));
+  assert.equal((await check()).status[37], 'unmatched');
+  assert.equal((await apply()).status, 'failed');
+  fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version: '0.4.0-rc.2'}));
+  fs.writeFileSync(files[0], probed[0].replace('conversation directly', 'conversation altered'));
+  assert.equal((await check()).status[37], 'unmatched');
+  assert.equal((await apply()).status, 'failed');
 });

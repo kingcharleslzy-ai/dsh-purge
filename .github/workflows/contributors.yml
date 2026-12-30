@@ -11,6 +11,7 @@ on:
       - .github/workflows/contributors.yml
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: contributor-avatars
   cancel-in-progress: false
@@ -36,10 +37,20 @@ jobs:
           git diff --check
       - name: Commit only generated documentation
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git add README.md README.zh-CN.md docs/README.en.md .github/contributors.json
           if git diff --cached --quiet; then exit 0; fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            active=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?per_page=10" \
+              --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting")] | length')
+            if [ "$active" != "0" ]; then
+              echo "Skipping scheduled contributor avatar push while a Community release workflow is active."
+              exit 0
+            fi
+          fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: refresh contributor avatars'
           # A concurrent human push must win: never force-push or overwrite it.
           git push origin HEAD:"${{ github.event.repository.default_branch }}"
