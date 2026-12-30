@@ -2,12 +2,55 @@
 param([ValidateSet('legacy','control','migrated','dual','rc5-control','rc5-live','rc5-backup','rc5-guard','candidate')][string]$Mode,
       [string]$Candidate)
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -notin 'Windows','macOS') { throw 'Hosted desktop checks only' }
 
-# The hosted download must not depend on a separate curl process per chunk.
-# One bounded client handles the probe and body. Callers verify the final
-# digest and publisher independently before launching anything.
-function Save-DesktopInstaller([string]$Url, [string]$Path) {
+# Only immutable, digest-pinned public installers may be shared across test
+# runs. The caller still checks the publisher on its own disposable copy.
+function Save-DesktopInstaller([string]$Url, [string]$Path, [string[]]$Hash) {
+    $cache = $env:PURGE_TEST_INSTALLER_CACHE
+    if (!$cache -or !$Hash.Count) { Receive-DesktopInstaller $Url $Path; return }
+    if (![IO.Path]::IsPathFullyQualified($cache) -or
+        $Url -cnotmatch '^https://download\.deepseek\.com/dsh-desk/bin/(win-x64|mac-arm64)/(stable/|develop/)?deepseek-harness-[0-9A-Za-z.-]+\.(exe|zip)$' -or
+        @($Hash -notmatch '^[0-9a-f]{64}$').Count) { throw 'Invalid test cache directory, installer URL or digest' }
+    $dir = [IO.Directory]::CreateDirectory($cache)
+    if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Installer cache must be a real directory' }
+    $stage = Join-Path $dir.FullName ('.incoming-' + [guid]::NewGuid())
+    $copy = "$Path.$([guid]::NewGuid()).tmp"
+    try {
+        foreach ($digest in $Hash) {
+            $entry = Join-Path $dir.FullName ($digest.ToLowerInvariant() + '.installer')
+            try { $item = Get-Item -LiteralPath $entry -Force -ErrorAction Stop }
+            catch [System.Management.Automation.ItemNotFoundException] { continue }
+            if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Unsafe installer cache entry: $entry"
+            }
+            if ($item.Length -gt 0 -and $item.Length -le 512MB) {
+                [IO.File]::Copy($entry, $copy)
+                if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -eq $digest) {
+                    [IO.File]::Move($copy, $Path, $true)
+                    Write-Host "Verified installer cache hit: $digest"
+                    return
+                }
+                [IO.File]::Delete($copy)
+            }
+            Write-Warning "Invalid installer cache entry $digest. Fetching a verified replacement."
+        }
+        [void][IO.Directory]::CreateDirectory($stage)
+        $download = Join-Path $stage 'download'
+        Receive-DesktopInstaller $Url $download
+        $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
+        if ($actual -notin $Hash) { throw "Incorrect installer digest for $Url" }
+        [IO.File]::Copy($download, $copy)
+        [IO.File]::Move($download, (Join-Path $dir.FullName ($actual.ToLowerInvariant() + '.installer')), $true)
+        [IO.File]::Move($copy, $Path, $true)
+        Write-Host "Verified installer cached: $actual"
+    } finally {
+        [IO.File]::Delete($copy)
+        if ([IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+    }
+}
+
+# One bounded client handles the probe and all chunks.
+function Receive-DesktopInstaller([string]$Url, [string]$Path) {
     $chunk = 16MB
     $client = [System.Net.Http.HttpClient]::new()
     $client.MaxResponseContentBufferSize = $chunk
@@ -69,7 +112,7 @@ function Save-DesktopInstaller([string]$Url, [string]$Path) {
     } finally { $output.Dispose() }
 }
 if ($MyInvocation.InvocationName -eq '.') { return }
-if ($env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
 
 $root = Join-Path $env:RUNNER_TEMP ('same-path-' + [guid]::NewGuid())
 New-Item -ItemType Directory $root | Out-Null
@@ -81,7 +124,7 @@ $exe = Join-Path $target 'DeepSeek Harness.exe'
 $env:DSH_HOME = Join-Path $root 'profile'
 function Install-Signed([string]$Version,[string]$Channel,[string[]]$Hash,[string]$Flags) {
     $file = Join-Path $root "$Version.exe"
-    Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/win-x64/${Channel}deepseek-harness-$Version-win-x64.exe" $file
+    Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/win-x64/${Channel}deepseek-harness-$Version-win-x64.exe" $file $Hash
     if ((Get-FileHash $file).Hash -notin $Hash) { throw "Incorrect installer digest $Version" }
     $sig = Get-AuthenticodeSignature $file
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Unexpected signer' }
@@ -113,7 +156,7 @@ console.log(JSON.stringify(Object.entries(steps).map(([step,version])=>({step,ve
         $step = $build.step
         $release = $build.version
         $flags = if ($step -eq 'before') { '' } else { '--updated ' }
-        $hashes = @($build.installer) + @($build.alternateInstallers | ForEach-Object { $_.installer })
+        $hashes = @($build.installer) + @($build.alternateInstallers | Where-Object { $_ } | ForEach-Object { $_.installer })
         Install-Signed $release $build.channel $hashes $flags
         node test/fixtures/windows-lifecycle.mjs $step $root $pkg $release
         if ($LASTEXITCODE) { throw "Desktop lifecycle failed on $release" }

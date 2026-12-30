@@ -4,6 +4,80 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
+
+// Reuse the real npm host, but never edit the tree the package manager uses.
+// The released files are extracted from digest-verified archives by CI.
+export async function checkPatchUpgrade(source, releases) {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()), 'purge-replay-'));
+  const base = path.join(root, 'node_modules/@deepseek-ai');
+  const home = path.join(root, 'home');
+  const profile = path.join(home, 'profiles/web');
+  const env = {HOME:home, USERPROFILE:home, DSH_HOME:home, DSH_PROFILE:'web',
+    PURGE_PROFILE_DIR:profile, DSH_SURFACE:'web', DSH_BASE:base, XDG_CONFIG_HOME:home};
+  const saved = {...process.env};
+  try {
+    Object.assign(process.env, env);
+    fs.mkdirSync(profile, {recursive:true});
+    fs.writeFileSync(path.join(profile, 'package.json'), '{"name":"dsh-profile-web","private":true}');
+    fs.writeFileSync(path.join(home, 'prompt-inject.md'), 'Personal text');
+    fs.cpSync(source, base, {recursive:true, mode:fs.constants.COPYFILE_FICLONE, filter:file => {
+      assert.ok(!fs.lstatSync(file).isSymbolicLink(), file);
+      return true;
+    }});
+    const current = await import('../lib/core.js');
+    const {commitPresetRestore} = await import('../lib/preset-transition.mjs');
+    const options = {dshHome:home, surface:'web'};
+    const apply = async core => {
+      assert.deepEqual((await core.backupAll(base)).errors, []);
+      const report = core.summarizeApplyReport(await core.applyPatches(base, core.ALL_PATCHES, options));
+      assert.deepEqual(report.failed, []);
+      return report.applied;
+    };
+    for (const release of releases) {
+      const pkg = JSON.parse(fs.readFileSync(path.join(release,'package.json')));
+      assert.equal(pkg.name,'dsh-purge-community');
+      assert.equal(pkg.version, path.basename(path.dirname(release)).replace(/^v/, ''), 'release tag mismatch');
+      const old = await import(pathToFileURL(path.join(release,'lib/core.js')));
+      const files = new Set([path.join(profile,'package.json'), path.join(home,'prompt-inject.md')]);
+      for (const core of [old,current]) {
+        for (const file of Object.values(core.targetFiles(base,home)).flat().filter(Boolean)) {
+          assert.ok(path.resolve(file).startsWith(root+path.sep), file);
+          files.add(file);
+        }
+      }
+      const snapshot = () => new Map([...files].map(file => [file, fs.existsSync(file)
+        ? createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null]));
+      const before = snapshot();
+      assert.ok(await apply(old) > 0);
+      const installed = snapshot();
+      const status = await current.patchStatusDetail(base, current.ALL_PATCHES, options);
+      const invalid = new Set(['unmatched','drifted','unreadable','partial','unknown']);
+      assert.deepEqual(Object.entries(status.status).filter(([,s])=>invalid.has(s)), []);
+      assert.deepEqual(Object.values(status.files).flat().filter(r=>invalid.has(r.status)), []);
+      const plan = await current.planPresetRestore({ai_base:base, dsh_home:home, files:status.targets});
+      assert.deepEqual(plan.errors, []);
+      assert.ok(plan.writes.length > 0);
+      await commitPresetRestore(plan, () => ({ok:true}));
+      assert.deepEqual(snapshot(), before);
+      assert.ok(await apply(old) > 0);
+      assert.deepEqual(snapshot(), installed);
+      const written = await apply(current);
+      const after = snapshot();
+      const drift = await current.patchDrift(base, current.ALL_PATCHES, options);
+      for (const key of ['drifted','optionalDrift','missing','chained']) assert.deepEqual(drift[key], []);
+      assert.equal(await apply(current), 0);
+      assert.deepEqual(snapshot(), after);
+      assert.deepEqual((await current.revertAll(base, {verifyRestore:true})).errors, []);
+      assert.deepEqual(snapshot(), before);
+      console.log('Release', pkg.version, 'upgraded:', written, 'writes, repeat zero, restored', files.size, 'targets');
+    }
+  } finally {
+    for (const key of Object.keys(env)) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
+    fs.rmSync(root,{recursive:true,force:true,maxRetries:3});
+  }
+}
 
 export async function checkDesktopStage(stage, expectedVersion) {
   const root = fs.realpathSync(path.dirname(path.dirname(stage)));
@@ -83,7 +157,7 @@ export async function checkDesktopStage(stage, expectedVersion) {
   // Re-enter through the real layout check and require the same result as a clean install.
   const projection = path.join(base, 'dsh-system-prompt', 'lib', 'index.js');
   const current = fs.readFileSync(projection, 'utf8');
-  const old = ALL_PATCHES.find(p => p.id === 55).replacements.find(r => r.pattern.includes('state.sections.some(ownsSection)'));
+  const old = ALL_PATCHES.find(p => p.id === 55).replacements.find(r => r.previousOutput);
   assert.ok(current.includes(old.replace));
   fs.writeFileSync(projection, current.replace(old.replace, () => old.pattern));
   const upgrade = await patchStatusDetail(base, ALL_PATCHES, options);

@@ -86,9 +86,18 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      # Cache only the current stable line. Every hit is verified again
+      # before extraction. No profiles, npm trees or test outputs are shared.
+      - &installer-cache
+        if: matrix.channel == 'stable' && startsWith(matrix.version, '0.4.')
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-v1-${{ matrix.digest }}
       - name: Verify official Windows installer and native files without execution
         shell: pwsh
         env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
           VERSION: ${{ matrix.version }}
           KEY: ${{ matrix.key || matrix.version }}
           CHANNEL: ${{ matrix.channel || 'stable' }}
@@ -106,7 +115,7 @@ jobs:
           $installer = Join-Path $root 'installer.exe'
           $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/$env:CHANNEL/deepseek-harness-$env:VERSION.exe"
           . ./scripts/check-same-path-upgrade.ps1
-          Save-DesktopInstaller $url $installer
+          Save-DesktopInstaller $url $installer $env:DIGEST
           if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Assert-DeepSeekSignature $installer
           node scripts/check-signed-sidecars.mjs $root $env:KEY
@@ -171,9 +180,11 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - *installer-cache
       - name: Verify official macOS app and native files without execution
         shell: bash
         env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
           VERSION: ${{ matrix.version }}
           KEY: ${{ matrix.key || matrix.version }}
           CHANNEL: ${{ matrix.channel || 'stable' }}
@@ -183,7 +194,7 @@ jobs:
           root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
           DSH_ZIP="$root/dsh.zip" pwsh -NoProfile -NonInteractive -Command '
             . ./scripts/check-same-path-upgrade.ps1
-            Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$env:CHANNEL/deepseek-harness-$env:VERSION.zip" $env:DSH_ZIP
+            Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$env:CHANNEL/deepseek-harness-$env:VERSION.zip" $env:DSH_ZIP $env:DIGEST
           '
           echo "$DIGEST  $root/dsh.zip" | shasum -a 256 -c -
           ditto -x -k "$root/dsh.zip" "$root"
