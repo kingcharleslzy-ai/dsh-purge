@@ -411,13 +411,54 @@ test("off-start retry sets new sessions Off, enables retry, and clears the legac
     const status=JSON.parse((await call("/dsh-purge/boost")).body);
     assert.equal(status.thinkingEffort,null);
     assert.ok(status.offStartUnavailable);
-    for(const body of [{offStartRetry:true},{thinkingOff:true}]) {
+    for(const body of [{offDefault:true},{offDefault:false},{offStartRetry:true},{thinkingOff:true}]) {
       const blocked=await call("/dsh-purge/boost",{method:"POST",body});
       assert.notEqual(blocked.code,200);
       assert.ok(!blocked.body.includes(CANARY));
     }
     assert.equal(fs.readFileSync(profile,"utf8"),invalid);
     assert.deepEqual(fs.readFileSync(tuning),bytes);
+  }
+  fs.writeFileSync(profile,yaml);
+
+  // Independent settings reuse the same profile transaction, including older clients.
+  const toggle = body => call("/dsh-purge/boost", {method:"POST", body});
+  const get = async () => JSON.parse((await call("/dsh-purge/boost")).body);
+  writeTuning({refusalRetry:true, refusalRetryEffort:"low", custom:"keep"},home);
+  for (const body of [{refusalRetry:1},{offDefault:"yes"},{refusalRetry:false,offDefault:true}])
+    assert.equal((await toggle(body)).code,400);
+  assert.equal((await get()).refusalRetry,true);
+  assert.equal((await toggle({refusalRetry:false})).code,200);
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml);
+  for (const enabled of [true,true,false,false]) {
+    const result=await toggle({offDefault:enabled});
+    assert.equal(result.code,200);
+    const state=await get();
+    assert.equal(state.offDefault,enabled);
+    assert.equal(state.thinkingEffort,enabled ? "off" : "low");
+    assert.equal(state.refusalRetry,false);
+    assert.equal(state.refusalRetryEffort,"low");
+    assert.equal(readTuning(home).custom,"keep");
+  }
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml);
+  await toggle({offDefault:true});
+  await toggle({refusalRetry:true});
+  assert.equal((await get()).offDefault,true);
+  const other=fs.readFileSync(profile,"utf8").replace("deepseek-flash","another-model");
+  fs.writeFileSync(profile,other);
+  assert.equal((await get()).nativeOff,true);
+  await toggle({offDefault:false});
+  assert.equal(fs.readFileSync(profile,"utf8"),other,"never restore a different model");
+  fs.writeFileSync(profile,manual);
+  await toggle({offDefault:false});
+  assert.equal(fs.readFileSync(profile,"utf8"),manual,"keep a manual change");
+  const native=yaml.replace("'low'", "'off'");
+  fs.writeFileSync(profile,native);
+  const preserved=fs.readFileSync(tuning);
+  for (const body of [{offDefault:true},{offDefault:false},{thinkingOff:false}]) {
+    assert.equal(JSON.parse((await toggle(body)).body).nativeOff,true);
+    assert.equal(fs.readFileSync(profile,"utf8"),native);
+    assert.deepEqual(fs.readFileSync(tuning),preserved);
   }
   fs.writeFileSync(profile,yaml);
 
@@ -429,120 +470,4 @@ test("off-start retry sets new sessions Off, enables retry, and clears the legac
   assert.equal(legacy.code, 200);
   assert.equal(JSON.parse(legacy.body).refusalRetryEffort, "off");
   assert.equal(readTuning(home).refusalRetryEffort, "off");
-});
-
-test("off-start retry toggle still works with refusal retry enabled by default", async (t) => {
-  const { call, home } = await bootRoutes(t);
-  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
-  fs.mkdirSync(path.dirname(profile), { recursive: true });
-  fs.writeFileSync(path.join(path.dirname(profile), "package.json"), "{}");
-  fs.writeFileSync(
-    profile,
-    [
-      "- id: agent-default-model",
-      "  config:",
-      "    provider: deepseek-account",
-      "    model: deepseek-flash",
-      "    reasoningEffort: max",
-      "",
-    ].join("\n"),
-  );
-
-  const before = JSON.parse((await call("/dsh-purge/boost")).body);
-  assert.equal(before.refusalRetry, true);
-  assert.equal(before.thinkingEffort, "max");
-  assert.equal(before.offStartRetry, false);
-
-  const enabled = await call("/dsh-purge/boost", {
-    method: "POST",
-    body: { offStartRetry: true },
-  });
-  assert.equal(enabled.code, 200);
-  const on = JSON.parse(enabled.body);
-  assert.deepEqual(
-    {
-      offStartRetry: on.offStartRetry,
-      thinkingEffort: on.thinkingEffort,
-      refusalRetry: on.refusalRetry,
-      refusalRetryEffort: on.refusalRetryEffort,
-    },
-    { offStartRetry: true, thinkingEffort: "off", refusalRetry: true, refusalRetryEffort: "" },
-  );
-  assert.equal(readTuning(home).refusalRetry, true);
-  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
-
-  const disabled = await call("/dsh-purge/boost", {
-    method: "POST",
-    body: { offStartRetry: false },
-  });
-  assert.equal(disabled.code, 200);
-  const off = JSON.parse(disabled.body);
-  assert.equal(off.offStartRetry, false);
-  assert.equal(off.thinkingEffort, "max");
-  assert.equal(off.refusalRetry, true);
-  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: max/);
-  assert.equal(JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry, false);
-});
-
-test("refusal retry and new-session Off toggles are independent", async (t) => {
-  const { call, home } = await bootRoutes(t);
-  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
-  fs.mkdirSync(path.dirname(profile), { recursive: true });
-  fs.writeFileSync(path.join(path.dirname(profile), "package.json"), "{}");
-  fs.writeFileSync(
-    profile,
-    [
-      "- id: agent-default-model",
-      "  config:",
-      "    provider: deepseek-account",
-      "    model: deepseek-flash",
-      "    reasoningEffort: high",
-      "",
-    ].join("\n"),
-  );
-
-  let state = JSON.parse((await call("/dsh-purge/boost")).body);
-  assert.equal(state.refusalRetry, true);
-  assert.equal(state.offDefault, false);
-  assert.equal(state.thinkingEffort, "high");
-
-  let response = await call("/dsh-purge/boost", { method: "POST", body: { refusalRetry: false } });
-  assert.equal(response.code, 200);
-  assert.equal(JSON.parse(response.body).refusalRetry, false);
-  assert.equal(readTuning(home).refusalRetry, false);
-  state = JSON.parse((await call("/dsh-purge/boost")).body);
-  assert.equal(state.refusalRetry, false);
-  assert.equal(state.offDefault, false);
-  assert.equal(state.thinkingEffort, "high");
-
-  response = await call("/dsh-purge/boost", { method: "POST", body: { offDefault: true } });
-  assert.equal(response.code, 200);
-  const enabled = JSON.parse(response.body);
-  assert.deepEqual(
-    { offDefault: enabled.offDefault, thinkingEffort: enabled.thinkingEffort, refusalRetry: enabled.refusalRetry },
-    { offDefault: true, thinkingEffort: "off", refusalRetry: false },
-  );
-  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
-  assert.equal(readTuning(home).refusalRetry, false, "turning Off on must not force retry on");
-  state = JSON.parse((await call("/dsh-purge/boost")).body);
-  assert.equal(state.offDefault, true);
-  assert.equal(state.thinkingEffort, "off");
-  assert.equal(state.refusalRetry, false);
-
-  response = await call("/dsh-purge/boost", { method: "POST", body: { offDefault: false } });
-  assert.equal(response.code, 200);
-  assert.equal(JSON.parse(response.body).thinkingEffort, "high");
-  assert.equal(JSON.parse(response.body).offDefault, false);
-  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: high/);
-
-  response = await call("/dsh-purge/boost", { method: "POST", body: { refusalRetry: true } });
-  assert.equal(JSON.parse(response.body).refusalRetry, true);
-  state = JSON.parse((await call("/dsh-purge/boost")).body);
-  assert.equal(state.thinkingEffort, "high");
-  assert.equal(state.offDefault, false);
-
-  for (const body of [{ refusalRetry: "yes" }, { offDefault: 1 }]) {
-    const bad = await call("/dsh-purge/boost", { method: "POST", body });
-    assert.equal(bad.code, 400);
-  }
 });

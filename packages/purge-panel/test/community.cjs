@@ -63,7 +63,12 @@ const responses = {
   "/dsh-purge/own-servers": { ok: true, content: "example.test" },
   "/dsh-purge/hooks-deny": { ok: true, hooksDenyBypass: false },
   "/dsh-purge/drill-grant": { ok: true, granted: false },
-  "/dsh-purge/boost": { ok: true, enabled: true },
+  "/dsh-purge/boost": {
+    ok: true,
+    enabled: true,
+    refusalRetry: false,
+    offDefault: false,
+  },
   "/dsh-purge/selfcheck": {
     ok: true,
     host: "/fixture",
@@ -223,10 +228,52 @@ responses["/dsh-purge/community"] = {
 win.confirm = () => true;
 (async () => {
   let tree;
-  await act(async () => {
-    tree = create(React.createElement(body, { t: ctx.locale.bind() }));
-    await new Promise((r) => setTimeout(r, 15));
-  });
+  const mount = () =>
+    act(async () => {
+      tree = create(React.createElement(body, { t: ctx.locale.bind() }));
+      await new Promise((r) => setTimeout(r, 15));
+    });
+  const settings = responses["/dsh-purge/boost"];
+  for (const state of [
+    { ok: true, enabled: true, refusalRetry: false },
+    { ...settings, offDefault: true, nativeOff: true },
+    { ...settings, offStartUnavailable: "仅限桌面" },
+  ]) {
+    responses["/dsh-purge/boost"] = state;
+    await mount();
+    const control = (label) =>
+      tree.root.findByProps({ role: "switch", "aria-label": label });
+    assert.equal(control("新会话默认 Off").props.disabled, true);
+    assert.equal(
+      control("拒答自动重试").props.disabled,
+      state.offDefault === undefined,
+    );
+    await act(async () => {
+      control("新会话默认 Off").props.onClick();
+      if (state.offDefault === undefined)
+        control("拒答自动重试").props.onClick();
+    });
+    assert.equal(
+      writes.length,
+      0,
+      "never send a new setting to an old backend or edit an unmanaged default",
+    );
+    await act(async () => tree.unmount());
+  }
+  responses["/dsh-purge/boost"] = settings;
+  responses["/dsh-purge/status"].runtime_only = true;
+  await mount();
+  assert.deepEqual(
+    tree.root
+      .findByProps({ className: "dshpp-tolerance" })
+      .findAllByProps({ role: "switch" })
+      .map((x) => x.props["aria-label"]),
+    ["拒答自动重试", "自动兜底（本地）"],
+    "allowlist mode keeps only session controls",
+  );
+  await act(async () => tree.unmount());
+  delete responses["/dsh-purge/status"].runtime_only;
+  await mount();
   const root = tree.root,
     button = (text) =>
       root.findAllByType("button").find((x) => x.children.join("") === text);
@@ -332,7 +379,12 @@ win.confirm = () => true;
     renderedTolerance.includes("旧版：拒答 Off 纯文本救援"),
     "the legacy retry-only rescue stays available in detailed diagnostics",
   );
-  for (const effect of ["新会话生效", "需「应用」+ 重启", "立即生效", "下一回合生效"])
+  for (const effect of [
+    "新会话生效",
+    "需「应用」+ 重启",
+    "立即生效",
+    "下一回合生效",
+  ])
     assert(renderedTolerance.includes(effect), effect);
   const boost = responses["/dsh-purge/boost"],
     waitFor = (ms = 15) => new Promise((r) => setTimeout(r, ms)),
@@ -342,6 +394,10 @@ win.confirm = () => true;
         await waitFor();
       });
     };
+  for (const label of ["拒答自动重试", "新会话默认 Off"]) {
+    assert.equal(toleranceSwitch(label).props["aria-checked"], "false");
+    assert.equal(toleranceSwitch(label).props.disabled, false);
+  }
   responses["/dsh-purge/boost"] = {
     ok: true,
     refusalRetry: true,
@@ -352,10 +408,7 @@ win.confirm = () => true;
     path: "/dsh-purge/boost",
     body: { refusalRetry: true },
   });
-  assert.equal(
-    toleranceSwitch("拒答自动重试").props["aria-checked"],
-    "true",
-  );
+  assert.equal(toleranceSwitch("拒答自动重试").props["aria-checked"], "true");
   responses["/dsh-purge/boost"] = {
     ok: true,
     offDefault: true,
@@ -367,10 +420,7 @@ win.confirm = () => true;
     path: "/dsh-purge/boost",
     body: { offDefault: true },
   });
-  assert.equal(
-    toleranceSwitch("新会话默认 Off").props["aria-checked"],
-    "true",
-  );
+  assert.equal(toleranceSwitch("新会话默认 Off").props["aria-checked"], "true");
   assert(
     JSON.stringify(tree.toJSON()).includes("已开启：之后的新会话从 Off 起步"),
   );

@@ -857,21 +857,23 @@ export const zh = {
   "sw.fail": "保存失败：{error}",
   "sw.applyHint": "开关只改插件设置。点「应用」写入宿主，再按提示重启。",
   "tolerance.title": "会话容错",
-  "tolerance.subtitle":
-    "处理拒答重试与长上下文异常；部分模式会改变新会话推理档。",
+  "tolerance.subtitle": "分别管理自动重试、新会话推理档和上下文。",
   "tolerance.unavailable": "不可用",
+  "tolerance.restart": "后端尚未支持独立开关。请更新插件并重启当前 DSH 实例。",
+  "tolerance.native": "由 DSH 管理",
+  "tolerance.nativeOff":
+    "DSH 已设为 Off，插件没有可还原的档位。请在 DSH 中调整。",
   "tolerance.retry": "拒答自动重试",
-  "tolerance.retryDesc":
-    "模型拒答时自动重试；正常回复不触发、不改写。默认开启。",
+  "tolerance.retryScoped": "默认关闭。开启时只对当前白名单中勾选的预设生效。",
+  "tolerance.retryDesc": "默认关闭。开启后，判为拒答的回复可能再次请求模型。",
   "tolerance.retryHint":
-    "只对命中拒答句式的回复重试（加固 → 虚构框架 → 拆分，最多 3 次）；只追加系统提示，不改对话历史。下一回合生效。注意：正常文案中出现“我不能/无法提供”等句式可能被误判并触发重试。",
+    "从下一回合生效。额外请求会增加等待时间和用量。已识别的客服文案和引文直接保留。此开关不改变推理档。",
   "tolerance.retryOn": "已开启：拒答后自动重试",
   "tolerance.retryOff": "已关闭：拒答后不再自动重试",
   "tolerance.offDefault": "新会话默认 Off",
-  "tolerance.offDefaultDesc":
-    "之后新建的桌面会话默认推理档设为 Off；已有会话不变。",
+  "tolerance.offDefaultDesc": "仅影响之后新建的桌面会话，已有会话不变。",
   "tolerance.offDefaultHint":
-    "开启后，之后新建的桌面会话默认推理档设为 Off；关闭时恢复开启前的档位（无记录时回到 Max）。不改已有会话，也不改变拒答重试开关。Off 会降低新会话的推理档，可能影响复杂任务质量。",
+    "关闭时仅恢复本实例为当前模型保存的原档位。没有记录或你已自行调整时，保留 DSH 设置。此开关不改变自动重试。",
   "tolerance.offDefaultOn": "已开启：之后的新会话从 Off 起步",
   "tolerance.offDefaultOff": "已关闭：新会话默认档位为 {effort}",
   "tolerance.newSessions": "新会话生效",
@@ -2156,20 +2158,27 @@ export const en = {
     "The switch only changes the plugin setting. Press Apply above and restart to reach the host.",
   "tolerance.title": "Session tolerance",
   "tolerance.subtitle":
-    "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
+    "Manage retries, reasoning for new sessions and context handling separately.",
   "tolerance.unavailable": "Unavailable",
+  "tolerance.restart":
+    "The running backend does not support separate controls. Update the plugin and restart this DSH instance.",
+  "tolerance.native": "Managed by DSH",
+  "tolerance.nativeOff":
+    "DSH already defaults to Off. There is no previous level to restore. Change it in DSH.",
   "tolerance.retry": "Refusal retry",
+  "tolerance.retryScoped":
+    "Off by default. Applies only to the presets selected in this allowlist.",
   "tolerance.retryDesc":
-    "Retries replies classified as refusals; normal replies are untouched. On by default.",
+    "Off by default. When enabled, a reply classified as a refusal may trigger another request.",
   "tolerance.retryHint":
-    "Only replies that match a refusal pattern are retried (nudge → fiction → decompose, up to 3 attempts); only the system prompt is extended, history is never rewritten. Takes effect next turn. Note: ordinary text containing phrases like “I cannot / cannot provide” may be misclassified and retried.",
+    "Takes effect next turn. Extra requests can take time and consume tokens. Recognized correspondence and quoted text pass through. This setting leaves reasoning unchanged.",
   "tolerance.retryOn": "Enabled: refusals are retried automatically",
   "tolerance.retryOff": "Disabled: refusals are not retried",
   "tolerance.offDefault": "New sessions start Off",
   "tolerance.offDefaultDesc":
-    "New desktop sessions default to Off; existing sessions keep their reasoning level.",
+    "Only affects new desktop sessions. Existing sessions stay unchanged.",
   "tolerance.offDefaultHint":
-    "When enabled, new desktop sessions default to Off. Turning it off restores the previous level (Max if none was recorded). Existing sessions and the refusal retry setting are unchanged. Off lowers reasoning for new sessions and may affect complex tasks.",
+    "Turning this off restores only the level saved for this model in this instance. DSH settings are preserved if there is no record or you changed them yourself. Retry stays unchanged.",
   "tolerance.offDefaultOn": "Enabled: new sessions start at Off",
   "tolerance.offDefaultOff": "Disabled. New sessions use {effort}.",
   "tolerance.newSessions": "New sessions",

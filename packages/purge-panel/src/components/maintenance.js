@@ -104,6 +104,8 @@ export function StatusExtras({ status = null, onStatus = () => {} }) {
         body: JSON.stringify({ rescue: !rescue }),
       });
       setRescue(r.refusalRetryEffort === "off");
+      // The legacy action can also change the independent retry preference.
+      onStatus();
       setNotice(
         r.refusalRetryEffort === "off"
           ? t("maint.rescueOn")

@@ -127,7 +127,7 @@ test("real CLI records effective setting changes once and keeps unknown settings
     const b = run("rewind", "off"); assert.equal(b.status, 0, b.stderr);
     rows = readAudit({ home }); assert.equal(rows.length, 2);
     assert(rows.every(r => r.event === "tuning_setting"));
-    const c = run("retry", "on"); assert.equal(c.status, 0, c.stderr);
+    const c = run("retry", "off"); assert.equal(c.status, 0, c.stderr);
     assert.equal(JSON.parse(c.stdout).restart_required, false);
     assert.equal(JSON.parse(c.stdout).effective, "next-turn");
     writeTuning({ injectPosition: "invalid" }, home);
