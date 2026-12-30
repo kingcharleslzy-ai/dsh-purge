@@ -19,9 +19,11 @@ test('real CONNECT tunnel validates TLS, scopes credentials and respects total t
     try {
       const env={...process.env,PURGE_PROXY_TEST_CHILD:'1',PURGE_TEST_TLS_DIR:tmp,NODE_EXTRA_CA_CERTS:path.join(tmp,'cert.pem')};
       delete env.NODE_TEST_CONTEXT;
-      const result=await exec(process.execPath,['--test','--test-reporter=tap',fileURLToPath(import.meta.url)],{
+      // Only this case needs the temporary CA. Sibling failures belong to their own test.
+      const result=await exec(process.execPath,['--test','--test-reporter=tap','--test-name-pattern=^real CONNECT tunnel',fileURLToPath(import.meta.url)],{
         timeout:30000,maxBuffer:1024*1024,env,
       }).catch(e=>{throw Error(e.message+'\n'+e.stdout+'\n'+e.stderr);});
+      assert.match(result.stdout,/# pass 1\b/);
       assert.match(result.stdout,/# fail 0/);
     } finally {if(!process.env.PURGE_TEST_TLS_DIR)fs.rmSync(tmp,{recursive:true,force:true});}
     return;
@@ -175,18 +177,65 @@ test('real CONNECT tunnel validates TLS, scopes credentials and respects total t
   } finally {for(const socket of sockets)socket.destroy();await Promise.all([server,proxy,socks].map(s=>new Promise(resolve=>s.close(resolve))));}
 });
 
-test('both Windows exec wrappers keep the native promise contract in a disposable child', async () => {
+test('Windows exec wrappers respect visibility, Electron ownership and native promises', async () => {
   const moduleURL=new URL('../lib/hide-console.js',import.meta.url).href;
-  for(const mode of ['service','sidecar']) {
-    const script=`
+  const facadeURL=new URL('../lib/child-process-hide.mjs',import.meta.url).href;
+  for(const mode of ['service','sidecar','facade']) {
+    const run=script=>exec(process.execPath,['--input-type=module','-e',script]);
+    const imports=`
       import assert from 'node:assert/strict';
       import {promisify} from 'node:util';
       import {installHideConsole,hideConsoleEntrySource} from ${JSON.stringify(moduleURL)};
       const cp=process.getBuiltinModule('child_process');
+      const mode=${JSON.stringify(mode)};
+    `;
+    const install=`
+      const platform=process.platform;
       Object.defineProperty(process,'platform',{value:'win32',configurable:true});
-      if (${JSON.stringify(mode)} === 'service') installHideConsole();
-      else await import('data:text/javascript,'+encodeURIComponent(hideConsoleEntrySource()));
-      Object.defineProperty(process,'platform',{value:${JSON.stringify(process.platform)},configurable:true});
+      if (mode==='service') installHideConsole();
+      else if (mode==='sidecar') await import('data:text/javascript,'+encodeURIComponent(hideConsoleEntrySource()));
+      else await import(${JSON.stringify(facadeURL)});
+      Object.defineProperty(process,'platform',{value:platform,configurable:true});
+    `;
+
+    // Capture arguments in a disposable process. No GUI or shell is launched.
+    await run(`${imports}
+      const names=['execFile','execFileSync','spawn','spawnSync','exec','execSync','fork'];
+      const originals=new Map();
+      for (const name of names) {
+        const capture=(...args)=>args.find(arg=>arg && typeof arg==='object' && !Array.isArray(arg));
+        if (name==='exec' || name==='execFile') capture[promisify.custom]=async (...args)=>capture(...args);
+        originals.set(name,capture);
+        cp[name]=capture;
+      }
+      ${install}
+      const electron=Boolean(process.versions.electron);
+      const fallback=electron ? undefined : true;
+      const cb=()=>{};
+      for (const name of names) {
+        assert.equal(cp[name]===originals.get(name),electron,mode+' '+name);
+        const prefix=name==='exec' || name==='execSync' ? ['command'] : ['explorer.exe',['file']];
+        const invoke=(...args)=>cp[name](...prefix,...args);
+        const asyncExec=name==='exec' || name==='execFile';
+        assert.equal(invoke()?.windowsHide,fallback,name);
+        assert.equal(invoke({windowsHide:undefined})?.windowsHide,fallback,name);
+        assert.equal(invoke({encoding:'utf8'})?.windowsHide,fallback,name);
+        if (asyncExec) {
+          assert.equal(invoke(cb)?.windowsHide,fallback,name);
+          assert.equal((await promisify(cp[name])(...prefix))?.windowsHide,fallback,name);
+        }
+        for (const windowsHide of [true,false]) {
+          const options=Object.freeze({encoding:'utf8',windowsHide});
+          assert.deepEqual(invoke(options),options,name);
+          if (asyncExec) {
+            assert.deepEqual(invoke(options,cb),options,name);
+            if (name==='execFile') assert.deepEqual(cp.execFile('explorer.exe',options,cb),options,name);
+            assert.deepEqual(await promisify(cp[name])(...prefix,options),options,name);
+          }
+        }
+      }
+    `);
+    await run(`${imports}${install}
       const promise=promisify(cp.execFile)(process.execPath,['-e',"process.stdout.write('out');process.stderr.write('err')"]);
       assert.ok(promise.child.pid);assert.deepEqual(await promise,{stdout:'out',stderr:'err'});
       if(process.platform==='win32') {
@@ -198,7 +247,6 @@ test('both Windows exec wrappers keep the native promise contract in a disposabl
       const shell=await promisify(cp.exec)('"'+process.execPath+'" -p 42');
       assert.equal(shell.stdout.trim(),'42');assert.equal(shell.stderr,'');
       await assert.rejects(promisify(cp.execFile)(process.execPath,['-e',"process.stderr.write('bad');process.exitCode=4"]),e=>e.code===4 && e.stderr==='bad');
-    `;
-    await exec(process.execPath,['--input-type=module','-e',script]);
+    `);
   }
 });
