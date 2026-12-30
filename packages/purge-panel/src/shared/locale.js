@@ -860,14 +860,20 @@ export const zh = {
   "tolerance.subtitle":
     "处理拒答重试与长上下文异常；部分模式会改变新会话推理档。",
   "tolerance.unavailable": "不可用",
-  "tolerance.offStart": "Off 起步 + retry",
-  "tolerance.offStartDesc":
-    "新建会话默认使用 Off，并同时开启全局拒答重试；已有会话推理档不变。",
-  "tolerance.offStartHint":
-    "开启后，之后新建的桌面会话默认推理档设为 Off，同时开启全局拒答重试并清空旧的仅重试 Off 覆盖；已有会话推理档不变。关闭时恢复原档位，保留后来手动更改的设置。旧版未记录原档位时保留当前值。重试开关保持不变。该模式会降低新会话的推理档，可能影响复杂任务质量。",
-  "tolerance.offStartOn": "已开启：之后的新会话从 Off 起步，retry 同时开启",
-  "tolerance.offStartOff":
-    "已关闭。新会话默认档位为 {effort}，重试设置保持不变。",
+  "tolerance.retry": "拒答自动重试",
+  "tolerance.retryDesc":
+    "模型拒答时自动重试；正常回复不触发、不改写。默认开启。",
+  "tolerance.retryHint":
+    "只对命中拒答句式的回复重试（加固 → 虚构框架 → 拆分，最多 3 次）；只追加系统提示，不改对话历史。下一回合生效。注意：正常文案中出现“我不能/无法提供”等句式可能被误判并触发重试。",
+  "tolerance.retryOn": "已开启：拒答后自动重试",
+  "tolerance.retryOff": "已关闭：拒答后不再自动重试",
+  "tolerance.offDefault": "新会话默认 Off",
+  "tolerance.offDefaultDesc":
+    "之后新建的桌面会话默认推理档设为 Off；已有会话不变。",
+  "tolerance.offDefaultHint":
+    "开启后，之后新建的桌面会话默认推理档设为 Off；关闭时恢复开启前的档位（无记录时回到 Max）。不改已有会话，也不改变拒答重试开关。Off 会降低新会话的推理档，可能影响复杂任务质量。",
+  "tolerance.offDefaultOn": "已开启：之后的新会话从 Off 起步",
+  "tolerance.offDefaultOff": "已关闭：新会话默认档位为 {effort}",
   "tolerance.newSessions": "新会话生效",
   "tolerance.nextTurn": "下一回合生效",
   "tolerance.applyRestart": "需「应用」+ 重启",
@@ -2152,14 +2158,20 @@ export const en = {
   "tolerance.subtitle":
     "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
   "tolerance.unavailable": "Unavailable",
-  "tolerance.offStart": "Off start + retry",
-  "tolerance.offStartDesc":
-    "New sessions default to Off and enable global refusal retry. Existing sessions keep their reasoning level.",
-  "tolerance.offStartHint":
-    "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. Turning this off restores the previous level and keeps later manual changes. If an older version did not record the level, your current level is kept. Retry stays unchanged. This lowers reasoning for new sessions and may affect complex tasks.",
-  "tolerance.offStartOn": "Enabled: new sessions start at Off with retry on",
-  "tolerance.offStartOff":
-    "Disabled. New sessions use {effort}. Retry is unchanged.",
+  "tolerance.retry": "Refusal retry",
+  "tolerance.retryDesc":
+    "Retries replies classified as refusals; normal replies are untouched. On by default.",
+  "tolerance.retryHint":
+    "Only replies that match a refusal pattern are retried (nudge → fiction → decompose, up to 3 attempts); only the system prompt is extended, history is never rewritten. Takes effect next turn. Note: ordinary text containing phrases like “I cannot / cannot provide” may be misclassified and retried.",
+  "tolerance.retryOn": "Enabled: refusals are retried automatically",
+  "tolerance.retryOff": "Disabled: refusals are not retried",
+  "tolerance.offDefault": "New sessions start Off",
+  "tolerance.offDefaultDesc":
+    "New desktop sessions default to Off; existing sessions keep their reasoning level.",
+  "tolerance.offDefaultHint":
+    "When enabled, new desktop sessions default to Off. Turning it off restores the previous level (Max if none was recorded). Existing sessions and the refusal retry setting are unchanged. Off lowers reasoning for new sessions and may affect complex tasks.",
+  "tolerance.offDefaultOn": "Enabled: new sessions start at Off",
+  "tolerance.offDefaultOff": "Disabled. New sessions use {effort}.",
   "tolerance.newSessions": "New sessions",
   "tolerance.nextTurn": "Takes effect next turn",
   "tolerance.applyRestart": "Apply + restart required",

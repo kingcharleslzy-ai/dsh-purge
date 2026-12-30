@@ -454,7 +454,8 @@ export function PatchGroupSwitches({ state, onSaved }) {
         if (!d?.ok) throw Error(d?.error || t("page.contextError"));
         setFlags({
           contextManagement: d.contextManagement === true,
-          offStartRetry: d.offStartRetry === true,
+          refusalRetry: d.refusalRetry === true,
+          offDefault: d.offDefault === true,
           offStartUnavailable: d.offStartUnavailable,
         });
       })
@@ -487,12 +488,19 @@ export function PatchGroupSwitches({ state, onSaved }) {
         if (key === "contextManagement") {
           setNote({ kind: "ok", text: t("sw.saved") });
           if (typeof onSaved === "function") onSaved();
+        } else if (key === "refusalRetry") {
+          setNote({
+            kind: "ok",
+            text: saved.refusalRetry
+              ? t("tolerance.retryOn")
+              : t("tolerance.retryOff"),
+          });
         } else {
           setNote({
             kind: "ok",
-            text: saved.offStartRetry
-              ? t("tolerance.offStartOn")
-              : t("tolerance.offStartOff", { effort: d.thinkingEffort || "—" }),
+            text: saved.offDefault
+              ? t("tolerance.offDefaultOn")
+              : t("tolerance.offDefaultOff", { effort: d.thinkingEffort || "—" }),
           });
         }
       })
@@ -502,7 +510,8 @@ export function PatchGroupSwitches({ state, onSaved }) {
       .then(() => setBusy(""));
   };
   const ctxOn = flags ? flags.contextManagement : false;
-  const offStartOn = flags ? flags.offStartRetry : false;
+  const retryOn = flags ? flags.refusalRetry : false;
+  const offDefaultOn = flags ? flags.offDefault : false;
   return h(
     "div",
     null,
@@ -511,20 +520,32 @@ export function PatchGroupSwitches({ state, onSaved }) {
       { className: "dshpp-switches" },
       flags &&
         h(Switch, {
-          on: offStartOn,
-          busy: busy === "offStartRetry",
-          label: t("tolerance.offStart"),
+          on: retryOn,
+          busy: busy === "refusalRetry",
+          label: t("tolerance.retry"),
+          desc: t("tolerance.retryDesc"),
+          hintTitle: t("tolerance.retry"),
+          hint: t("tolerance.retryHint"),
+          chip: retryOn ? t("maint.enabled") : t("maint.disabled"),
+          effect: t("tolerance.nextTurn"),
+          onToggle: () => toggle("refusalRetry"),
+        }),
+      flags &&
+        h(Switch, {
+          on: offDefaultOn,
+          busy: busy === "offDefault",
+          label: t("tolerance.offDefault"),
           disabled: !!flags.offStartUnavailable,
-          desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
-          hintTitle: t("tolerance.offStart"),
-          hint: t("tolerance.offStartHint"),
+          desc: flags.offStartUnavailable || t("tolerance.offDefaultDesc"),
+          hintTitle: t("tolerance.offDefault"),
+          hint: t("tolerance.offDefaultHint"),
           chip: flags.offStartUnavailable
             ? t("tolerance.unavailable")
-            : offStartOn
+            : offDefaultOn
               ? t("maint.enabled")
               : t("maint.disabled"),
           effect: t("tolerance.newSessions"),
-          onToggle: () => toggle("offStartRetry"),
+          onToggle: () => toggle("offDefault"),
         }),
       flags &&
         h(Switch, {

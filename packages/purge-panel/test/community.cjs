@@ -303,16 +303,16 @@ win.confirm = () => true;
     tolerance
       .findAllByProps({ role: "switch" })
       .map((x) => x.props["aria-label"]),
-    ["Off 起步 + retry", "上下文管理", "自动兜底（本地）"],
+    ["拒答自动重试", "新会话默认 Off", "上下文管理", "自动兜底（本地）"],
     "session tolerance cards are grouped in the intended order",
   );
   assert.equal(
     root.findAllByProps({
       role: "switch",
-      "aria-label": "Off 起步 + retry",
+      "aria-label": "拒答自动重试",
     }).length,
     1,
-    "the off-start switch replaces the legacy rescue control on the first row",
+    "the retry and Off controls are separate switches",
   );
   const allNodes = root.findAll(() => true);
   const toleranceAt = allNodes.indexOf(tolerance);
@@ -332,7 +332,7 @@ win.confirm = () => true;
     renderedTolerance.includes("旧版：拒答 Off 纯文本救援"),
     "the legacy retry-only rescue stays available in detailed diagnostics",
   );
-  for (const effect of ["新会话生效", "需「应用」+ 重启", "立即生效"])
+  for (const effect of ["新会话生效", "需「应用」+ 重启", "立即生效", "下一回合生效"])
     assert(renderedTolerance.includes(effect), effect);
   const boost = responses["/dsh-purge/boost"],
     waitFor = (ms = 15) => new Promise((r) => setTimeout(r, ms)),
@@ -343,20 +343,36 @@ win.confirm = () => true;
       });
     };
   responses["/dsh-purge/boost"] = {
-    ...boost,
-    offStartRetry: true,
-    thinkingEffort: "off",
+    ok: true,
     refusalRetry: true,
     refusalRetryEffort: "",
   };
-  await toggleTolerance("Off 起步 + retry");
+  await toggleTolerance("拒答自动重试");
   assert.deepEqual(writes.at(-1), {
     path: "/dsh-purge/boost",
-    body: { offStartRetry: true },
+    body: { refusalRetry: true },
   });
   assert.equal(
-    toleranceSwitch("Off 起步 + retry").props["aria-checked"],
+    toleranceSwitch("拒答自动重试").props["aria-checked"],
     "true",
+  );
+  responses["/dsh-purge/boost"] = {
+    ok: true,
+    offDefault: true,
+    thinkingEffort: "off",
+    refusalRetry: true,
+  };
+  await toggleTolerance("新会话默认 Off");
+  assert.deepEqual(writes.at(-1), {
+    path: "/dsh-purge/boost",
+    body: { offDefault: true },
+  });
+  assert.equal(
+    toleranceSwitch("新会话默认 Off").props["aria-checked"],
+    "true",
+  );
+  assert(
+    JSON.stringify(tree.toJSON()).includes("已开启：之后的新会话从 Off 起步"),
   );
   responses["/dsh-purge/boost"] = { ok: true, contextManagement: true };
   await toggleTolerance("上下文管理");
@@ -364,24 +380,20 @@ win.confirm = () => true;
     path: "/dsh-purge/boost",
     body: { contextManagement: true },
   });
-  assert.equal(
-    toleranceSwitch("Off 起步 + retry").props["aria-checked"],
-    "true",
-  );
+  assert.equal(toleranceSwitch("新会话默认 Off").props["aria-checked"], "true");
+  assert.equal(toleranceSwitch("拒答自动重试").props["aria-checked"], "true");
   responses["/dsh-purge/boost"] = {
     ok: true,
-    offStartRetry: false,
+    offDefault: false,
     thinkingEffort: "low",
-    refusalRetry: true,
-    refusalRetryEffort: "",
   };
-  await toggleTolerance("Off 起步 + retry");
+  await toggleTolerance("新会话默认 Off");
   assert.deepEqual(writes.at(-1), {
     path: "/dsh-purge/boost",
-    body: { offStartRetry: false },
+    body: { offDefault: false },
   });
   assert.equal(
-    toleranceSwitch("Off 起步 + retry").props["aria-checked"],
+    toleranceSwitch("新会话默认 Off").props["aria-checked"],
     "false",
   );
   assert(JSON.stringify(tree.toJSON()).includes("新会话默认档位为 low"));

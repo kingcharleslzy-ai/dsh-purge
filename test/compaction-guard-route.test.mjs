@@ -483,3 +483,66 @@ test("off-start retry toggle still works with refusal retry enabled by default",
   assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: max/);
   assert.equal(JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry, false);
 });
+
+test("refusal retry and new-session Off toggles are independent", async (t) => {
+  const { call, home } = await bootRoutes(t);
+  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
+  fs.mkdirSync(path.dirname(profile), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(profile), "package.json"), "{}");
+  fs.writeFileSync(
+    profile,
+    [
+      "- id: agent-default-model",
+      "  config:",
+      "    provider: deepseek-account",
+      "    model: deepseek-flash",
+      "    reasoningEffort: high",
+      "",
+    ].join("\n"),
+  );
+
+  let state = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(state.refusalRetry, true);
+  assert.equal(state.offDefault, false);
+  assert.equal(state.thinkingEffort, "high");
+
+  let response = await call("/dsh-purge/boost", { method: "POST", body: { refusalRetry: false } });
+  assert.equal(response.code, 200);
+  assert.equal(JSON.parse(response.body).refusalRetry, false);
+  assert.equal(readTuning(home).refusalRetry, false);
+  state = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(state.refusalRetry, false);
+  assert.equal(state.offDefault, false);
+  assert.equal(state.thinkingEffort, "high");
+
+  response = await call("/dsh-purge/boost", { method: "POST", body: { offDefault: true } });
+  assert.equal(response.code, 200);
+  const enabled = JSON.parse(response.body);
+  assert.deepEqual(
+    { offDefault: enabled.offDefault, thinkingEffort: enabled.thinkingEffort, refusalRetry: enabled.refusalRetry },
+    { offDefault: true, thinkingEffort: "off", refusalRetry: false },
+  );
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
+  assert.equal(readTuning(home).refusalRetry, false, "turning Off on must not force retry on");
+  state = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(state.offDefault, true);
+  assert.equal(state.thinkingEffort, "off");
+  assert.equal(state.refusalRetry, false);
+
+  response = await call("/dsh-purge/boost", { method: "POST", body: { offDefault: false } });
+  assert.equal(response.code, 200);
+  assert.equal(JSON.parse(response.body).thinkingEffort, "high");
+  assert.equal(JSON.parse(response.body).offDefault, false);
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: high/);
+
+  response = await call("/dsh-purge/boost", { method: "POST", body: { refusalRetry: true } });
+  assert.equal(JSON.parse(response.body).refusalRetry, true);
+  state = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(state.thinkingEffort, "high");
+  assert.equal(state.offDefault, false);
+
+  for (const body of [{ refusalRetry: "yes" }, { offDefault: 1 }]) {
+    const bad = await call("/dsh-purge/boost", { method: "POST", body });
+    assert.equal(bad.code, 400);
+  }
+});

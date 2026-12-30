@@ -748,11 +748,16 @@ var zh = {
   "tolerance.title": "\u4F1A\u8BDD\u5BB9\u9519",
   "tolerance.subtitle": "\u5904\u7406\u62D2\u7B54\u91CD\u8BD5\u4E0E\u957F\u4E0A\u4E0B\u6587\u5F02\u5E38\uFF1B\u90E8\u5206\u6A21\u5F0F\u4F1A\u6539\u53D8\u65B0\u4F1A\u8BDD\u63A8\u7406\u6863\u3002",
   "tolerance.unavailable": "\u4E0D\u53EF\u7528",
-  "tolerance.offStart": "Off \u8D77\u6B65 + retry",
-  "tolerance.offStartDesc": "\u65B0\u5EFA\u4F1A\u8BDD\u9ED8\u8BA4\u4F7F\u7528 Off\uFF0C\u5E76\u540C\u65F6\u5F00\u542F\u5168\u5C40\u62D2\u7B54\u91CD\u8BD5\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u63A8\u7406\u6863\u4E0D\u53D8\u3002",
-  "tolerance.offStartHint": "\u5F00\u542F\u540E\uFF0C\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF0C\u540C\u65F6\u5F00\u542F\u5168\u5C40\u62D2\u7B54\u91CD\u8BD5\u5E76\u6E05\u7A7A\u65E7\u7684\u4EC5\u91CD\u8BD5 Off \u8986\u76D6\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u63A8\u7406\u6863\u4E0D\u53D8\u3002\u5173\u95ED\u65F6\u6062\u590D\u539F\u6863\u4F4D\uFF0C\u4FDD\u7559\u540E\u6765\u624B\u52A8\u66F4\u6539\u7684\u8BBE\u7F6E\u3002\u65E7\u7248\u672A\u8BB0\u5F55\u539F\u6863\u4F4D\u65F6\u4FDD\u7559\u5F53\u524D\u503C\u3002\u91CD\u8BD5\u5F00\u5173\u4FDD\u6301\u4E0D\u53D8\u3002\u8BE5\u6A21\u5F0F\u4F1A\u964D\u4F4E\u65B0\u4F1A\u8BDD\u7684\u63A8\u7406\u6863\uFF0C\u53EF\u80FD\u5F71\u54CD\u590D\u6742\u4EFB\u52A1\u8D28\u91CF\u3002",
-  "tolerance.offStartOn": "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u4ECE Off \u8D77\u6B65\uFF0Cretry \u540C\u65F6\u5F00\u542F",
-  "tolerance.offStartOff": "\u5DF2\u5173\u95ED\u3002\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u6863\u4F4D\u4E3A {effort}\uFF0C\u91CD\u8BD5\u8BBE\u7F6E\u4FDD\u6301\u4E0D\u53D8\u3002",
+  "tolerance.retry": "\u62D2\u7B54\u81EA\u52A8\u91CD\u8BD5",
+  "tolerance.retryDesc": "\u6A21\u578B\u62D2\u7B54\u65F6\u81EA\u52A8\u91CD\u8BD5\uFF1B\u6B63\u5E38\u56DE\u590D\u4E0D\u89E6\u53D1\u3001\u4E0D\u6539\u5199\u3002\u9ED8\u8BA4\u5F00\u542F\u3002",
+  "tolerance.retryHint": "\u53EA\u5BF9\u547D\u4E2D\u62D2\u7B54\u53E5\u5F0F\u7684\u56DE\u590D\u91CD\u8BD5\uFF08\u52A0\u56FA \u2192 \u865A\u6784\u6846\u67B6 \u2192 \u62C6\u5206\uFF0C\u6700\u591A 3 \u6B21\uFF09\uFF1B\u53EA\u8FFD\u52A0\u7CFB\u7EDF\u63D0\u793A\uFF0C\u4E0D\u6539\u5BF9\u8BDD\u5386\u53F2\u3002\u4E0B\u4E00\u56DE\u5408\u751F\u6548\u3002\u6CE8\u610F\uFF1A\u6B63\u5E38\u6587\u6848\u4E2D\u51FA\u73B0\u201C\u6211\u4E0D\u80FD/\u65E0\u6CD5\u63D0\u4F9B\u201D\u7B49\u53E5\u5F0F\u53EF\u80FD\u88AB\u8BEF\u5224\u5E76\u89E6\u53D1\u91CD\u8BD5\u3002",
+  "tolerance.retryOn": "\u5DF2\u5F00\u542F\uFF1A\u62D2\u7B54\u540E\u81EA\u52A8\u91CD\u8BD5",
+  "tolerance.retryOff": "\u5DF2\u5173\u95ED\uFF1A\u62D2\u7B54\u540E\u4E0D\u518D\u81EA\u52A8\u91CD\u8BD5",
+  "tolerance.offDefault": "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off",
+  "tolerance.offDefaultDesc": "\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u4E0D\u53D8\u3002",
+  "tolerance.offDefaultHint": "\u5F00\u542F\u540E\uFF0C\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\u9ED8\u8BA4\u63A8\u7406\u6863\u8BBE\u4E3A Off\uFF1B\u5173\u95ED\u65F6\u6062\u590D\u5F00\u542F\u524D\u7684\u6863\u4F4D\uFF08\u65E0\u8BB0\u5F55\u65F6\u56DE\u5230 Max\uFF09\u3002\u4E0D\u6539\u5DF2\u6709\u4F1A\u8BDD\uFF0C\u4E5F\u4E0D\u6539\u53D8\u62D2\u7B54\u91CD\u8BD5\u5F00\u5173\u3002Off \u4F1A\u964D\u4F4E\u65B0\u4F1A\u8BDD\u7684\u63A8\u7406\u6863\uFF0C\u53EF\u80FD\u5F71\u54CD\u590D\u6742\u4EFB\u52A1\u8D28\u91CF\u3002",
+  "tolerance.offDefaultOn": "\u5DF2\u5F00\u542F\uFF1A\u4E4B\u540E\u7684\u65B0\u4F1A\u8BDD\u4ECE Off \u8D77\u6B65",
+  "tolerance.offDefaultOff": "\u5DF2\u5173\u95ED\uFF1A\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u6863\u4F4D\u4E3A {effort}",
   "tolerance.newSessions": "\u65B0\u4F1A\u8BDD\u751F\u6548",
   "tolerance.nextTurn": "\u4E0B\u4E00\u56DE\u5408\u751F\u6548",
   "tolerance.applyRestart": "\u9700\u300C\u5E94\u7528\u300D+ \u91CD\u542F",
@@ -1786,11 +1791,16 @@ var en = {
   "tolerance.title": "Session tolerance",
   "tolerance.subtitle": "Refusal recovery and long-context safeguards; some modes change the default reasoning for new sessions.",
   "tolerance.unavailable": "Unavailable",
-  "tolerance.offStart": "Off start + retry",
-  "tolerance.offStartDesc": "New sessions default to Off and enable global refusal retry. Existing sessions keep their reasoning level.",
-  "tolerance.offStartHint": "When enabled, new desktop sessions default to Off, global refusal retry is turned on, and the legacy retry-only Off override is cleared. Existing sessions keep their reasoning level. Turning this off restores the previous level and keeps later manual changes. If an older version did not record the level, your current level is kept. Retry stays unchanged. This lowers reasoning for new sessions and may affect complex tasks.",
-  "tolerance.offStartOn": "Enabled: new sessions start at Off with retry on",
-  "tolerance.offStartOff": "Disabled. New sessions use {effort}. Retry is unchanged.",
+  "tolerance.retry": "Refusal retry",
+  "tolerance.retryDesc": "Retries replies classified as refusals; normal replies are untouched. On by default.",
+  "tolerance.retryHint": "Only replies that match a refusal pattern are retried (nudge \u2192 fiction \u2192 decompose, up to 3 attempts); only the system prompt is extended, history is never rewritten. Takes effect next turn. Note: ordinary text containing phrases like \u201CI cannot / cannot provide\u201D may be misclassified and retried.",
+  "tolerance.retryOn": "Enabled: refusals are retried automatically",
+  "tolerance.retryOff": "Disabled: refusals are not retried",
+  "tolerance.offDefault": "New sessions start Off",
+  "tolerance.offDefaultDesc": "New desktop sessions default to Off; existing sessions keep their reasoning level.",
+  "tolerance.offDefaultHint": "When enabled, new desktop sessions default to Off. Turning it off restores the previous level (Max if none was recorded). Existing sessions and the refusal retry setting are unchanged. Off lowers reasoning for new sessions and may affect complex tasks.",
+  "tolerance.offDefaultOn": "Enabled: new sessions start at Off",
+  "tolerance.offDefaultOff": "Disabled. New sessions use {effort}.",
   "tolerance.newSessions": "New sessions",
   "tolerance.nextTurn": "Takes effect next turn",
   "tolerance.applyRestart": "Apply + restart required",
@@ -13935,7 +13945,8 @@ function PatchGroupSwitches({ state, onSaved }) {
       if (!d?.ok) throw Error(d?.error || t("page.contextError"));
       setFlags({
         contextManagement: d.contextManagement === true,
-        offStartRetry: d.offStartRetry === true,
+        refusalRetry: d.refusalRetry === true,
+        offDefault: d.offDefault === true,
         offStartUnavailable: d.offStartUnavailable
       });
     }).catch((error) => {
@@ -13966,10 +13977,15 @@ function PatchGroupSwitches({ state, onSaved }) {
       if (key === "contextManagement") {
         setNote({ kind: "ok", text: t("sw.saved") });
         if (typeof onSaved === "function") onSaved();
+      } else if (key === "refusalRetry") {
+        setNote({
+          kind: "ok",
+          text: saved.refusalRetry ? t("tolerance.retryOn") : t("tolerance.retryOff")
+        });
       } else {
         setNote({
           kind: "ok",
-          text: saved.offStartRetry ? t("tolerance.offStartOn") : t("tolerance.offStartOff", { effort: d.thinkingEffort || "\u2014" })
+          text: saved.offDefault ? t("tolerance.offDefaultOn") : t("tolerance.offDefaultOff", { effort: d.thinkingEffort || "\u2014" })
         });
       }
     }).catch(
@@ -13977,7 +13993,8 @@ function PatchGroupSwitches({ state, onSaved }) {
     ).then(() => setBusy(""));
   };
   const ctxOn = flags ? flags.contextManagement : false;
-  const offStartOn = flags ? flags.offStartRetry : false;
+  const retryOn = flags ? flags.refusalRetry : false;
+  const offDefaultOn = flags ? flags.offDefault : false;
   return h(
     "div",
     null,
@@ -13985,16 +14002,27 @@ function PatchGroupSwitches({ state, onSaved }) {
       "div",
       { className: "dshpp-switches" },
       flags && h(Switch, {
-        on: offStartOn,
-        busy: busy === "offStartRetry",
-        label: t("tolerance.offStart"),
+        on: retryOn,
+        busy: busy === "refusalRetry",
+        label: t("tolerance.retry"),
+        desc: t("tolerance.retryDesc"),
+        hintTitle: t("tolerance.retry"),
+        hint: t("tolerance.retryHint"),
+        chip: retryOn ? t("maint.enabled") : t("maint.disabled"),
+        effect: t("tolerance.nextTurn"),
+        onToggle: () => toggle("refusalRetry")
+      }),
+      flags && h(Switch, {
+        on: offDefaultOn,
+        busy: busy === "offDefault",
+        label: t("tolerance.offDefault"),
         disabled: !!flags.offStartUnavailable,
-        desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
-        hintTitle: t("tolerance.offStart"),
-        hint: t("tolerance.offStartHint"),
-        chip: flags.offStartUnavailable ? t("tolerance.unavailable") : offStartOn ? t("maint.enabled") : t("maint.disabled"),
+        desc: flags.offStartUnavailable || t("tolerance.offDefaultDesc"),
+        hintTitle: t("tolerance.offDefault"),
+        hint: t("tolerance.offDefaultHint"),
+        chip: flags.offStartUnavailable ? t("tolerance.unavailable") : offDefaultOn ? t("maint.enabled") : t("maint.disabled"),
         effect: t("tolerance.newSessions"),
-        onToggle: () => toggle("offStartRetry")
+        onToggle: () => toggle("offDefault")
       }),
       flags && h(Switch, {
         on: ctxOn,
