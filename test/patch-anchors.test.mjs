@@ -120,6 +120,7 @@ test("route, migrate and restore session files through both known and probed hos
   for (const [version, split] of [
     ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.0-rc.3", true], ["0.3.1", false],
     ["0.3.0-rc.5", true], ["0.4.0-rc.1", true], ["0.4.0-rc.2", true],
+    ["0.4.1-alpha.1", true], ["0.4.1-alpha.2", true],
   ]) {
     fs.writeFileSync(entry("dsh-agent-loop"), split ? 'for (const update of assembly.systemUpdates(!firstAttempt)) this.session.append("system/message", update);' : "// sample");
     fs.writeFileSync(entry("dsh-session"), split ? 'function deriveEventMessage(event, projectedMessages) {}' : "// sample");
@@ -674,7 +675,7 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
   const loopManifest = path.join(pkg, '../dsh-agent-loop/package.json');
   fs.mkdirSync(path.dirname(loopManifest), {recursive: true});
   const writeProbed = () => files.forEach((file, i) => fs.writeFileSync(file, probed[i]));
-  for (const version of ['0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2']) {
+  for (const version of ['0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1']) {
     writeProbed();
     setVersion(version);
     fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version}));

@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { listPresets } from "../../../lib/preset-scope.mjs";
 import {
   preferences,
   publicPreferences,
@@ -79,6 +80,17 @@ const server = createServer(async (req, res) => {
           presets.push(
             { id: "new", name: "新建" },
             { id: "work-child-123", name: "子预设" },
+            ...(await listPresets({
+              agentPresets: {
+                remoteExportList: () => ({
+                  presets: [{ id: "ptc", isDefault: true }],
+                  unavailable: {
+                    standard: { id: "standard" },
+                    cordis: { id: "standard" },
+                  },
+                }),
+              },
+            })),
           );
       }
       return send(

@@ -284,6 +284,49 @@ test('#446 tail-only input survives without fallback and an empty head does not 
 });
 
 test('allowlist uses exact current IDs, including in parallel children, and denies ambiguous switches', () => isolated(async () => {
+  // 0.4.1 resumes Creator as Legacy without changing the original selection.
+  // Check both the live Agent and a cold Session from the same log.
+  const creator = context('cordis');
+  const switchedCreator = context('chat');
+  switchedCreator.agent.session.events = [{type:'agent-preset/selected',data:{agentPreset:'cordis'}}];
+  const legacy = context('standard');
+  const ownCreator = context('cordis');
+  const scoped = (id,c) => injectionPolicy({presetMode:'allowlist',includePresets:[id]},c).allowed;
+  for (const c of [creator, switchedCreator, legacy, ownCreator]) {
+    const mounted = c === ownCreator ? 'cordis' : 'standard';
+    c.agent.ctx = {agentPresets:{composedPreset:()=>mounted,presetForSession:()=>mounted}};
+    for (const view of [c,{session:c.agent.session}]) {
+      assert.equal(scoped('standard',view),c===legacy);
+      assert.equal(scoped('cordis',view),c!==legacy);
+      assert.equal(scoped('ptc',view),false);
+    }
+  }
+  switchedCreator.agent.session.events.push({type:'agent-preset/selected',data:{agentPreset:'standard'}});
+  assert.equal(scoped('standard',switchedCreator),true);
+  assert.equal(scoped('cordis',switchedCreator),false);
+  assert.equal(scoped('standard',context('ptc')),false);
+  // Separate DSH instances may use the same session ID. Read the raw selected
+  // ID from that instance's projection, never a process-wide ID cache.
+  for (const [c,raw] of [[creator,'cordis'],[legacy,'standard']]) {
+    c.agent.session.id='same';
+    c.agent.session.snapshotEvents=()=>{throw Error('must not scan history')};
+    c.agent.ctx.sessionProjections={getProjections(session,keys){
+      assert.equal(session,c.agent.session);
+      assert.deepEqual(keys,['agentPreset']);
+      return {values:{agentPreset:raw}};
+    }};
+  }
+  creator.agent.session.header.agentPreset='chat';
+  for(const c of [creator,legacy,creator]) {
+    assert.equal(scoped('standard',c),c===legacy);
+    assert.equal(scoped('cordis',c),c===creator);
+    assert.equal(injectionPolicy({excludePresets:['cordis']},c).allowed,c===legacy);
+  }
+  creator.agent.ctx.sessionProjections.getProjections=()=>({values:{agentPreset:'standard'},meta:{agentPreset:{error:true}}});
+  assert.equal(scoped('standard',creator),false);
+  assert.equal(scoped('chat',{session:creator.agent.session}),false);
+  switchedCreator.agent.session.events.push({type:'agent-preset/selected',data:{name:'standard'}});
+  assert.equal(scoped('standard',switchedCreator),false);
   const cfg={presetMode:'allowlist',includePresets:['Work'],excludePresets:['work'],excludeSessions:['private']};
   const hung=installHungPromptGlobal(cfg);
   const work=context('Work');

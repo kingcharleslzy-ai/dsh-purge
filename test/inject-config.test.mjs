@@ -227,6 +227,29 @@ test('DSH registry metadata only, preserving IDs across display name changes and
   const empty=scopePatch(live,{...body,base:scopeRevision(live),includePresets:[]},[]);
   assert.deepEqual(empty,{presetMode:'allowlist',includePresets:[]});
   assert.deepEqual(await listPresets({agentPresets:{list:()=>[],defaultId:'A'}}),[]);
+  const remote={presets:[{id:'ptc',isDefault:true},{id:'chat'}],legacyIds:['standard','cordis'],legacyEnabled:false,
+    unavailable:{standard:{id:'standard'},minimal:{id:'minimal'},cordis:{id:'standard'}}};
+  const modern={agentPresets:{remoteExportList:()=>remote}};
+  const roster=await listPresets(modern);
+  assert.deepEqual(roster.map(r=>[r.id,r.mode,r.hidden===true,r.isDefault]),[
+    ['ptc','agent',false,true],['chat','chat',false,false],['standard','legacy',true,false],
+    ['minimal','minimal',true,false],['cordis','creator',true,false],
+  ]);
+  const picked={...body,base:scopeRevision(live),includePresets:['cordis','minimal']};
+  assert.deepEqual(scopePatch(live,picked,roster).includePresets,picked.includePresets);
+  remote.presets.push({...remote.unavailable.standard,isDefault:false});
+  delete remote.unavailable.standard;
+  remote.legacyEnabled=true;
+  assert.equal((await listPresets(modern)).find(r=>r.id==='standard').hidden,undefined);
+  delete remote.unavailable.cordis;
+  remote.presets.push({id:'cordis',name:'自定义'},{id:'other',name:'智能体模式'});
+  const custom=await listPresets(modern);
+  assert.equal(custom.find(r=>r.id==='cordis').name,'自定义');
+  assert.equal(custom.find(r=>r.id==='cordis').mode,undefined);
+  assert.equal(custom.find(r=>r.id==='other').mode,undefined);
+  assert.deepEqual(await listPresets(ctx),[{id:'A',name:'改名',isDefault:false,broken:''},{id:'C',name:'本地',isDefault:false,broken:''}]);
+  for(const unavailable of [[],{bad:{id:'ptc'}},{chat:{id:'chat'}},{old:null}])
+    await assert.rejects(listPresets({agentPresets:{remoteExportList:()=>({...remote,unavailable})}}));
   for(const bad of [null,{},[{}],[{id:'A'},{id:'A'}]]) {
     data=bad;
     await assert.rejects(listPresets(ctx));

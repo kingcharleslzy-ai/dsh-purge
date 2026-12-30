@@ -145,6 +145,8 @@ var panelZh = {
   "diagnostic.setting": "\u4E0D\u652F\u6301\u8BE5\u538B\u7F29\u8BBE\u7F6E",
   "diagnostic.paused": "Purge \u5DF2\u6682\u505C\uFF0C\u8BF7\u5728\u9762\u677F\u67E5\u770B\u72B6\u6001\u3002",
   "diagnostic.mixed": "agent-loop \u548C system-prompt \u7248\u672C\u4E0D\u4E00\u81F4\u3002\u5EFA\u8BAE\u5148\u4FEE\u590D DSH \u5B89\u88C5\uFF0C\u518D\u70B9\u300C\u5E94\u7528\u300D\u3002",
+  "diagnostic.desktopMixed": "\u684C\u9762\u7248 {version} \u4E0E\u7EC4\u4EF6 {code} {actual} \u7248\u672C\u4E0D\u4E00\u81F4\u3002\u8BF7\u5148\u7528\u540C\u4E00\u7248\u672C\u7684\u5B98\u65B9\u5B89\u88C5\u5305\u4FEE\u590D DSH\u3002",
+  "diagnostic.desktopCli": "\u684C\u9762\u7248\u547D\u4EE4\u884C\u7EC4\u4EF6\u65E0\u6CD5\u6838\u5B9E\uFF08{reason}\uFF09\u3002\u8BF7\u68C0\u67E5\u5B89\u88C5\u76EE\u5F55\u4E2D\u7684 @deepseek-ai/dsh \u5305\u3002",
   "diagnostic.missing": "\u627E\u4E0D\u5230 DSH \u5B89\u88C5\u76EE\u5F55\u3002\u8BF7\u5728\u300C\u5BBF\u4E3B\u8BCA\u65AD\u300D\u6838\u5BF9\u542F\u52A8\u8DEF\u5F84\u548C\u5F53\u524D\u914D\u7F6E\u76EE\u5F55\u3002",
   "diagnostic.unknown": "\u5BBF\u4E3B\u7EC4\u4EF6\u7248\u672C\u672A\u6838\u5B9E\u3002\u8BF7\u67E5\u770B agent-loop \u4E0E system-prompt \u7684\u9010\u9879\u7248\u672C\u3002",
   "diagnostic.qualified": "DSH {version}\uFF1A\u9010\u6761\u8865\u4E01\u951A\u70B9\u5DF2\u56DE\u5F52\u9A8C\u8BC1\uFF0C\u53EF\u76F4\u63A5\u5E94\u7528\uFF1B\u5199\u5165\u524D\u81EA\u52A8\u5907\u4EFD\u3002",
@@ -352,6 +354,15 @@ var panelZh = {
   "scope.readError": "\u8BFB\u53D6\u5931\u8D25 \xB7 ",
   "scope.confirmRefresh": "\u5237\u65B0\u4F1A\u653E\u5F03\u672C\u9875\u5C1A\u672A\u4FDD\u5B58\u7684\u9009\u62E9\u3002\u7EE7\u7EED\u5237\u65B0\uFF1F",
   "scope.removed": "\u5DF2\u4E0D\u5728 DSH \u5217\u8868\u4E2D",
+  "scope.mode.agent": "\u667A\u80FD\u4F53\u6A21\u5F0F\uFF08\u539F PTC\uFF09",
+  "scope.mode.chat": "\u804A\u5929\u6A21\u5F0F",
+  "scope.mode.legacy": "\u4F20\u7EDF\u6A21\u5F0F\uFF08\u539F\u6807\u51C6\uFF09",
+  "scope.mode.minimal": "\u6781\u7B80\u6A21\u5F0F",
+  "scope.mode.creator": "\u521B\u9020\u6A21\u5F0F\uFF08\u65E7\u4F1A\u8BDD\uFF09",
+  "scope.chatVisibility": "\u662F\u5426\u5728\u65B0\u4F1A\u8BDD\u4E2D\u663E\u793A\uFF0C\u7531 DSH \u7684\u300C\u4F1A\u8BDD\u6A21\u5F0F \u2192 \u9AD8\u7EA7\u8BBE\u7F6E\u300D\u63A7\u5236\u3002",
+  "scope.hidden": "DSH \u5DF2\u4ECE\u65B0\u4F1A\u8BDD\u83DC\u5355\u4E2D\u9690\u85CF\uFF0C\u4ECD\u53EF\u4E3A\u65E7\u4F1A\u8BDD\u5355\u72EC\u9009\u62E9\u3002",
+  "scope.history": "\u4EC5\u7528\u4E8E\u539F\u6765\u9009\u62E9\u521B\u9020\u6A21\u5F0F\u7684\u4F1A\u8BDD\u3002",
+  "scope.migration": "\u667A\u80FD\u4F53\u6A21\u5F0F\u6CBF\u7528 PTC \u7684\u9009\u62E9\u3002DSH \u7528\u4F20\u7EDF\u6A21\u5F0F\u7EE7\u7EED\u65E7\u7684\u521B\u9020\u4F1A\u8BDD\uFF0C\u4E24\u9879\u5728\u8FD9\u91CC\u4ECD\u53EF\u5206\u522B\u52FE\u9009\u3002",
   "scope.agents": "Agent \u9884\u8BBE",
   "scope.title": "\u751F\u6548\u8303\u56F4",
   "scope.unsaved": "\u672A\u4FDD\u5B58",
@@ -1171,6 +1182,8 @@ var panelEn = {
   "diagnostic.setting": "Unsupported compaction setting.",
   "diagnostic.paused": "Purge is paused. Check its status in the panel.",
   "diagnostic.mixed": "The agent-loop and system-prompt versions differ. Repair the DSH installation before applying patches.",
+  "diagnostic.desktopMixed": "DSH Desktop {version} and {code} {actual} have different versions. Repair DSH with the matching official installer.",
+  "diagnostic.desktopCli": "Could not verify the desktop CLI ({reason}). Check the @deepseek-ai/dsh package in the installation directory.",
   "diagnostic.missing": "DSH installation not found. Check the launch path and active profile in host diagnostics.",
   "diagnostic.unknown": "Host component versions are unverified. Check the individual agent-loop and system-prompt versions.",
   "diagnostic.qualified": "DSH {version} passed regression tests for each patch anchor. You can apply now. A backup is created automatically before writing.",
@@ -1378,6 +1391,15 @@ var panelEn = {
   "scope.readError": "Could not read \xB7 ",
   "scope.confirmRefresh": "Refreshing will discard unsaved selections. Continue?",
   "scope.removed": "No longer listed by DSH",
+  "scope.mode.agent": "Agent Mode (formerly PTC)",
+  "scope.mode.chat": "Chat Mode",
+  "scope.mode.legacy": "Legacy Mode (formerly Standard)",
+  "scope.mode.minimal": "Minimal Mode",
+  "scope.mode.creator": "Creator Mode (existing sessions)",
+  "scope.chatVisibility": "DSH controls visibility for new sessions under Session Modes \u2192 Advanced Settings.",
+  "scope.hidden": "Hidden from the new session menu. You can still select it for existing sessions.",
+  "scope.history": "Only applies to sessions that selected Creator Mode.",
+  "scope.migration": "Agent Mode keeps your PTC selection. DSH resumes Creator sessions in Legacy Mode. You can still select them separately here.",
   "scope.agents": "Agent presets",
   "scope.title": "Preset scope",
   "scope.unsaved": "Unsaved",
@@ -14523,7 +14545,9 @@ function PresetSettings({ active, onStatus }) {
     setDraft({ ...draft, ...values });
     if (!notice?.error) setNotice(null);
   }
-  const roster = saved?.presets || [];
+  const roster = (saved?.presets || []).map(
+    (row) => row.mode ? { ...row, name: t("scope.mode." + row.mode) } : row
+  );
   const isInternalPreset = (row) => /-child-|:child:/.test(String(row.id || ""));
   const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
   const idOf = (row) => allow ? row.id : row.id.toLowerCase();
@@ -14612,6 +14636,7 @@ function PresetSettings({ active, onStatus }) {
         chosen?.[2] || t("scope.invalid")
       ),
       saved.config.enabled === false && h("p", { className: "dshpp-warn" }, t("scope.disabled")),
+      showList && roster.some((row) => row.mode === "creator") && h("p", { className: "dshpp-scope-muted" }, t("scope.migration")),
       allow && h(
         "div",
         { className: "dshpp-scope-info" },
@@ -14676,6 +14701,18 @@ function PresetSettings({ active, onStatus }) {
               null,
               h("strong", null, row.name),
               row.name !== row.id && h("code", null, row.id),
+              row.mode === "chat" && !row.hidden && h(
+                "div",
+                { className: "dshpp-scope-muted" },
+                t("scope.chatVisibility")
+              ),
+              row.hidden && h(
+                "div",
+                { className: "dshpp-scope-muted" },
+                t(
+                  row.mode === "creator" ? "scope.history" : "scope.hidden"
+                )
+              ),
               allow && row.completeObserved && h(
                 "div",
                 { className: "dshpp-scope-muted" },
