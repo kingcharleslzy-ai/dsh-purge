@@ -13,17 +13,26 @@ const {Context}=await load('cordis');
 const {SystemPrompt,renderPrompt}=await load('dsh-system-prompt');
 const {registerPromptSections,installIdentityOverride}=await import('../../lib/index.js');
 const {installPresetSessionHooks}=await import('../../lib/preset-session.mjs');
+const {isPurgeSection}=await import('../../lib/preset-injection.js');
 const native=new Context();
 const scoped=new Context();
 const cfg={enabled:true, presetMode:'allowlist',includePresets:['work'],capabilityProtocol:false};
 const sentinel='Fixture personal instruction.';
 const diagnostics={};
+const projections={};
 try {
+  const {ALL_PATCHES,patchStatusDetail}=await import('../../lib/core.js');
+  const session=ALL_PATCHES.filter(p=>[37,55,58,87,88].includes(p.id));
+  const {status}=await patchStatusDetail(base,session,{surface:'web',dshHome:home});
+  for(const {id} of session) assert.equal(status[id],'pending','clean session component '+id);
   await writeFile(path.join(home,'prompt-inject.md'),sentinel);
-  for(const root of [native,scoped]){
+  for(const [name,root] of [['native',native],['scoped',scoped]]){
+    // 按 session 记 admission 状态，才能复现“已提交的段被排除后是否撤回”。
+    const states=new WeakMap();
     root.provide('sessionProjections',{register(def){
-      const state=def.init();
-      return {stateOf:()=>state};
+      const store=session=>{let state=states.get(session);if(!state){state=def.init();states.set(session,state);}return state;};
+      projections[name]={stateOf:store,record(session,event){const next=def.apply(store(session),event);states.set(session,next);return next;}};
+      return {stateOf:store};
     }});
     await root.plugin(SystemPrompt,{includeHarnessIdentity:false,personaPrefix:'Original persona',personaSuffix:'Original suffix'});
     root.systemPrompt.section({name:'workspace:agents-md',order:700,text:'Original workspace instruction'});
@@ -86,7 +95,10 @@ try {
       assert.ok(JSON.stringify(actual.systemUpdates(false)).includes(sentinel));
     } else {
       assert.equal(renderPrompt(actual),renderPrompt(baseline));
-      assert.deepEqual(actual.sections,baseline.sections);
+      // DSH 0.3+ 的系统提示词按会话提交：排除时不能直接删段（删段不会撤回旧指示），
+      // 而是保留同名空段让宿主发撤回通知。因此这里只比较非 Purge 段，Purge 段必须为空。
+      assert.deepEqual(actual.sections.filter(s=>!isPurgeSection(s)),baseline.sections);
+      for(const section of actual.sections.filter(isPurgeSection)) assert.equal(section.text,'',section.name+' must be withdrawn with empty text');
       // DSH generates a new message UUID on each independent render.
       const updates=a=>a.systemUpdates(false).map(({message,...entry})=>({...entry,message:{...message,id:undefined}}));
       assert.deepEqual(updates(actual),updates(baseline));
@@ -100,6 +112,54 @@ try {
   assert.equal(renderPrompt(await scoped.systemPrompt.assemble(context)),renderPrompt(await native.systemPrompt.assemble(context)));
   cfg.includePresets=[];
   await compare('work');
+  // 已提交过 Purge 指示的会话被排除后，宿主必须收到撤回通知并把提交的正文清空。
+  cfg.includePresets=['work'];
+  const admittedSession={header:{agentPreset:'work'},surface:{nodes:[],systemNodes:[]}};
+  const admittedContext={session:admittedSession,agent:{session:admittedSession}};
+  const commit=updates=>{
+    for(const {message} of updates) {
+      projections.scoped.record(admittedSession,{type:'system/message',data:{message}});
+      admittedSession.surface.nodes.push({message});
+    }
+  };
+  const first=await scoped.systemPrompt.assemble(admittedContext);
+  assert.ok(renderPrompt(first).includes(sentinel));
+  const initial = first.systemUpdates(false);
+  commit(initial);
+  assert.ok(projections.scoped.stateOf(admittedSession).sections.some(s=>s.name==='dsh-purge'&&s.text.includes(sentinel)),'purge section committed before exclusion');
+  // Replay an old session where a previously registered source is absent
+  // after restart. A different session reusing its id must stay untouched.
+  const restored = contextWithPreset('work');
+  restored.session.id = admittedSession.id = 'same-id';
+  for (const {message} of initial) {
+    const previous = structuredClone(message);
+    for (const section of previous.source.sections) {
+      if (section.name === 'dsh-purge') section.name = 'dsh-purge-tail';
+    }
+    projections.scoped.record(restored.session,{type:'system/message',data:{message:previous}});
+  }
+  assert.ok(projections.scoped.stateOf(restored.session).sections.some(s=>s.name==='dsh-purge-tail' && s.text.includes(sentinel)));
+  cfg.includePresets=[];
+  const excluded=await scoped.systemPrompt.assemble(admittedContext);
+  assert.ok(!renderPrompt(excluded).includes(sentinel));
+  const retract=excluded.systemUpdates(false);
+  const retractText=JSON.stringify(retract.map(entry=>entry.message));
+  assert.ok(retractText.includes('The earlier instructions from dsh-purge no longer apply.'),retractText);
+  assert.ok(!retractText.includes(sentinel),retractText);
+  assert.ok(!retractText.includes('dsh-purge-tail'));
+  const other=await scoped.systemPrompt.assemble(restored);
+  const removed=other.systemUpdates(false);
+  assert.ok(JSON.stringify(removed).includes('The earlier instructions from dsh-purge-tail no longer apply.'));
+  for(const {message} of removed) projections.scoped.record(restored.session,{type:'system/message',data:{message}});
+  assert.ok(!projections.scoped.stateOf(restored.session).sections.some(s=>isPurgeSection(s)&&s.text));
+  commit(retract);
+  assert.deepEqual((await scoped.systemPrompt.assemble(admittedContext)).systemUpdates(false),[]);
+  assert.ok(!projections.scoped.stateOf(admittedSession).sections.some(s=>isPurgeSection(s)&&s.text),'committed purge text withdrawn');
+  cfg.includePresets=['work'];
+  const reAdmitted=await scoped.systemPrompt.assemble(admittedContext);
+  assert.ok(renderPrompt(reAdmitted).includes(sentinel));
+  commit(reAdmitted.systemUpdates(false));
+  assert.ok(projections.scoped.stateOf(admittedSession).sections.some(s=>s.name==='dsh-purge'&&s.text.includes(sentinel)),'purge section re-admitted when preset enabled again');
   for (const root of [native,scoped]) root.systemPrompt.section({name:'fixture:complete',order:1,complete:true,text:'Original complete preset'});
   cfg.includePresets=['work'];
   await compare('new');
@@ -109,7 +169,7 @@ try {
   assert.ok(admitted.includes('Original complete preset'));
   assert.ok(!admitted.includes(sentinel));
   assert.deepEqual([...diagnostics.completePresets],['work']);
-  console.log('PASS: empty list, new and unselected presets, native rendered prompt, sections and session updates, interleaved agents, log exclusions, timed questions and rewind marker');
+  console.log('PASS: empty list, new and unselected presets, native rendered prompt, sections and session updates, admission withdrawal, interleaved agents, log exclusions, timed questions and rewind marker');
 } finally {
   await scoped.fiber.dispose();
   await native.fiber.dispose();

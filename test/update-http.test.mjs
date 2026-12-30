@@ -29,11 +29,42 @@ test('proxy precedence, bypass and read-only Windows static proxy parsing',async
   assert(!bypassProxy(url,'api.github.com:80'));
 });
 
-test('rate limits, auth failures and missing resources are distinct',async()=>{
+test('rate limits cool down just this API scope and expire; auth failures and missing resources are distinct',async t=>{
   assert.match(httpFailure(403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':'1790000000'}),/额度耗尽.*重置时间/);
   assert.match(httpFailure(401),/认证失败/);
   assert.match(httpFailure(404),/不存在或无访问权限/);
-  await assert.rejects(requestUpdate('https://api.github.com/x',{fetch:async()=>new Response('SECRET RESPONSE',{status:403,headers:{'x-ratelimit-remaining':'0'}})}),e=>e.message.includes('额度耗尽')&&!e.message.includes('SECRET'));
+  const url='https://api.github.com/x';
+  const now=1790000000000;
+  t.mock.timers.enable({apis:['Date'],now});
+  for(const [status,headers,delay] of [
+    [403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(now/1000+90)},90000],
+    [429,{'retry-after':'65'},65000],
+    [403,{'retry-after':new Date(now+8000).toUTCString()},8000],
+  ]) {
+    t.mock.timers.setTime(now);
+    const env={DSH_HOME:'instance-'+delay};
+    let sent=0;
+    const fetch=async()=>++sent===1 ? new Response('SECRET RESPONSE',{status,headers}) : new Response('ok');
+    await assert.rejects(requestUpdate(url,{env,fetch}),e=>/限流/.test(e.message)&&!e.message.includes('SECRET'));
+    t.mock.timers.tick(delay-1);
+    await assert.rejects(requestUpdate(url,{env,fetch}),/限流/);
+    assert.equal(sent,1);
+    for(const other of [{DSH_HOME:'other'},{...env,GH_TOKEN:'new-token'},{...env,PURGE_HTTPS_PROXY:'https://another.example'}])
+      await requestUpdate(url,{env:other,fetch:async()=>new Response('ok')});
+    await requestUpdate('https://github.com/asset',{env,fetch:async()=>new Response('ok')});
+    t.mock.timers.tick(1);
+    await requestUpdate(url,{env,fetch});
+    assert.equal(sent,2);
+  }
+  const env={PURGE_GH_MIRROR:'https://mirror.example/'};
+  let sent=0;
+  const fetch=async()=>{sent++;return new Response('',{status:429,headers:{'retry-after':'60'}});};
+  for(let i=0;i<2;i++) await assert.rejects(requestUpdate(url,{env,fetch}),/限流/);
+  assert.equal(sent,1);
+  const last=await requestUpdate(url,{env,authoritative:true,fetch:async()=>new Response('last',{headers:{'x-ratelimit-remaining':'0'}})});
+  assert.equal(last.body.toString(),'last');
+  await assert.rejects(requestUpdate(url,{env,authoritative:true,fetch}),/额度耗尽/);
+  assert.equal(sent,1);
 });
 
 test('same transport enforces redirect allowlist, size cap, and total timeout',async()=>{
@@ -120,7 +151,8 @@ test('oversized Content-Length is reported before reading the release body', asy
 });
 
 test('metadata-only version check requires the official published tag and never follows redirects', async () => {
-  const { readPublishedVersion } = await import('../lib/update.js');
+  const { readPublishedVersion, checkUpdate } = await import('../lib/update.js');
+  const { withUpdateEnvironment } = await import('../lib/update-http.js');
   const repo = 'kingcharleslzy-ai/dsh-purge';
   const release = { tag_name:'v1.7.11', draft:false, prerelease:false, html_url:`https://github.com/${repo}/releases/tag/v1.7.11` };
   const fetch = override => async url => {
@@ -133,6 +165,28 @@ test('metadata-only version check requires the official published tag and never 
   let calls=0;
   await assert.rejects(readPublishedVersion(async()=>{ calls++; return Response.redirect('https://example.com'); }));
   assert.equal(calls,1);
+  const pkg='dsh-purge-community-1.7.11.tgz';
+  const asset={name:pkg,digest:'sha256:'+'a'.repeat(64),browser_download_url:`https://github.com/${repo}/releases/download/v1.7.11/${pkg}`};
+  const check=request=>withUpdateEnvironment({},()=>checkUpdate({request,installSites:()=>[]}),{});
+  for(const [assets,ok] of [[[asset],true],[[],false],[[{...asset,browser_download_url:'https://other.example/'+pkg}],false]]){
+    const r=await check(async url=>url.hostname==='api.github.com'?Response.json({...release,assets}):new Response('',{status:404}));
+    assert.equal(r.ok,ok);
+    if(ok){assert.equal(r.remoteVersion,'1.7.11');assert.equal(r.releases[0].sums,'');}
+    else {assert.equal(r.hasUpdate,null);assert.equal(r.publishedVersion,'1.7.11');}
+  }
+  const broken=await check(async url=>{
+    if(url.hostname==='api.github.com')return new Response(null,{status:429});
+    return new Response(null,{status:404});
+  });
+  assert.equal(broken.ok,false);assert.equal(broken.hasUpdate,null);assert.match(broken.error,/限流/);
+  const seen=[];
+  const mismatch=await check(async url=>{
+    seen.push(url.hostname);
+    return seen.length===1 ? Response.redirect(`https://github.com/${repo}/releases/download/v1.7.12/SHA256SUMS.txt`)
+      : new Response('a'.repeat(64)+'  '+pkg);
+  });
+  assert.equal(mismatch.hasUpdate,null);assert.match(mismatch.error,/SHA256/);
+  assert.deepEqual(seen,['github.com','github.com']);
 });
 
 test('metadata-only 5xx retry shares a bounded budget; preserve final HTTP errors and never replay 4xx or assets', async () => {
@@ -141,7 +195,7 @@ test('metadata-only 5xx retry shares a bounded budget; preserve final HTTP error
     [[401],true,401,1], [[403],true,403,1], [[429],true,429,1], [[502],false,502,1],
   ]) {
     let calls=0;
-    const req=requestUpdate('https://api.github.com/example',{retryMetadata:metadata,
+    const req=requestUpdate('https://api.github.com/example',{retryMetadata:metadata,env:{DSH_HOME:'case-'+expected+'-'+metadata},
       fetch:async()=>new Response('data',{status:sequence[calls++]})});
     if(expected===200) assert.equal((await req).body.toString(),'data');
     else await assert.rejects(req,new RegExp('HTTP '+expected));

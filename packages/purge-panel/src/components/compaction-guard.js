@@ -208,6 +208,7 @@ export function CompactionGuardSection({ active, children, namespace }) {
           : observe
             ? t("compact.recording")
             : t("compact.off"),
+        effect: t("tolerance.immediate"),
         onToggle: () =>
           save({ op: "mode", value: fallback ? "off" : "fallback" }),
       }),

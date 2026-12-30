@@ -1,13 +1,22 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { ALL_PATCHES } from "../../../lib/patches/index.mjs";
 import {
   diagnosticText as display,
   en,
+  isEnglish,
   zh,
   setTranslate,
   translate,
   useT,
 } from "../src/shared/locale.js";
+import {
+  DRILL_EXACT,
+  createDrillH,
+  drillText,
+} from "../src/shared/drill-en.js";
+import { AUTH_LEGAL_HTML, AUTH_LEGAL_HTML_EN } from "../src/components/auth.js";
 
 afterEach(() => setTranslate(undefined));
 
@@ -38,6 +47,12 @@ test("all diagnostic templates retain their placeholders in both directions", ()
     cli: "1.0.2",
     reason: "ENOENT",
     detail: "EPERM {code} $1",
+    bytes: "4096",
+    nonce: "purge-1a2b3c4d",
+    applied: "1.9.9",
+    loaded: "1.9.8",
+    expected: "@deepseek-ai/dsh-system-prompt@0.4.0-rc.2",
+    actual: "@deepseek-ai/dsh-system-prompt@0.4.0-rc.1",
     path,
     modes: "off|fallback|observe",
   };
@@ -141,4 +156,59 @@ test("network failure in the status notice has one sentence terminator", () => {
     error: "连不上接口，请确认 dsh 还在跑后 Ctrl+F5",
   });
   assert.match(notice, /press Ctrl\+F5\. Host/);
+});
+
+test("all locale keys match across zh and en with zero Han leaks and full patch coverage", () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  for (const key of Object.keys(zh)) {
+    assert.deepEqual(tokens(zh[key]), tokens(en[key]), key);
+    assert.doesNotMatch(en[key], /\p{Script=Han}/u, key);
+  }
+  for (const patch of ALL_PATCHES) {
+    assert.ok(Object.hasOwn(zh, `patch.${patch.id}`), `zh patch.${patch.id}`);
+    assert.ok(Object.hasOwn(en, `patch.${patch.id}`), `en patch.${patch.id}`);
+  }
+  assert.doesNotMatch(AUTH_LEGAL_HTML_EN, /\p{Script=Han}/u);
+  assert.match(AUTH_LEGAL_HTML, /\p{Script=Han}/u);
+});
+
+test("isEnglish and drill-en follow live language switches with zero Chinese overhead", () => {
+  assert.equal(isEnglish(), false);
+  for (const [k, v] of DRILL_EXACT) {
+    assert.doesNotMatch(v, /\p{Script=Han}/u, `DRILL_EXACT[${k}]`);
+  }
+  const h = createDrillH(React.createElement, isEnglish);
+  const Custom = (props) => props.title;
+  bind(zh);
+  assert.equal(isEnglish(), false);
+  assert.equal(h("button", { title: "刷新" }, "刷新").props.children, "刷新");
+  bind(en);
+  assert.equal(isEnglish(), true);
+  const btn = h(
+    "button",
+    { title: "重新拉取快照与当前视图数据", value: "原始值" },
+    "刷新",
+  );
+  assert.equal(btn.props.children, "Refresh");
+  assert.equal(btn.props.title, "Reload snapshot and current view data");
+  assert.equal(btn.props.value, "原始值");
+  assert.equal(h(Custom, { title: "内网" }).props.title, "内网");
+  assert.equal(drillText("资产 12（存活 8）"), "Assets 12 (alive 8)");
+  assert.equal(drillText("端口 5"), "Ports 5");
+  assert.equal(drillText("WebShell 2/3 在线"), "WebShells 2/3 online");
+  assert.equal(drillText("隧道 1/2 可用"), "Tunnels 1/2 active");
+  assert.equal(drillText("包安装（npm）"), "Package install (npm)");
+  assert.equal(drillText("C 段 4"), "Subnets 4");
+  assert.equal(drillText("被动/主动 10/20"), "Passive/Active 10/20");
+  assert.equal(
+    drillText("检测完成：WebShell 在线 2/3，隧道可用 1/1"),
+    "Check complete: WebShells online 2/3, tunnels active 1/1",
+  );
+  assert.equal(
+    drillText("资产测绘：有新内容，点开看过红点就会消失"),
+    "Assets: new items — open to clear the indicator",
+  );
+  assert.equal(drillText("10.0.0.1"), "10.0.0.1");
+  bind(zh);
+  assert.equal(isEnglish(), false);
 });

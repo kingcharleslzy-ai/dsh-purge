@@ -9,13 +9,15 @@
 
 | 项 | 值 |
 | --- | --- |
-| 插件版本 | `dsh-purge-community` 1.9.0 |
-| 声明范围 | `dsh.compatibility.dsh = ">=0.2.1-rc.1 <0.4.0-0 \|\| 0.4.0-alpha.1"` |
+| 插件版本 | 以 [package.json](../package.json) 为准，已发布的安装包见[发行记录](https://github.com/kingcharleslzy-ai/dsh-purge/releases) |
+| 声明范围与逐版状态 | [package.json](../package.json) 中的 `dsh.compatibility.dsh` 和 `dsh.compatibility.dshReleases` |
 | profile | `desktop`、`web` |
-| 逐发行状态字段 | `dsh.compatibility.dshReleases` |
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
+| 0.4.1-alpha.1 | `compatible` | [#694](https://github.com/kingcharleslzy-ai/dsh-purge/issues/694) 的适配未包含在 1.9.9。macOS arm64、Windows x64 官方开发版隔离验证 7 条旧会话、重复应用及 66 个文件还原。按原选择区分创造与传统模式，智能体模式沿用 PTC 的选择。 |
+| 0.4.0-rc.2 | `compatible` | 1.9.8 未含 [#681](https://github.com/kingcharleslzy-ai/dsh-purge/issues/681) 修复。macOS arm64、Windows x64 官方 stable 副本验签、拒绝篡改、迁移旧文件、重复应用及还原 67 个文件通过。预设隔离通过，未重启或调用模型。 |
+| 0.4.0-rc.1 | `compatible` | 1.9.1 未含 [#633](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633) 修复。两端 stable/develop 验签、拒绝篡改、重复应用、还原 67 个文件。Web 重载及预设隔离，[Windows](https://github.com/kingcharleslzy-ai/dsh-purge/pull/634) 验证空闲及会话中启停。[Mac arm64](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633#issuecomment-8142210051)、[Windows x64](https://github.com/kingcharleslzy-ai/dsh-purge/pull/661) 实机重启后均从解包目录加载 1.9.4，61/61。Windows 重启前面板为 1.7.33。未测模型。 |
 | 0.4.0-alpha.1 | `compatible` | 1.8.24 起支持。官方 develop 渠道 macOS arm64 和 Windows x64 隔离副本验证签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。Web 验证设置重载及预设隔离。[验收范围 #596](https://github.com/kingcharleslzy-ai/dsh-purge/pull/596) |
 | 0.3.0-rc.5 | `compatible` | 1.8.23 起支持。官方 stable macOS arm64 和 Windows x64 在隔离副本中核对 3 个签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。另验收 Web 设置双向保存与重载。[验收范围 #589](https://github.com/kingcharleslzy-ai/dsh-purge/pull/589) |
 | 0.3.0-rc.4 | `compatible` | 1.8.13 起支持。macOS arm64 官方 stable/develop 签名包：按归档头、相对路径与签名后完整 SHA-256 核对 3 个原生模块，验证替换拒绝、解包、补丁应用、重复应用与还原（66 个文件）；Windows stable/develop 核对托管记录的签名、运行时提取/篡改拒绝与还原。npm rc.4 Web 回放 56/56，重复应用零改写，64 个文件原样还原。不推定后续版本兼容。 |
@@ -30,7 +32,7 @@
 | 0.2.1-rc.3 / rc.2 / rc.1 | `compatible` | 同批次验证 |
 | 0.2.1-rc.4 | `unknown` | manifest 未声明 |
 | 其它 0.2.x、未单独列出的 0.3.x（如 0.3.0 正式版） | 允许应用，但 `selfcheck` 标"未验证" | 未收录的桌面归档须通过签名与文件核对，不能据此推定完整兼容；先看 `diagnose`，别把"能写盘"当"已适配" |
-| >=0.4.0-0（0.4.0-alpha.1 除外） / <0.2.1-rc.1 | 不在声明范围 | 不要用 README 的范围或相邻版本推断补一条 |
+| 其它 0.4.x 及更高版本 / <0.2.1-rc.1 | 不在声明范围 | 相邻版本即使通过结构探测，也不自动标记为已验证 |
 
 ### 0.3.0-rc.1 与 rc.2 升级边界
 
@@ -123,6 +125,8 @@ Purge Community 正式维护 dsh-go 的 DSH 面板接入。[安装、更新与�
 dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336)。更新和回滚期间可能暂时回到会话首页，等操作结束后重启目标引擎再核对加载版本。实体手机、手机市场安装、其他引擎和模型实际回复尚未验证。
 
 **后续维护**　保留 `npm test` 内的 [dsh-go 宿主回归](../test/dsh-go-host-anchors.test.mjs) 和 [面板双入口回归](../packages/purge-panel/test/settings-entries-browser.mjs)。Linux 检查窄屏 Web 的首次确认、预设保存和重启提示。涉及宿主布局、面板加载、安装或更新的更改，还需在隔离的发行 APK 上复核受影响的本机与 SSH 流程，记录 App 及两端内核版本。浏览器模拟不代替 APK 验收。
+
+**OpenHarmony / dsh-ohos**　[#638 的作者](https://github.com/kingcharleslzy-ai/dsh-purge/pull/638)在 MatePad Mini（OpenHarmony 7.0.0、dsh-ohos 0.2.10、DSH 0.4.0-rc.1）验证了原提案。合入版在沙箱拒绝硬链接时独占创建备份，校验完成前禁止用它还原，并保留新旧维护锁。仅在核实 [dsh-ohos 托管的工作线程](https://github.com/dengxiangtian114-cloud/dsh-ohos/blob/v0.2.10/entry/src/main/resources/resfile/node/bootstrap.js#L927-L945) 且会话空闲时自动重启。合入版仍需设备复核，不能据此推断其他鸿蒙客户端的兼容性。
 
 <a id="c-unknown"></a>
 

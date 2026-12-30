@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']
+        dsh: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1']
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -113,12 +113,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./test/install-windows.ps1
+      - name: Cache Electron runtime binary
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Real Windows Electron handoff lifecycle
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           $runtime = Join-Path ([IO.Path]::GetTempPath()) 'purge-electron'
-          npm install --prefix $runtime --no-package-lock --no-audit --no-fund electron@44.7.0
+          npm install --prefix $runtime --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node (Join-Path $runtime 'node_modules/electron/install.js')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -141,10 +149,12 @@ jobs:
       - name: Real macOS Electron diagnostics and manual-quit handoff
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           set -euo pipefail
           runtime="$RUNNER_TEMP/purge-electron"
-          npm install --prefix "$runtime" --no-package-lock --no-audit --no-fund electron@44.7.0
+          npm install --prefix "$runtime" --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
           node "$runtime/node_modules/electron/install.js"
           export PURGE_ELECTRON_EXEC="$runtime/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
           npm run test:electron
@@ -196,28 +206,67 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         env: *npm-ci-cache
         with:
-          node-version: 22
+          node-version: ${{ matrix.os == 'windows-latest' && '22' || '24' }}
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
         env: *npm-ci-cache
+      - name: Cache Electron runtime binary
+        if: runner.os != 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Actual official host upgrade, rollback and failed rollback recovery
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
+          PURGE_TEST_NEXT_DSH: ${{ matrix.os == 'ubuntu-latest' && '0.4.0-rc.1' || matrix.os == 'macos-latest' && '0.3.0-rc.2' || '0.2.1-rc.2' }}
         run: |
           set -euo pipefail
           export PURGE_TEST_NPM_ROOT="$RUNNER_TEMP/purge-npm-official"
           mkdir -p "$PURGE_TEST_NPM_ROOT"
           touch "$PURGE_TEST_NPM_ROOT/.purge-test-only"
           npm install --prefix "$PURGE_TEST_NPM_ROOT" --no-package-lock --no-audit --no-fund @deepseek-ai/dsh@0.2.1-rc.2 pnpm@10.32.1
+          npm install --prefix "$PURGE_TEST_NPM_ROOT/next" --no-package-lock --ignore-scripts --no-audit --no-fund pnpm@11.28.5 "@deepseek-ai/dsh@$PURGE_TEST_NEXT_DSH"
           node --expose-internals test/fixtures/preset-ownership/run.mjs "$PURGE_TEST_NPM_ROOT"
           export PATH="$PURGE_TEST_NPM_ROOT/node_modules/.bin:$PATH"
           gh release download v1.6.36 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.6.36.tgz --dir "$RUNNER_TEMP/purge-baseline"
+          baseline=1.6.36
+          # macOS ships Bash 3.2, where nounset rejects an empty array.
+          set --
+          if [ "$RUNNER_OS" = Linux ]; then
+            # Replay the reported host transition without changing the other legacy fixtures.
+            baseline=1.9.1
+            gh release download "v$baseline" --repo kingcharleslzy-ai/dsh-purge --pattern "dsh-purge-community-$baseline.tgz" --dir "$RUNNER_TEMP/purge-baseline"
+            npm install --prefix "$PURGE_TEST_NPM_ROOT/previous" --no-package-lock --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.5
+            export PURGE_TEST_PREVIOUS_CLI="$PURGE_TEST_NPM_ROOT/previous/node_modules/@deepseek-ai/dsh/lib/bin.js"
+            # Also replay the last published core and the pre-1.9.8 upgrade origin.
+            # Don't use the PR's version number to guess the previous release.
+            repo=kingcharleslzy-ai/dsh-purge
+            latest=$(gh api "repos/$repo/releases/latest")
+            tag=$(jq -er '.tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+$"))' <<<"$latest")
+            digest=$(jq -er --arg name "dsh-purge-community-${tag#v}.tgz" '.assets[] | select(.name == $name) | .digest | select(test("^sha256:[0-9a-f]{64}$"))' <<<"$latest")
+            for ref in v1.9.7 "$tag"; do
+              dst="$RUNNER_TEMP/purge-replay/$ref"
+              mkdir -p "$dst"
+              sha=${digest#sha256:}
+              if [ "$ref" = v1.9.7 ]; then sha=024462f3954aaca3b4a52828dcd51b66e1c8dfb64ebe3b181f527e4b779bee58; fi
+              file=dsh-purge-community-${ref#v}.tgz
+              gh release download "$ref" -R "$repo" -p "$file" -D "$dst"
+              echo "$sha  $dst/$file" | sha256sum --check -
+              tar -xzf "$dst/$file" -C "$dst" --exclude='package/lib/redteam*' package/lib package/package.json
+              ln -s "$PWD/node_modules" "$dst/package/node_modules"
+              set -- "$@" "$dst/package"
+            done
+          fi
           npm pack --ignore-scripts
-          node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          GH_TOKEN= node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz" "$@"
           gh release download v1.7.26 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.7.26.tgz --dir "$RUNNER_TEMP/purge-baseline"
           node test/fixtures/upgrade-imports.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.7.26.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
           PURGE_TEST_HOST="$PURGE_TEST_NPM_ROOT/node_modules/@deepseek-ai" node scripts/check-native-skills-runtime.mjs
@@ -225,7 +274,7 @@ jobs:
           export PURGE_LINK_TEST_PNPM="$PURGE_TEST_NPM_ROOT/node_modules/pnpm/bin/pnpm.cjs"
           engine="$(command -v node)"
           if [ "$RUNNER_OS" != Linux ]; then
-            npm install --prefix "$RUNNER_TEMP/linked-electron" --no-package-lock --no-audit --no-fund electron@44.7.0
+            npm install --prefix "$RUNNER_TEMP/linked-electron" --ignore-scripts --no-package-lock --no-audit --no-fund electron@44.7.0
             node "$RUNNER_TEMP/linked-electron/node_modules/electron/install.js"
             if [ "$RUNNER_OS" = Windows ]; then
               engine="$RUNNER_TEMP/linked-electron/node_modules/electron/dist/electron.exe"
@@ -235,8 +284,20 @@ jobs:
             export ELECTRON_RUN_AS_NODE=1
           fi
           "$engine" --test test/remove-tree.test.mjs
-          "$engine" scripts/check-linked-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
-          "$engine" scripts/check-npm-alias-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          candidate_tgz="dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          linked_log="$RUNNER_TEMP/linked-install.log"
+          alias_log="$RUNNER_TEMP/npm-alias.log"
+          pnpm_config_store_dir="$RUNNER_TEMP/pnpm-store-linked" "$engine" scripts/check-linked-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "$candidate_tgz" >"$linked_log" 2>&1 &
+          linked_pid=$!
+          pnpm_config_store_dir="$RUNNER_TEMP/pnpm-store-alias" "$engine" scripts/check-npm-alias-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.6.36.tgz" "$candidate_tgz" >"$alias_log" 2>&1 &
+          alias_pid=$!
+          linked_rc=0
+          wait "$linked_pid" || linked_rc=$?
+          alias_rc=0
+          wait "$alias_pid" || alias_rc=$?
+          cat "$linked_log"
+          cat "$alias_log"
+          test "$linked_rc" -eq 0 && test "$alias_rc" -eq 0
 
   native-prompt-022:
     strategy:
@@ -253,8 +314,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
         env: *npm-ci-cache
+      - name: Cache Electron runtime binary
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-electron-cache
+          key: electron-44.7.0-${{ runner.os }}-${{ runner.arch }}
       - name: Official prompt and persona services in isolated Electron
         shell: bash
+        env:
+          electron_config_cache: ${{ runner.temp }}/purge-electron-cache
         run: |
           set -euo pipefail
           runtime="$RUNNER_TEMP/purge-native-prompt-022"

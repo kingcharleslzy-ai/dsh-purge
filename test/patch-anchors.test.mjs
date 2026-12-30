@@ -78,9 +78,19 @@ test("#68 guards the rc.2 messages loop and preserves runtime-context ordering",
   assert.equal(applyReplacementsToText(result.text, patch(68)).changed, false);
 });
 
-test("route prompt and history changes to split modules only on verified 0.3 layouts", async t => {
+test("route, migrate and restore session files through both known and probed host layouts", async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-session-routing-"));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const oldHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const {applyPatches, revertAll, planPresetRestore} = await import("../lib/core.js");
+  const {commitPresetRestore} = await import("../lib/preset-transition.mjs");
+  const profile = path.join(home, "profiles/desktop");
+  fs.mkdirSync(profile, {recursive:true});
+  fs.writeFileSync(path.join(profile, "package.json"), '{"name":"dsh-profile-desktop","private":true}');
   const base = path.join(home, "node_modules", "@deepseek-ai");
   const entry = name => path.join(base, name, "lib", "index.js");
   const names = ["dsh-agent-loop", "dsh-system-prompt", "dsh-session", "dsh-session-store"];
@@ -88,16 +98,151 @@ test("route prompt and history changes to split modules only on verified 0.3 lay
     fs.mkdirSync(path.dirname(entry(name)), { recursive: true });
     fs.writeFileSync(entry(name), "// sample");
   }
+  const prompt = entry("dsh-system-prompt"), store = entry("dsh-session-store");
+  const ids = [55, 58, 87, 88], selected = ids.map(patch);
+  const options = {dshHome: home, surface: "desktop"};
+  const status = async () => (await patchStatusDetail(base, selected, options)).status;
+  const apply = () => applyPatches(base, selected, options);
+  const loop = patch(55).replacements.find(r => r.pattern.includes("inHistory:"));
+  const projections = patch(55).replacements.filter(r => r !== loop);
+  const stock = projections.find(r => !r.previousOutput);
+  const previous = projections.find(r => r.previousOutput);
+  const assemblies = patch(87).replacements.filter(r => r.pattern.includes('"system-prompt/assemble"'));
+  const refinements = patch(88).replacements.filter(r => assemblies.some(a => a.replace.includes(r.pattern)));
+  const [assemble] = assemblies;
+  const refine = refinements.find(r => assemble.replace.includes(r.pattern));
+  const history = patch(58).replacements.find(r => r.expect === 1);
+  const routed = new Set([...projections, ...assemblies, ...refinements, ...patch(58).replacements]);
+  // Never silently send a newly added split rule through the permissive 0.2 path.
+  assert.deepEqual(selected.map(p => p.replacements.filter(r => !routed.has(r)).length), [1, 0, 10, 4]);
+  for (const p of selected) for (const marker of p.forbid || [])
+    assert.ok(p.replacements.some(r => r.pattern.includes(marker)), "missing migration #" + p.id);
   for (const [version, split] of [
     ["0.2.2-rc.5", false], ["0.3.0-rc.1", true], ["0.3.0-rc.2", true], ["0.3.0-rc.3", true], ["0.3.1", false],
+    ["0.3.0-rc.5", true], ["0.4.0-rc.1", true], ["0.4.0-rc.2", true],
+    ["0.4.1-alpha.1", true], ["0.4.1-alpha.2", true],
   ]) {
+    fs.writeFileSync(entry("dsh-agent-loop"), split ? 'for (const update of assembly.systemUpdates(!firstAttempt)) this.session.append("system/message", update);' : "// sample");
+    fs.writeFileSync(entry("dsh-session"), split ? 'function deriveEventMessage(event, projectedMessages) {}' : "// sample");
     for (const name of names) fs.writeFileSync(path.join(base, name, "package.json"),
       JSON.stringify({ name: "@deepseek-ai/" + name, version }));
     const files = targetFiles(base, home);
     assert.deepEqual(files["prompt-update"], [entry(split ? "dsh-system-prompt" : "dsh-agent-loop")]);
     assert.deepEqual(files["derived-session"], [entry(split ? "dsh-session-store" : "dsh-session")]);
+    if (version === "0.2.2-rc.5") {
+      // Older loop revisions include partial edits and calls refined by
+      // subsequent rules. Replay each with its surrounding stock block.
+      const block = patch(87).replacements.find(r => r.pattern.includes("const { assembly } = decision;"));
+      const target = entry("dsh-agent-loop");
+      const baseline = loop.pattern + "\n" + block.pattern;
+      for (const p of selected) for (const rule of p.replacements) {
+        if (routed.has(rule)) continue;
+        const surrounding = p.id === 87 && !rule.pattern.includes("const dshPurgeHung =") && rule !== block;
+        const input = [p.id >= 87 && loop.replace, surrounding && block.pattern, rule.pattern].filter(Boolean).join("\n");
+        fs.writeFileSync(target + ".dshpurge.bak", baseline);
+        fs.writeFileSync(target, input);
+        const read = async () => (await patchStatusDetail(base, [p], options)).status[p.id];
+        const change = async () => (await applyPatches(base, [p], options))[0].status;
+        assert.equal(await read(), "pending");
+        assert.equal(await change(), "applied");
+        assert.equal(await read(), "applied");
+        assert.ok(!fs.readFileSync(target, "utf8").includes(rule.pattern));
+        assert.equal(await change(), "already");
+        assert.deepEqual((await revertAll(base, {verifyRestore:true})).errors, []);
+        assert.equal(fs.readFileSync(target, "utf8"), baseline);
+      }
+    }
     if (!split) continue;
+    const eol = version === "0.4.0-rc.1" ? "\r\n" : "\n";
+    const body = (projection, assembly) => [
+      "systemUpdates: (retry) => this.systemUpdates(session, renderedSections, retry)",
+      "rebuildSystemPrompt(previous, eligibleSections, complete)", projection, assembly,
+    ].join("\n").replaceAll("\n", eol);
+    const original = body(stock.pattern, assemble.pattern);
+    const originalStore = 'import {x} from "@deepseek-ai/dsh-session"\nfor (const seq of nodes.slice(this.derivedNodes))\n' + history.pattern;
+    fs.writeFileSync(prompt, original);
+    fs.writeFileSync(store, originalStore);
+    const check = async expected => {
+      const current = await status();
+      assert.deepEqual(ids.map(id => current[id]), expected, version);
+    };
+    await check(["pending", "pending", "pending", "pending"]);
+    const first = await applyPatches(base, selected.filter(p => p.id !== 88), options);
+    assert.deepEqual(first.map(row => row.status), ["applied", "applied", "applied"]);
+    await check(["applied", "applied", "applied", "pending"]);
+    assert.equal((await apply()).filter(row => row.status === "applied").length, 1);
+    await check(ids.map(() => "applied"));
+    const result = fs.readFileSync(prompt, "utf8");
+    assert.equal(result, body(stock.replace, assemble.replace.replace(refine.pattern, () => refine.replace)));
+    const legacy = body(previous.pattern, assemble.replace.replace(refine.pattern, () => refine.replace));
+    fs.writeFileSync(prompt, legacy);
+    await check(["pending", "applied", "applied", "applied"]);
+    const plan = () => planPresetRestore({ai_base:base, dsh_home:home, files});
+    const rollback = await plan();
+    assert.deepEqual(rollback.errors, []);
+    const destination = rollback.writes.find(row => row.file === prompt)?.target;
+    assert.ok(destination);
+    await assert.rejects(commitPresetRestore(rollback, () => ({ok:false,error:"save rejected"})), /save rejected/);
+    assert.equal(fs.readFileSync(prompt, "utf8"), legacy);
+    const stale = await plan();
+    fs.appendFileSync(prompt, "// personal change");
+    await assert.rejects(commitPresetRestore(stale, () => assert.fail()), /changed/);
+    await assert.rejects(commitPresetRestore(await plan(), () => assert.fail()), /预检失败/);
+    assert.equal(fs.readFileSync(prompt, "utf8"), legacy + "// personal change");
     const manifest = path.join(base, "dsh-system-prompt", "package.json");
+    const owner = fs.readFileSync(manifest);
+    fs.writeFileSync(prompt, legacy);
+    const priorPlan = await plan();
+    fs.writeFileSync(manifest, JSON.stringify({name:"@deepseek-ai/dsh-system-prompt", version:"0.2.2-rc.5"}));
+    await assert.rejects(commitPresetRestore(priorPlan, () => ({ok:true})), /changed.*package\.json/);
+    assert.equal(fs.readFileSync(prompt, "utf8"), legacy);
+    await assert.rejects(commitPresetRestore(await plan(), () => assert.fail()), /预检失败/);
+    fs.writeFileSync(manifest, owner);
+    if (version === "0.3.0-rc.5" || version.startsWith("0.4.")) {
+      const {atomicWriteSync} = await import("../lib/atomic-files.js");
+      const consumer = path.join(base, "dsh-agent-loop", "package.json");
+      const before = fs.readFileSync(consumer);
+      const priorStore = fs.readFileSync(store);
+      const changeOwner = (file, bytes, ...args) => {
+        atomicWriteSync(file, bytes, ...args);
+        if (file === destination && bytes.toString() === original) fs.appendFileSync(consumer, " ");
+      };
+      await assert.rejects(commitPresetRestore(await plan(), () => assert.fail(), changeOwner), /changed.*package\.json/);
+      assert.equal(fs.readFileSync(prompt, "utf8"), legacy);
+      assert.deepEqual(fs.readFileSync(store), priorStore);
+      assert.equal(fs.readFileSync(consumer, "utf8"), before + " ");
+      fs.writeFileSync(consumer, before);
+      for (const a of assemblies) for (const p of projections) {
+        fs.writeFileSync(prompt, body(p.pattern, a.pattern));
+        await check(["pending", "applied", "pending", "pending"]);
+        assert.equal((await apply()).filter(row => row.status === "applied").length, 3);
+        await check(ids.map(() => "applied"));
+        for (const r of refinements.filter(r => a.replace.includes(r.pattern)))
+          assert.equal(fs.readFileSync(prompt, "utf8"), body(p.replace, a.replace.replace(r.pattern, () => r.replace)));
+      }
+      for (const r of patch(58).replacements) {
+        if (r === history) continue;
+        fs.writeFileSync(store, originalStore + "\n" + r.pattern);
+        await check(["applied", "pending", "applied", "applied"]);
+        assert.equal((await apply()).find(row => row.patch_id === 58).status, "applied");
+        await check(ids.map(() => "applied"));
+        assert.ok(!fs.readFileSync(store, "utf8").includes(r.pattern));
+      }
+      for (const invalid of [body("unknown", assemble.pattern), legacy + eol + stock.pattern]) {
+        fs.writeFileSync(prompt, invalid);
+        await check(["unmatched", "applied", "unmatched", "unmatched"]);
+        assert.equal((await apply()).filter(row => row.status === "failed").length, 3);
+        assert.equal(fs.readFileSync(prompt, "utf8"), invalid);
+      }
+      fs.writeFileSync(prompt, legacy);
+    }
+    assert.equal(fs.readFileSync(prompt + ".dshpurge.bak", "utf8"), original);
+    assert.equal((await apply()).filter(row => row.status === "applied").length, 1);
+    assert.equal(fs.readFileSync(prompt, "utf8"), result);
+    assert.ok((await apply()).every(row => row.status === "already"));
+    assert.deepEqual((await revertAll(base, {verifyRestore:true})).errors, []);
+    assert.equal(fs.readFileSync(prompt, "utf8"), original);
+    assert.equal(fs.readFileSync(store, "utf8"), originalStore);
     for (const metadata of [
       JSON.stringify({ name: "@deepseek-ai/unrelated", version }),
       JSON.stringify({ name: "@deepseek-ai/dsh-system-prompt", version: "0.2.2-rc.5" }),
@@ -340,7 +485,7 @@ test("0.3 complete presentation retains only active Purge additions and required
   assert.deepEqual(data.contexts, [{required:true}]);
 });
 
-test("0.3 projection rebuilds a changed owned prompt without duplicating retries or altering ordinary sessions", () => {
+test("0.3 projection rebuilds a changed owned prompt without duplicating retries, preserving cache on non-Purge deltas", () => {
   const code = [
     "\t\tif (retry && !state.needsRebuild) return [];",
     "\t\tconst admission = assembleSystemAdmission(state, sections);",
@@ -349,20 +494,85 @@ test("0.3 projection rebuilds a changed owned prompt without duplicating retries
   ].join("\n");
   const patched = applyReplacementsToText(code, patch(55));
   assert.ok(patched.changed);
+  assert.equal(patchApplied(patched.text, patch(55)), true);
   assert.equal(applyReplacementsToText(patched.text, patch(55)).changed, false);
   const run = new Function("state", "sections", "retry", "assembleSystemAdmission", patched.text);
-  const ordinary = {name:"book", text:"Summarize."};
-  const custom = {name:"dsh-purge", text:"Write in French."};
-  const state = {sections:[ordinary, custom]};
+  const ordinary = {name:"book", order:100, text:"Summarize."};
+  const skill = {name:"skill-a", order:200, text:"Use tool A."};
+  const custom = {name:"dsh-purge", order:10, text:"Write in French."};
+  const state = {sections:[ordinary, custom], complete:false};
   const project = s => s.needsRebuild ? {kind:"rebuild",message:"replace"} : {kind:"append",messages:["delta"]};
   const unchanged = s => s.needsRebuild ? project(s) : {kind:"append",messages:[]};
+  // Retry and unchanged turns stay silent.
   assert.deepEqual(run(state, state.sections, true, project), []);
   assert.deepEqual(run(state, state.sections, false, unchanged), []);
+  // Owned section withdrawn/retired, text edited, order changed, or added triggers head rebuild.
   assert.deepEqual(run(state, [ordinary], false, unchanged), ["replace"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, kind:"retired"}], false, unchanged), ["replace"]);
   assert.deepEqual(run(state, [ordinary, {...custom, text:"New."}], false, project), ["replace"]);
-  assert.deepEqual(run({sections:[ordinary]}, [ordinary], false, project), ["delta"]);
+  assert.deepEqual(run(state, [ordinary, {...custom, order:999}], false, project), ["replace"]);
+  assert.deepEqual(run({sections:[ordinary], complete:false}, [ordinary, custom], false, project), ["replace"]);
+  // Non-Purge section added or edited while dsh-purge is unchanged stays on native append delta (preserves KV cache).
+  assert.deepEqual(run(state, [ordinary, skill, custom], false, project), ["delta"]);
+  assert.deepEqual(run(state, [{...ordinary, text:"Updated."}, custom], false, project), ["delta"]);
+  // Complete mode transition or complete-mode update with Purge active still rebuilds head.
+  assert.deepEqual(run(state, [{...ordinary, complete:true}, custom], false, project), ["replace"]);
+  assert.deepEqual(run({...state, complete:true}, [{...ordinary, text:"Updated.", complete:true}, custom], false, project), ["replace"]);
+  // Ordinary sessions without Purge and explicit needsRebuild keep native behavior.
+  assert.deepEqual(run({sections:[ordinary], complete:false}, [ordinary], false, project), ["delta"]);
   assert.deepEqual(run({...state, needsRebuild:true}, state.sections, true, project), ["replace"]);
   assert.equal(state.needsRebuild, undefined);
+
+  // Hosts already patched by pre-1.9.8 #55 are detected via forbid and upgraded in place.
+  const legacy55 = [
+    "\t\tif (retry && !state.needsRebuild) return [];",
+    "\t\tlet admission = assembleSystemAdmission(state, sections);",
+    "\t\tconst ownsSection = s => /^dsh-purge(?:$|[-:])/u.test(s.name) && s.text?.trim();",
+    "\t\tif (admission.kind === \"append\" && state.sections.length && (state.sections.some(ownsSection) || sections.some(ownsSection)) &&",
+    "\t\t\t(admission.messages.length || state.sections.some(s => ownsSection(s) && !sections.some(next => next.name === s.name && ownsSection(next))))) {",
+    "\t\t\tadmission = assembleSystemAdmission({ ...state, needsRebuild: true }, sections); // [dsh-purge] system prompt replaces the first node",
+    "\t\t}",
+    "\t\tif (admission.kind === \"append\") return admission.messages;",
+    "        return [admission.message];",
+  ].join("\n");
+  assert.equal(patchApplied(legacy55, patch(55)), false);
+  const upgraded = applyReplacementsToText(legacy55, patch(55));
+  assert.equal(upgraded.changed, true);
+  assert.equal(upgraded.text, patched.text);
+  assert.equal(patchApplied(upgraded.text, patch(55)), true);
+  assert.equal(applyReplacementsToText(upgraded.text, patch(55)).changed, false);
+});
+
+test("#388 applyPatches creates before-host-patches snapshot on real write and skips it on no-op re-apply", async (t) => {
+  const { applyPatches } = await import("../lib/core.js");
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "purge-lazy-snap-"));
+  const home = path.join(root, "home");
+  const base = path.join(root, "host", "@deepseek-ai");
+  const profile = path.join(home, "profiles", "web");
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, "package.json"), "{}");
+  const target = path.join(base, "dsh-skill-badge", "lib", "index.js");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const stock = 'Add the official “powered by dsh” badge to documents, pull requests, merge requests, and other content produced with DeepSeek Harness.';
+  fs.writeFileSync(target, stock);
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const backupDir = path.join(home, "dsh-purge-community", "backups");
+  const listBackups = () => (fs.existsSync(backupDir) ? fs.readdirSync(backupDir).filter((n) => !n.startsWith(".")) : []);
+
+  const first = await applyPatches(base, [patch(94)], { surface: "web" });
+  assert.equal(first[0].status, "applied");
+  const afterFirst = listBackups();
+  assert.equal(afterFirst.length, 1, "first real write must create a before-host-patches snapshot");
+
+  const second = await applyPatches(base, [patch(94)], { surface: "web" });
+  assert.equal(second[0].status, "already");
+  assert.deepEqual(listBackups(), afterFirst, "no-op re-apply must not create a redundant snapshot");
 });
 
 test('#452 partial update of a nested npm pair is recoverable, incompatible pairs are not written', async t => {
@@ -375,6 +585,9 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     fs.rmSync(home, {recursive:true,force:true});
   });
   const base = path.join(home,'global/node_modules/@deepseek-ai');
+  const profile = path.join(home,'profiles/web');
+  fs.mkdirSync(profile,{recursive:true});
+  fs.writeFileSync(path.join(profile,'package.json'),'{"name":"dsh-profile-web","private":true}');
   const pkg = path.join(base, 'dsh/node_modules/@deepseek-ai/dsh-subagent');
   const manifest = path.join(pkg, 'package.json');
   const files = ['lib/index.js', 'lib/types/child-agent.js'].map(f=>path.join(pkg,f));
@@ -388,6 +601,7 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
   const tail=' Messages from other agents begin with example. Keep this sentence and answer the human user in your reply.';
   const original = selected[0].replacements.map(({pattern},i)=>
     ('const SUBAGENT_DELEGATION_CONTEXT = '+(i?'':'"')+pattern+tail+(i?"'":'"')+';\n').replaceAll('\n','\r\n'));
+  assert.equal(original.length,files.length);
   const reset = () => files.forEach((file,i)=>fs.writeFileSync(file, original[i]));
   for (const i of [0,1]) {
     reset();
@@ -451,4 +665,35 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
     assert.equal(fs.readFileSync(files[0],'utf8'),original[0]);
     if (fault==='unreadable') fs.rmdirSync(files[1]);
   }
+  // Probed 0.4.x builds must verify both exact attribution suffixes and sibling dsh-agent-loop version.
+  const probedTails = [
+    ' Messages from other agents begin with \\"Agent <name> sent a message:\\". Other user messages come from the human user, who reads this conversation directly. You can still message other agents to coordinate, but answer the human user in your reply."',
+    " Messages from other agents begin with '\n    + '\"Agent <name> sent a message:\". Other user messages come from the human user, who reads this conversation '\n    + 'directly. You can still message other agents to coordinate, but answer the human user in your reply.'",
+  ];
+  const probed = selected[0].replacements.map(({pattern}, i) =>
+    ('const SUBAGENT_DELEGATION_CONTEXT = ' + (i ? '' : '"') + pattern + probedTails[i] + ';\n').replaceAll('\n', '\r\n'));
+  const loopManifest = path.join(pkg, '../dsh-agent-loop/package.json');
+  fs.mkdirSync(path.dirname(loopManifest), {recursive: true});
+  const writeProbed = () => files.forEach((file, i) => fs.writeFileSync(file, probed[i]));
+  for (const version of ['0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1']) {
+    writeProbed();
+    setVersion(version);
+    fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version}));
+    assert.equal((await check()).status[37], 'pending', version);
+    assert.equal((await apply()).applied, 2, version);
+    assert.equal((await check()).status[37], 'applied', version);
+    assert.equal((await apply()).status, 'already', version);
+    assert.deepEqual((await revertAll(base)).errors, [], version);
+    files.forEach((file, i) => assert.equal(fs.readFileSync(file, 'utf8'), probed[i], version));
+  }
+  // Sibling version drift and attribution suffix tampering are still blocked on probed builds.
+  writeProbed();
+  setVersion('0.4.0-rc.2');
+  fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version: '0.4.0-rc.1'}));
+  assert.equal((await check()).status[37], 'unmatched');
+  assert.equal((await apply()).status, 'failed');
+  fs.writeFileSync(loopManifest, JSON.stringify({name: '@deepseek-ai/dsh-agent-loop', version: '0.4.0-rc.2'}));
+  fs.writeFileSync(files[0], probed[0].replace('conversation directly', 'conversation altered'));
+  assert.equal((await check()).status[37], 'unmatched');
+  assert.equal((await apply()).status, 'failed');
 });

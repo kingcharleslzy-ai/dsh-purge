@@ -48,6 +48,7 @@ test('real CLI subprocess retries with same home/profile and leaves registry con
  await installWithDsh(path.join(home,'candidate.tgz'),{home,profile:fs.realpathSync(profile),profileName:'desktop'},{env:{PURGE_DSH_CLI:cli},request:official,warn:()=>{}});
  const calls=JSON.parse(fs.readFileSync(path.join(home,'calls.json')));
  assert.equal(calls.length,4);assert.deepEqual(calls[3].args.slice(-1),['--config.@dsh-ops:registry=https://registry.npmjs.org/']);
- for(const call of calls){assert.equal(call.home,home);assert.equal(call.profile,'desktop');assert.equal(fs.realpathSync(call.cwd),fs.realpathSync(profile))}
+ const expected=file=>process.platform==='win32'?fs.realpathSync.native(file):file;
+ for(const call of calls){assert.equal(call.home,expected(home));assert.equal(call.profile,'desktop');assert.equal(call.cwd,expected(fs.realpathSync(profile)))}
  assert.equal(fs.readFileSync(npmrc,'utf8'),'registry=https://registry.npmmirror.com/\n');
 });

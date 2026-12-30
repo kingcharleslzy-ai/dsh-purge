@@ -3,12 +3,20 @@ on:
   workflow_call:
     inputs:
       candidate:
-        required: true
+        required: false
+        default: ''
+        type: string
+      mode:
+        required: false
+        default: 'all'
         type: string
   pull_request:
     paths:
       - '.github/workflows/release.yml'
       - 'bin/dsh-purge.js'
+      - 'bin/community.js'
+      - 'lib/windows-asar-handoff.cs'
+      - 'lib/patches/new-tools.mjs'
       - 'lib/desktop*.js'
       - 'lib/desktop*.mjs'
       - 'lib/windows*.js'
@@ -38,17 +46,25 @@ permissions:
   contents: read
 jobs:
   signed-installer:
+    if: ${{ !inputs.mode || inputs.mode == 'all' || inputs.mode == 'signed-installer' }}
     runs-on: windows-latest
     timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-official-v1-${{ hashFiles('scripts/check-official-desktop-update.ps1') }}
       - run: node scripts/build-official-installer.mjs
       - run: node --test test/official-installer.test.mjs
       - name: Signed rc.1 and rc.2 installation, failure recovery and rollback
         shell: pwsh
+        env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
         run: ./scripts/check-official-desktop-update.ps1
 
   desktop-lifecycle:
+    if: ${{ !inputs.mode || inputs.mode == 'all' || inputs.mode == 'desktop-lifecycle' }}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -58,6 +74,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-lifecycle-v1-${{ hashFiles('lib/windows-runtime-releases.mjs') }}
       - if: inputs.candidate == ''
         name: Build PR candidate with Windows worker
         shell: bash
@@ -72,6 +92,8 @@ jobs:
           name: ${{ inputs.candidate }}
       - name: Install the candidate, upgrade Desktop, apply and verify fresh processes
         shell: pwsh
+        env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
         run: |
           $version = node -p "require('./package.json').version"
           $pkg = "dsh-purge-community-$version.tgz"

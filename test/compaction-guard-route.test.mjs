@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { Context, Service } from "@deepseek-ai/cordis";
 import { createCompactionGuard } from "../lib/compaction-guard.js";
-import { readTuning } from "../lib/tuning.js";
+import { readTuning, writeTuning } from "../lib/tuning.js";
 
 const BIND = "192.168.1.50";
 const CANARY = "CANARY_ROUTE_PRIVATE_9f8e7d6c";
@@ -273,4 +273,160 @@ test("route reset, mode switch and boost integration reject retired settings", a
   assert.equal(badOp.code, 400);
   const badMethod = await call(route, { method: "DELETE" });
   assert.equal(badMethod.code, 405);
+});
+
+test("off-start retry sets new sessions Off, enables retry, and clears the legacy rescue override", async (t) => {
+  const { call, home } = await bootRoutes(t);
+  const profile = path.join(home, "profiles", "desktop", "cordis.patch.yml");
+  fs.mkdirSync(path.dirname(profile), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(profile),"package.json"), "{}");
+  fs.writeFileSync(
+    profile,
+    [
+      "- id: agent-default-model",
+      "  config:",
+      "    provider: deepseek-account",
+      "    model: deepseek-flash",
+      "    reasoningEffort: max",
+      "",
+    ].join("\n"),
+  );
+  writeTuning(
+    { refusalRetry: false, refusalRetryEffort: "off" },
+    home,
+  );
+
+  const before = JSON.parse((await call("/dsh-purge/boost")).body);
+  assert.equal(before.ok, true);
+  assert.equal(before.thinkingEffort, "max");
+  assert.equal(before.refusalRetry, false);
+  assert.equal(before.refusalRetryEffort, "off");
+  assert.equal(before.offStartRetry, false);
+
+  const enabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: true },
+  });
+  assert.equal(enabled.code, 200);
+  assert.deepEqual(
+    {
+      ok: JSON.parse(enabled.body).ok,
+      offStartRetry: JSON.parse(enabled.body).offStartRetry,
+      thinkingEffort: JSON.parse(enabled.body).thinkingEffort,
+      refusalRetry: JSON.parse(enabled.body).refusalRetry,
+      refusalRetryEffort: JSON.parse(enabled.body).refusalRetryEffort,
+      effective: JSON.parse(enabled.body).effective,
+    },
+    {
+      ok: true,
+      offStartRetry: true,
+      thinkingEffort: "off",
+      refusalRetry: true,
+      refusalRetryEffort: "",
+      effective: "new-conversations",
+    },
+  );
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: "off"/);
+  assert.deepEqual(
+    {
+      refusalRetry: readTuning(home).refusalRetry,
+      refusalRetryEffort: readTuning(home).refusalRetryEffort,
+    },
+    { refusalRetry: true, refusalRetryEffort: "" },
+  );
+  assert.equal(
+    JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry,
+    true,
+  );
+
+  const disabled = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { offStartRetry: false },
+  });
+  assert.equal(disabled.code, 200);
+  assert.equal(JSON.parse(disabled.body).offStartRetry, false);
+  assert.equal(JSON.parse(disabled.body).thinkingEffort, "max");
+  assert.equal(JSON.parse(disabled.body).refusalRetry, true);
+  assert.match(fs.readFileSync(profile, "utf8"), /reasoningEffort: max/);
+  assert.equal(readTuning(home).refusalRetry, true);
+  assert.equal(readTuning(home).refusalRetryEffort, "");
+
+  const set = enabled => call("/dsh-purge/boost", {method:"POST", body:{offStartRetry:enabled}});
+  const yaml = fs.readFileSync(profile,"utf8").replace("max", "'low' # keep").replace(/\n/g,"\r\n")
+    + "- id: other\r\n  config:\r\n    reasoningEffort: high\r\n";
+  fs.writeFileSync(profile,yaml);
+  for (const on of [true, true, false, false]) assert.equal((await set(on)).code,200);
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml,"repeated toggles preserve CRLF, comments and previous effort");
+  assert.equal((await set(true)).code,200);
+  const manual = yaml.replace("'low'", "high");
+  fs.writeFileSync(profile,manual);
+  assert.equal((await set(false)).code,200);
+  assert.equal(fs.readFileSync(profile,"utf8"),manual,"do not overwrite manual edits");
+  fs.writeFileSync(profile,yaml.replace("'low'",'"off"'));
+  assert.equal((await set(true)).code,200);
+  assert.equal((await set(false)).code,200);
+  assert.equal(JSON.parse((await call("/dsh-purge/boost")).body).offStartRetry,false);
+  assert.equal(JSON.parse((await call("/dsh-purge/boost")).body).thinkingEffort,"off");
+
+  // Reject the second publication after the profile changed. Never roll a
+  // third party's edit back to our snapshot, even when recovery is incomplete.
+  const tuning = path.join(home, "dsh-purge", "tuning.json");
+  const bytes = fs.readFileSync(tuning);
+  for (const edited of [false, true]) {
+    fs.writeFileSync(profile, yaml);
+    const rename = fs.renameSync;
+    let observed = false;
+    fs.renameSync = (from,to) => {
+      if (to !== tuning) return rename(from,to);
+      observed = fs.readFileSync(profile,"utf8").includes("'off' # keep");
+      if (edited) fs.writeFileSync(profile,manual);
+      throw Object.assign(Error("fixture ENOSPC"), {code:"ENOSPC"});
+    };
+    let failure;
+    try { failure = await set(true); } finally { fs.renameSync = rename; }
+    assert.ok(observed);
+    assert.equal(failure.code,500);
+    assert.match(failure.body,/ENOSPC/);
+    assert.equal(failure.body.includes("未能回滚"),edited);
+    assert.equal(fs.readFileSync(profile,"utf8"),edited ? manual : yaml);
+    assert.deepEqual(fs.readFileSync(tuning),bytes);
+  }
+  const web = path.join(home,"profiles","web");
+  fs.mkdirSync(web);
+  fs.writeFileSync(path.join(web,"package.json"),"{}");
+  fs.writeFileSync(path.join(web,"cordis.patch.yml"),CANARY);
+  fs.writeFileSync(profile,yaml);
+  assert.notEqual((await set(true)).code,200,"ambiguous profile");
+  assert.equal(fs.readFileSync(profile,"utf8"),yaml);
+  assert.equal(fs.readFileSync(path.join(web,"cordis.patch.yml"),"utf8"),CANARY);
+  fs.rmSync(web,{recursive:true});
+  for(const invalid of [
+    yaml + yaml, yaml.replace("'low'",'['+CANARY),
+    yaml.replace("'low' # keep","|-\r\n      high\r\n    after: another-value"),
+    yaml + "- id: dsh-purge\r\n  config:\r\n    presetMode: allowlist\r\n",
+    yaml.replace("config:", "config: &shared") + "- id: second\r\n  config: *shared\r\n",
+    yaml + "- id: extra\r\n  config: &scope {presetMode: allowlist}\r\n- id: dsh-purge\r\n  config: *scope\r\n",
+  ]) {
+    fs.writeFileSync(profile,invalid);
+    const status=JSON.parse((await call("/dsh-purge/boost")).body);
+    assert.equal(status.thinkingEffort,null);
+    assert.ok(status.offStartUnavailable);
+    for(const body of [{offStartRetry:true},{thinkingOff:true}]) {
+      const blocked=await call("/dsh-purge/boost",{method:"POST",body});
+      assert.notEqual(blocked.code,200);
+      assert.ok(!blocked.body.includes(CANARY));
+    }
+    assert.equal(fs.readFileSync(profile,"utf8"),invalid);
+    assert.deepEqual(fs.readFileSync(tuning),bytes);
+  }
+  fs.writeFileSync(profile,yaml);
+
+  // The legacy retry-only rescue still works independently in the advanced section.
+  const legacy = await call("/dsh-purge/boost", {
+    method: "POST",
+    body: { rescue: true },
+  });
+  assert.equal(legacy.code, 200);
+  assert.equal(JSON.parse(legacy.body).refusalRetryEffort, "off");
+  assert.equal(readTuning(home).refusalRetryEffort, "off");
 });

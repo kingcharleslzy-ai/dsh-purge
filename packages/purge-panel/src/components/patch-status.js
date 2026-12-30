@@ -5,7 +5,7 @@ import {
 } from "../../../../lib/patch-state.mjs";
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
 import { h, useEffect, useState } from "../shared/react.js";
-import { useT } from "../shared/locale.js";
+import { diagnosticText, useT } from "../shared/locale.js";
 import { Pill, HelpTip } from "./primitives.js";
 import { apiJson, hostText } from "../api/client.js";
 
@@ -71,6 +71,23 @@ export function patchGroupOf(id) {
   return "normal";
 }
 
+// A verified archive has no unpacked targets yet. Do not hide a real
+// per-file diagnostic, a partial tree or a different instance behind it.
+function archiveOnly(state) {
+  const layout = state?.host_layout;
+  return (
+    state?.asar_still_sealed === true &&
+    state.compatibility?.sealed_host === true &&
+    state.compatibility.runtime_supported === true &&
+    layout?.state === "archive_entry" &&
+    layout.process?.matches_target === true &&
+    layout.disk?.archive_exists === true &&
+    layout.disk.unpacked_exists === false &&
+    !layout.errors?.length &&
+    !state.runtime_issue
+  );
+}
+
 // Only individual rows or a legacy per-ID map can support a patch count.
 export function patchEvidence(state) {
   const empty = { kind: "unknown", rows: [], groups: [] };
@@ -95,7 +112,22 @@ export function patchEvidence(state) {
     source.length &&
     source.every((p) => validId(p?.id)) &&
     new Set(source.map((p) => Number(p.id))).size === source.length
-  )
+  ) {
+    if (
+      archiveOnly(state) &&
+      source.some((p) => p.status === "missing_file") &&
+      source.every(
+        (p) =>
+          (p.status === "missing_file" &&
+            Number(p.id) !== 71 &&
+            Array.isArray(state.patch_files?.[p.id]) &&
+            state.patch_files[p.id].length === 0) ||
+          ["inactive", "pending", "applied"].includes(
+            patchStateCategory(p, p.status),
+          ),
+      )
+    )
+      return { ...empty, kind: "sealed" };
     return {
       kind: "detail",
       groups: [],
@@ -108,6 +140,7 @@ export function patchEvidence(state) {
         settleWhenAbsent: p.settleWhenAbsent === true,
       })),
     };
+  }
   const groups = Array.isArray(state.patches)
     ? state.patches.filter(
         (p) => p && typeof p === "object" && !Array.isArray(p),
@@ -234,6 +267,8 @@ export function statusConclusion(state, counts) {
     )
   )
     return "working";
+  if (archiveOnly(state) && !state.runtime_only && state.enabled !== false)
+    return "sealed";
   const runtime = state.runtime_evidence?.host_patches?.state;
   if (
     state.preset_restart_required ||
@@ -284,6 +319,8 @@ export function PatchHealth({ state }) {
   const t = useT();
   if (!state || !state.ai_base) return null;
   const evidence = patchEvidence(state);
+  if (evidence.kind === "sealed")
+    return h("p", { role: "status" }, t("evidence.sealedHint"));
   if (evidence.kind !== "detail")
     return h("p", { role: "status" }, t("evidence." + evidence.kind));
   const counts = patchGroupCounts(evidence.rows);
@@ -355,11 +392,13 @@ export function PatchHealth({ state }) {
 export function Switch({
   on,
   busy,
+  disabled,
   label,
   desc,
   hintTitle,
   hint,
   chip,
+  effect,
   onToggle,
 }) {
   const t = useT();
@@ -383,7 +422,7 @@ export function Switch({
           role: "switch",
           "aria-checked": on ? "true" : "false",
           "aria-label": label,
-          disabled: busy,
+          disabled: busy || disabled,
           onClick: onToggle,
         },
         h("span", { className: "dshpp-knob" }),
@@ -394,6 +433,9 @@ export function Switch({
       "div",
       { className: "dshpp-sw-f" },
       h("span", { className: "dshpp-chip" + (on ? " is-on" : "") }, chip),
+      effect
+        ? h("span", { className: "dshpp-chip dshpp-chip-effect" }, effect)
+        : null,
       busy ? h("span", { className: "dshpp-chip" }, t("sw.saving")) : null,
     ),
   );
@@ -412,6 +454,8 @@ export function PatchGroupSwitches({ state, onSaved }) {
         if (!d?.ok) throw Error(d?.error || t("page.contextError"));
         setFlags({
           contextManagement: d.contextManagement === true,
+          offStartRetry: d.offStartRetry === true,
+          offStartUnavailable: d.offStartUnavailable,
         });
       })
       .catch((error) => {
@@ -437,11 +481,20 @@ export function PatchGroupSwitches({ state, onSaved }) {
     })
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
-        setFlags({
-          contextManagement: d.contextManagement === true,
-        });
-        setNote({ kind: "ok", text: t("sw.saved") });
-        if (typeof onSaved === "function") onSaved();
+        if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
+        const saved = { ...flags, [key]: d[key] };
+        setFlags(saved);
+        if (key === "contextManagement") {
+          setNote({ kind: "ok", text: t("sw.saved") });
+          if (typeof onSaved === "function") onSaved();
+        } else {
+          setNote({
+            kind: "ok",
+            text: saved.offStartRetry
+              ? t("tolerance.offStartOn")
+              : t("tolerance.offStartOff", { effort: d.thinkingEffort || "—" }),
+          });
+        }
       })
       .catch((e) =>
         setNote({ kind: "error", text: t("sw.fail", { error: String(e) }) }),
@@ -449,12 +502,30 @@ export function PatchGroupSwitches({ state, onSaved }) {
       .then(() => setBusy(""));
   };
   const ctxOn = flags ? flags.contextManagement : false;
+  const offStartOn = flags ? flags.offStartRetry : false;
   return h(
     "div",
     null,
     h(
       "div",
       { className: "dshpp-switches" },
+      flags &&
+        h(Switch, {
+          on: offStartOn,
+          busy: busy === "offStartRetry",
+          label: t("tolerance.offStart"),
+          disabled: !!flags.offStartUnavailable,
+          desc: flags.offStartUnavailable || t("tolerance.offStartDesc"),
+          hintTitle: t("tolerance.offStart"),
+          hint: t("tolerance.offStartHint"),
+          chip: flags.offStartUnavailable
+            ? t("tolerance.unavailable")
+            : offStartOn
+              ? t("maint.enabled")
+              : t("maint.disabled"),
+          effect: t("tolerance.newSessions"),
+          onToggle: () => toggle("offStartRetry"),
+        }),
       flags &&
         h(Switch, {
           on: ctxOn,
@@ -479,6 +550,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
                         t("health.verdict.issues", { n: contextCounts.issues })
                       : "")
                 : t("sw.chip.off", { n: CONTEXT_PATCH_IDS.length }),
+          effect: t("tolerance.applyRestart"),
           onToggle: () => toggle("contextManagement"),
         }),
     ),
@@ -493,7 +565,6 @@ export function PatchGroupSwitches({ state, onSaved }) {
           note.text,
         )
       : null,
-    h("p", { className: "dshpp-sw-hint" }, t("sw.applyHint")),
   );
 }
 
@@ -510,8 +581,8 @@ export function PatchGroups({ state, focusIssues = false }) {
   if (!located) return null;
 
   const { kind, rows: allRows, groups } = patchEvidence(state);
-  if (kind === "unknown")
-    return h("p", { role: "status" }, t("evidence.unknown"));
+  if (kind === "unknown" || kind === "sealed")
+    return h("p", { role: "status" }, t("evidence." + kind));
   if (kind === "summary")
     return h(
       "ul",
@@ -792,7 +863,7 @@ export function PatchGroups({ state, focusIssues = false }) {
                               " · " +
                               file.path,
                             typeof file.error === "string" &&
-                              h("div", null, file.error),
+                              h("div", null, diagnosticText(file.error)),
                           ),
                         ),
 

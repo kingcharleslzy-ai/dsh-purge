@@ -75,7 +75,7 @@ function buildAsar(target, entries) {
  * layout: "next"  → resources/app/node_modules/@deepseek-ai
  *         "official" → resources/app/dsh/node_modules/@deepseek-ai
  */
-function makeInstall(root, { layout = "next", complete = true, identity = null } = {}) {
+function makeInstall(root, { layout = "next", complete = true, identity = null, webCli = false } = {}) {
   const resources = path.join(root, "Example.app", "Contents", "Resources");
   const relative = layout === "official" ? "dsh/node_modules/@deepseek-ai" : "node_modules/@deepseek-ai";
   const physicalHost = path.join(resources, "app", relative);
@@ -87,6 +87,7 @@ function makeInstall(root, { layout = "next", complete = true, identity = null }
     "out/main/index.js": "// shell",
     [`${relative}/dsh-desktop-host/package.json`]: JSON.stringify({ name: "@deepseek-ai/dsh-desktop-host", version: "0.2.1-rc.2" }),
     [`${relative}/dsh-desktop-host/lib/index.js`]: "// fixture",
+    ...(webCli ? {[`${relative}/dsh-desktop-host/lib/cli.js`]:"// Web entry"} : {}),
     [`${relative}/dsh-agent-instructions/package.json`]: JSON.stringify({ name: "@deepseek-ai/dsh-agent-instructions", version: "0.2.1-rc.2" }),
     [`${relative}/dsh-agent-instructions/lib/index.js`]: "// diagnostic fixture",
     [`${relative}/dsh-agent-loop/package.json`]: JSON.stringify({ name: "@deepseek-ai/dsh-agent-loop", version: "0.2.1-rc.2" }),
@@ -435,13 +436,25 @@ test("#90 real file diagnostics keep partial, missing and unreadable targets out
 });
 
 test("#378 desktop Apply rejects ambiguous and non-desktop profiles before extraction", async () => {
-  const fx = makeInstall(path.join(TMP, "profiles-guard"), { layout: "official" });
+  const fx = makeInstall(path.join(TMP, "profiles-guard"), { layout: "official", webCli:true });
   for (const name of ["headless", "web", "tui", "bili-duty"])
     write(path.join(fx.home, "profiles", name, "package.json"), "{}");
   const archive = path.join(fx.resources, "app.asar");
   const before = fs.readFileSync(archive);
   const sentinel = write(path.join(fx.resources, "app", "owner.txt"), "existing app");
-  const { read, dispose } = await boot(fx);
+  const savedArgv = process.argv;
+  const entry = {options:{name:"dsh-purge-community"}};
+  const web = path.join(fx.home, "profiles", "web");
+  const profileContext = {home:fx.home, dir:web};
+  let edits = 0, saved = {enabled:true, custom:"keep"};
+  const { read, dispose } = await boot(fx, {services:{
+    profileContext, agentPresets:{list:()=>[{id:"Work"},{id:"Home"}]},
+    configEditor:{entries:()=>[entry], edit:async (owner, edit)=>{
+      assert.equal(owner, entry);
+      saved = edit(saved);
+      edits++;
+    }},
+  }});
   try {
     for (const name of ["", "web"]) {
       if (name) process.env.DSH_PROFILE = name;
@@ -454,7 +467,43 @@ test("#378 desktop Apply rejects ambiguous and non-desktop profiles before extra
       assert.equal(fs.readFileSync(path.join(fx.home, "prompt-inject.md"), "utf8"), "fixture\n");
       assert.equal(fs.existsSync(path.join(fx.home, "dsh-purge", "unpacked-asar.json")), false);
     }
-  } finally { await dispose(); }
+    // #641. The same bundled CLI has no authority to restore a desktop.
+    process.argv = [savedArgv[0],path.join(fx.sealedHost,"dsh-desktop-host/lib/cli.js"),"web","--no-open"];
+    assert.match((await read("restart",{method:"POST",expected:409})).error,/已阻止向桌面/);
+    const body = {presetMode:"allowlist", includePresets:["Work"], applyScope:true, base:(await read("presets")).base};
+    const submit = expected => read("presets",{method:"POST",body,expected});
+    assert.match((await submit(409)).error, /共享补丁/);
+    assert.equal(fs.readFileSync(sentinel,"utf8"),"existing app");
+    fs.renameSync(path.join(fx.resources,"app"),path.join(fx.resources,"previous"));
+    write(path.join(fx.resources,"app.asar.unpacked","native","addon.node"),"native module");
+    delete process.env.DSH_PROFILE;
+    profileContext.dir = path.join(fx.home, "profiles", "desktop");
+    assert.match((await submit(409)).error, /配置目录/);
+    profileContext.dir = web;
+    const other = makeInstall(path.join(TMP, "foreign-web"), {layout:"official",webCli:true});
+    process.env.DSH_BASE = other.sealedHost;
+    assert.match((await submit(409)).error, /共享补丁/);
+    process.env.DSH_BASE = fx.sealedHost;
+    process.env.DSH_PROFILE = "desktop";
+    assert.match((await submit(409)).error, /不一致/);
+    delete process.env.DSH_PROFILE;
+    assert.equal(edits, 0);
+    const selection = await submit(200);
+    assert.equal(selection.transition.restored, 0);
+    assert.equal(selection.restart_required, false);
+    assert.deepEqual((await read("presets")).config.includePresets, ["Work"]);
+    assert.equal(saved.custom, "keep");
+    assert.match((await submit(409)).error, /刷新/);
+    process.env.DSH_PROFILE = "web";
+    body.base = selection.base;
+    body.includePresets = [];
+    assert.deepEqual((await submit(200)).config.includePresets, []);
+    assert.equal(edits, 2);
+    assert.match((await read("apply",{method:"POST",expected:409})).error, /白名单/);
+    assert.equal(fs.existsSync(path.join(fx.resources,"app")),false);
+    assert.deepEqual(fs.readFileSync(archive),before);
+    assert.equal(fs.readFileSync(path.join(fx.home,"prompt-inject.md"),"utf8"),"fixture\n");
+  } finally { process.argv = savedArgv; await dispose(); }
 });
 
 test("#378 preflight keeps the selected desktop and npm Web profiles separate", () => {
@@ -634,12 +683,16 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
   const backup=file+".dshpurge.bak";
   const entry={options:{name:"dsh-purge-community"}};
   let saved={enabled:true,custom:"untouched"}, refuse=true, edits=0;
+  const profile=path.join(fx.home,"profiles/desktop/cordis.patch.yml");
+  const original="- id: agent-default-model\n  config: {provider: a, model: b, reasoningEffort: low} # keep\n";
+  write(profile,original);
   const {read,dispose}=await boot(fx,{config:{...saved},services:{
     loader:{entries:()=>[entry]},
     agentPresets:{list:()=>[{id:"Work"}]},
     configEditor:{edit:async (owner,edit)=>{
       assert.equal(owner,entry);
       assert.equal(fs.readFileSync(file,"utf8"),pattern);
+      assert.equal(fs.readFileSync(profile,"utf8"),original);
       edits++;
       if(refuse) throw Error("editor refused");
       saved=edit(saved);
@@ -647,6 +700,9 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
   }});
   try {
     const {base}=await read("presets");
+    await read("boost",{method:"POST",body:{offStartRetry:true}});
+    const before=fs.readFileSync(profile,"utf8");
+    assert.match(before,/reasoningEffort: "off"/);
     const body={presetMode:"allowlist",includePresets:["Work"],base,applyScope:true};
     const submit=(changes={},expected=409)=>read("presets",{method:"POST",expected,body:{...body,...changes}});
     assert.match((await submit({applyScope:false})).error,/刷新/);
@@ -660,9 +716,13 @@ test("preset save preflights the whole host, rolls back failed edits and preserv
     write(file,replace);
     assert.match((await submit()).error,/editor refused/);
     assert.equal(fs.readFileSync(file,"utf8"),replace);
+    assert.equal(fs.readFileSync(profile,"utf8"),before);
+    assert.equal((await read("boost")).offStartRetry,true);
     assert.equal((await read("presets")).restart_required,false);
     refuse=false;
     const first=await submit({},200);
+    assert.equal(fs.readFileSync(profile,"utf8"),original);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(fx.home,"dsh-purge","tuning.json"))).offStartRestore,null);
     assert.equal(first.transition.restored,1);
     assert.equal(first.transition.restart_required,true);
     assert.equal((await read("presets")).restart_required,true);

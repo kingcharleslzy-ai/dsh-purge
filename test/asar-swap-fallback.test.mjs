@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
-import { sourceHandoffScript, scheduleWindowsAsarHandoff as schedule, readWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
+import { sourceHandoffScript, scheduleWindowsAsarHandoff as schedule, readWindowsAsarHandoff, confirmWindowsAsarHandoff } from '../lib/windows-asar-handoff.js';
 // This suite exercises the unbuilt source launcher, including its injected broker faults.
 const script = sourceHandoffScript();
 const scheduleWindowsAsarHandoff = (target, io) => schedule(target, {selectWorker:()=>null, ...io});
@@ -288,17 +288,21 @@ test('#450 reports only the matching broker record without echoing arbitrary log
   assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
 });
 
-test('#450 missing evidence stays unknown and late errors cannot replace an acknowledgement', t=>{
-  for(const phase of ['starting','ready','complete','failed','superseded']) {
+test('#450/#657 only the current, acknowledged worker can confirm a handoff', async t=>{
+  for(const phase of ['starting','ready','waiting_for_quit','complete','failed','superseded','expired','unreadable']) {
     const f=fixture();
     t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
     const state=f.asar+'.purge-handoff.json';
     const child=new EventEmitter();
-    child.unref=()=>{};
-    const {handoff}=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>child});
+    let released=false;
+    child.unref=()=>{released=true;};
+    const request=scheduleWindowsAsarHandoff({exe:'test.exe',asar:f.asar},{spawn:()=>child});
+    assert.equal(released,false,"a short-lived launcher still owns its job until acknowledgement");
+    const {handoff}=request;
+    const ack=confirmWindowsAsarHandoff({asar:f.asar},request);
     t.after(()=>fs.rmSync(path.join(os.tmpdir(),'dsh-purge-handoff-'+handoff.token+'.ps1'),{force:true}));
     if(phase!=='starting') fs.writeFileSync(state,JSON.stringify({
-      ...handoff,...(phase==='superseded'?{token:'other'}:{phase}),detail:'original record',
+      ...handoff,pid:process.pid,...(phase==='superseded'?{token:'other'}:{phase}),detail:'original record',
     }));
     const before=fs.readFileSync(state);
     fs.writeFileSync(state+'.broker.log','purge_broker token=aaaa stage=job_query win32=5 create=- pid=- child_exit=unknown\n');
@@ -310,6 +314,12 @@ test('#450 missing evidence stays unknown and late errors cannot replace an ackn
       assert.equal(result.error.broker_exit_code,1);
       assert.doesNotMatch(result.detail,/child_exit_code|late failure/);
     } else assert.deepEqual(fs.readFileSync(state),before,phase);
+    if(['ready','waiting_for_quit','complete'].includes(phase)) {
+      const confirmed=await ack;
+      assert.equal(confirmed.handoff.phase,phase);
+      assert.equal(confirmed.manualQuit,phase!=='complete');
+    } else await assert.rejects(ack,/换包/);
+    assert.equal(released,true,"never await the swap itself");
     assert.equal(fs.readFileSync(f.asar,'utf8'),'original archive');
   }
 });

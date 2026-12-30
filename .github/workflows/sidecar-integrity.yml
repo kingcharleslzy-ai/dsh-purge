@@ -8,6 +8,7 @@ on:
       - lib/windows-runtime-releases.mjs
       - lib/windows-runtime-repair.mjs
       - scripts/check-signed-sidecars.mjs
+      - scripts/check-same-path-upgrade.ps1
       - scripts/check-desktop-030.mjs
       - test/fixtures/desktop-bundle-toggle.mjs
       - test/fixtures/desktop-toggle-probe.mjs
@@ -70,9 +71,12 @@ jobs:
           - version: 0.3.0-rc.5-win-x64
             channel: stable
             digest: 1120cc9f3b0f3e115605cce5405c8786edacf31c406aa578e9baac1e51c0b83e
-          - version: 0.4.0-alpha.1-win-x64
+          - version: 0.4.0-rc.2-win-x64
+            channel: stable
+            digest: 59ef176c0375c5527088efef75194fc6426e96b679c2b5e5ed1639406bdd9065
+          - version: 0.4.1-alpha.1-win-x64
             channel: develop
-            digest: 22f5e2bba7cfb66138c731dcbe562c17058a3f6a91b8bfa5953fb06479e8d06d
+            digest: 2edc076601cde46588ee3ddee66a95a4ffee922c6024e30209a08cfb4434fc61
           - key: 0.3.0-rc.3-win-x64-develop
             version: 0.3.0-rc.3-win-x64
             channel: develop
@@ -85,9 +89,18 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      # Cache only the current stable line. Every hit is verified again
+      # before extraction. No profiles, npm trees or test outputs are shared.
+      - &installer-cache
+        if: matrix.channel == 'stable' && startsWith(matrix.version, '0.4.')
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/purge-installers
+          key: dsh-installer-v1-${{ matrix.digest }}
       - name: Verify official Windows installer and native files without execution
         shell: pwsh
         env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
           VERSION: ${{ matrix.version }}
           KEY: ${{ matrix.key || matrix.version }}
           CHANNEL: ${{ matrix.channel || 'stable' }}
@@ -105,7 +118,7 @@ jobs:
           $installer = Join-Path $root 'installer.exe'
           $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/$env:CHANNEL/deepseek-harness-$env:VERSION.exe"
           . ./scripts/check-same-path-upgrade.ps1
-          Save-DesktopInstaller $url $installer
+          Save-DesktopInstaller $url $installer $env:DIGEST
           if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:DIGEST) { throw 'Installer digest mismatch' }
           Assert-DeepSeekSignature $installer
           node scripts/check-signed-sidecars.mjs $root $env:KEY
@@ -118,12 +131,12 @@ jobs:
           }
           "QA_RUNTIME=$root/isolated-030/resources/app/dsh" >> $env:GITHUB_ENV
       - name: Set up Node for the isolated Desktop host
-        if: matrix.version == '0.4.0-alpha.1-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.4.0-rc.2-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Toggle the reported and candidate packages in isolated Desktop profiles
-        if: matrix.version == '0.4.0-alpha.1-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
+        if: matrix.version == '0.4.0-rc.2-win-x64' || matrix.version == '0.3.0-rc.2-win-x64' || (matrix.version == '0.3.0-rc.5-win-x64' && matrix.channel == 'stable')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -154,9 +167,12 @@ jobs:
           - version: 0.3.0-rc.5-mac-arm64
             channel: stable
             digest: b45bdc570c2b2296439cd28d8a8233367578cd61c285d6eb5f3c8b5eea58508a
-          - version: 0.4.0-alpha.1-mac-arm64
+          - version: 0.4.0-rc.2-mac-arm64
+            channel: stable
+            digest: c86031b58d028c1c1b7bb7f922f66f28891c7ccec5596f0dc70f0d3752cfa286
+          - version: 0.4.1-alpha.1-mac-arm64
             channel: develop
-            digest: 3eef8bd809abbf9d805956c435415b773e254e2723500b20b197312705cbacf1
+            digest: e8e2137c001c575b225232b348c1b14feedd7f0a45ae9f29c5329fbf6d102960
           - key: 0.3.0-rc.3-mac-arm64-develop
             version: 0.3.0-rc.3-mac-arm64
             channel: develop
@@ -170,9 +186,11 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - *installer-cache
       - name: Verify official macOS app and native files without execution
         shell: bash
         env:
+          PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
           VERSION: ${{ matrix.version }}
           KEY: ${{ matrix.key || matrix.version }}
           CHANNEL: ${{ matrix.channel || 'stable' }}
@@ -182,7 +200,7 @@ jobs:
           root="$(mktemp -d "$RUNNER_TEMP/dsh.XXXXXXXX")"
           DSH_ZIP="$root/dsh.zip" pwsh -NoProfile -NonInteractive -Command '
             . ./scripts/check-same-path-upgrade.ps1
-            Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$env:CHANNEL/deepseek-harness-$env:VERSION.zip" $env:DSH_ZIP
+            Save-DesktopInstaller "https://download.deepseek.com/dsh-desk/bin/mac-arm64/$env:CHANNEL/deepseek-harness-$env:VERSION.zip" $env:DSH_ZIP $env:DIGEST
           '
           echo "$DIGEST  $root/dsh.zip" | shasum -a 256 -c -
           ditto -x -k "$root/dsh.zip" "$root"

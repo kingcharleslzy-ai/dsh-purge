@@ -81,9 +81,10 @@ if (stage === "install") {
   assert.deepEqual(json(meta).dsh.profile.bundles,[...bundles,name]);
   console.log("Verified CLI install, interrupted upgrade recovery, rollback and re-upgrade",version);
 } else {
-  assert(["before","after"].includes(stage));
-  const initial = stage === "before";
-  const desktop = initial ? "0.2.2-rc.5" : "0.3.0-rc.4";
+  assert(["before","upgrade","after"].includes(stage));
+  const initial = stage === "before", final = stage === "after";
+  const desktop = process.argv[5];
+  assert(desktop);
   env.DSH_CLIENT_VERSION = desktop;
   if (initial) {
     assert(!fs.existsSync(meta));
@@ -187,12 +188,25 @@ if (stage === "install") {
   };
   const previous = await session("app.asar",async (request,status)=>{
     assert.notEqual(status.runtime_evidence.host_patches.state,"loaded_observed");
-    const applied = await request("apply",{});
-    assert.equal(applied.complete,true,JSON.stringify([applied.failed_items,applied.resume_errors,applied.cli_repair]));
-    assert.equal(applied.manualQuit,true);
-    await waitFor("waiting_for_quit");
+    if (final) {
+      // #657: run the packaged, short-lived CLI under the selected Electron.
+      // The test must not keep the launcher alive or poll on its behalf.
+      const message = execFileSync(exe,[path.join(installed,"bin/community.js"),"apply"],{
+        env:{...env,DSH_BASE:ai("app.asar")},cwd:root,windowsHide:true,timeout:240000,encoding:"utf8",
+      });
+      assert.match(message,/Handoff acknowledged/);
+      assert.doesNotMatch(message,/All done/);
+    } else {
+      const applied = await request("apply",{});
+      assert.equal(applied.complete,true,JSON.stringify([applied.failed_items,applied.resume_errors,applied.cli_repair]));
+      assert.equal(applied.manualQuit,true);
+      assert.equal(applied.handoff?.phase,"waiting_for_quit");
+    }
+    const ready = handoff();
+    assert.equal(ready?.phase,"waiting_for_quit",diagnostic(ready));
+    assert.equal(ready.archive_sha256.toLowerCase(),source);
     assert.equal(digest(asar),source);
-    console.log(desktop,"archive host applied",applied.applied,"waiting for full quit");
+    console.log(desktop,final ? "CLI" : "panel","acknowledged before quit");
   });
   const swapped = await waitFor("complete");
   assert.equal(digest(swapped.backup),source);
@@ -209,7 +223,7 @@ if (stage === "install") {
     assert.equal(status.asar_still_sealed,false);
     assert.equal(status.runtime_evidence.applied.pid,status.runtime_evidence.loaded.pid);
     console.log(desktop,"unpacked host loaded",status.patches_applied);
-    if (!initial) {
+    if (final) {
       const again = await request("apply",{});
       assert.equal(again.complete,true);
       assert.equal(again.manualQuit,false);
@@ -219,7 +233,7 @@ if (stage === "install") {
   });
   assert.notEqual(current.pid,previous.pid);
   assert.notEqual(current.started_at,previous.started_at);
-  if (!initial) {
+  if (final) {
     await session("app",async(request,status)=>{
       assert.equal(status.paused,true);
       const resumed = await request("apply",{resume:true});
@@ -233,7 +247,7 @@ if (stage === "install") {
     });
   }
   verifyFiles();
-  if (initial) {
+  if (!final) {
     (await library("desktop-runtime.mjs")).prepareWindowsUpgrade(resources);
   } else {
     // Use the official CLI in the restored Desktop. No filesystem uninstall.
