@@ -13,8 +13,9 @@ $exe = Join-Path $target 'DeepSeek Harness.exe'
 $version = '0.2.2-rc.5'
 function Install-Official([string]$release) {
     $url = "https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-$release-win-x64.exe"
-    Save-DesktopInstaller $url $installer
-    if ($release -eq '0.2.2-rc.5' -and (Get-FileHash $installer -Algorithm SHA256).Hash -ne '013e28bc8c714749331308386d814108336851914d243aa6bcfd14de1ab30923') { throw 'Unexpected rc.5 installer digest' }
+    $digest = if ($release -eq '0.2.2-rc.5') { '013e28bc8c714749331308386d814108336851914d243aa6bcfd14de1ab30923' }
+    Save-DesktopInstaller $url $installer $digest
+    if ($digest -and (Get-FileHash $installer -Algorithm SHA256).Hash -ne $digest) { throw 'Unexpected rc.5 installer digest' }
     $signature = Get-AuthenticodeSignature $installer
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.') { throw 'Installer signer mismatch' }
     $install = Start-Process $installer -ArgumentList ("/S /D=" + $target) -Wait -PassThru

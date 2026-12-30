@@ -21,6 +21,10 @@ const sentinel='Fixture personal instruction.';
 const diagnostics={};
 const projections={};
 try {
+  const {ALL_PATCHES,patchStatusDetail}=await import('../../lib/core.js');
+  const session=ALL_PATCHES.filter(p=>[37,55,58,87,88].includes(p.id));
+  const {status}=await patchStatusDetail(base,session,{surface:'web',dshHome:home});
+  for(const {id} of session) assert.equal(status[id],'pending','clean session component '+id);
   await writeFile(path.join(home,'prompt-inject.md'),sentinel);
   for(const [name,root] of [['native',native],['scoped',scoped]]){
     // 按 session 记 admission 状态，才能复现“已提交的段被排除后是否撤回”。

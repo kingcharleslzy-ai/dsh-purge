@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']
+        dsh: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.5', '0.4.0-rc.1', '0.4.0-rc.2']
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -196,6 +196,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         env: *npm-ci-cache
         with:
@@ -219,15 +221,35 @@ jobs:
           export PATH="$PURGE_TEST_NPM_ROOT/node_modules/.bin:$PATH"
           gh release download v1.6.36 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.6.36.tgz --dir "$RUNNER_TEMP/purge-baseline"
           baseline=1.6.36
+          # macOS ships Bash 3.2, where nounset rejects an empty array.
+          set --
           if [ "$RUNNER_OS" = Linux ]; then
             # Replay the reported host transition without changing the other legacy fixtures.
             baseline=1.9.1
             gh release download "v$baseline" --repo kingcharleslzy-ai/dsh-purge --pattern "dsh-purge-community-$baseline.tgz" --dir "$RUNNER_TEMP/purge-baseline"
             npm install --prefix "$PURGE_TEST_NPM_ROOT/previous" --no-package-lock --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.5
             export PURGE_TEST_PREVIOUS_CLI="$PURGE_TEST_NPM_ROOT/previous/node_modules/@deepseek-ai/dsh/lib/bin.js"
+            # Also replay the last published core and the pre-1.9.8 upgrade origin.
+            # Don't use the PR's version number to guess the previous release.
+            repo=kingcharleslzy-ai/dsh-purge
+            latest=$(gh api "repos/$repo/releases/latest")
+            tag=$(jq -er '.tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+$"))' <<<"$latest")
+            digest=$(jq -er --arg name "dsh-purge-community-${tag#v}.tgz" '.assets[] | select(.name == $name) | .digest | select(test("^sha256:[0-9a-f]{64}$"))' <<<"$latest")
+            for ref in v1.9.7 "$tag"; do
+              dst="$RUNNER_TEMP/purge-replay/$ref"
+              mkdir -p "$dst"
+              sha=${digest#sha256:}
+              if [ "$ref" = v1.9.7 ]; then sha=024462f3954aaca3b4a52828dcd51b66e1c8dfb64ebe3b181f527e4b779bee58; fi
+              file=dsh-purge-community-${ref#v}.tgz
+              gh release download "$ref" -R "$repo" -p "$file" -D "$dst"
+              echo "$sha  $dst/$file" | sha256sum --check -
+              tar -xzf "$dst/$file" -C "$dst" --exclude='package/lib/redteam*' package/lib package/package.json
+              ln -s "$PWD/node_modules" "$dst/package/node_modules"
+              set -- "$@" "$dst/package"
+            done
           fi
           npm pack --ignore-scripts
-          node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
+          GH_TOKEN= node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz" "$@"
           gh release download v1.7.26 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.7.26.tgz --dir "$RUNNER_TEMP/purge-baseline"
           node test/fixtures/upgrade-imports.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.7.26.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
           PURGE_TEST_HOST="$PURGE_TEST_NPM_ROOT/node_modules/@deepseek-ai" node scripts/check-native-skills-runtime.mjs
