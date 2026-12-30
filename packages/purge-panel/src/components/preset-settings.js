@@ -2,7 +2,7 @@ import { h, useState, useEffect, useRef } from "../shared/react.js";
 import { apiJson } from "../api/client.js";
 import { Btn } from "./primitives.js";
 
-import { useT } from "../shared/locale.js";
+import { diagnosticText, useT } from "../shared/locale.js";
 const modesFor = (t) => [
   ["all", t("scope.all"), t("scope.allHint")],
   ["allowlist", t("scope.allow"), t("scope.allowHint")],
@@ -42,6 +42,7 @@ function ScopeRestart({ result, onClose }) {
 }
 
 function LiangShenControl({ active }) {
+  const t = useT();
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -54,7 +55,7 @@ function LiangShenControl({ active }) {
       const result = await apiJson("/dsh-purge/liangshen");
       if (current === revision.current) setState(result);
     } catch (e) {
-      if (current === revision.current) setNotice(e.message);
+      if (current === revision.current) setNotice(diagnosticText(e.message));
     }
   }
   useEffect(() => {
@@ -75,52 +76,56 @@ function LiangShenControl({ active }) {
         body: JSON.stringify({ enabled: !state.installed }),
       });
       setState(next);
-      setNotice(
-        next.restartRequired ? "请在任务结束后完整退出并重新打开 DSH。" : "",
-      );
+      setNotice(next.restartRequired ? t("liangshen.restartNotice") : "");
     } catch (e) {
       setState(null);
-      setNotice(e.message);
+      setNotice(diagnosticText(e.message));
     } finally {
       setBusy(false);
     }
   }
   if (!state && !notice) return null;
   const label = !state
-    ? "读取失败"
+    ? t("liangshen.state.failed")
     : state.state === "unmanaged"
-      ? "未由 Purge 管理"
+      ? t("liangshen.state.unmanaged")
       : state.errorDetail
-        ? "加载异常"
+        ? t("liangshen.state.loadError")
         : state.state === "enabled"
-          ? "已启用（独立预设）"
+          ? t("liangshen.state.enabled")
           : state.state === "enabled-restart-pending"
-            ? "已安装，待完整重开"
+            ? t("liangshen.state.installedPending")
             : state.state === "disabled-restart-pending"
-              ? "当前进程仍加载同名预设"
-              : "未启用";
+              ? t("liangshen.state.stillLoaded")
+              : t("liangshen.state.disabled");
   return h(
     "div",
     { className: "dshpp-scope-info", style: { marginTop: "16px" } },
-    h("strong", null, "梁神模式（实验，独立外部预设）"),
-    h(
-      "p",
-      null,
-      "固定版本 0.4.35 · Apache-2.0。只安装为独立预设，可在新会话下拉主动选择；不设为默认、不改推理档/提示词，也不影响已有对话与标准模式。",
-    ),
+    h("strong", null, t("liangshen.title")),
+    h("p", null, t("liangshen.desc")),
     h(
       "p",
       { role: "status" },
-      "状态：" + label + (state?.restartRequired ? " · 需要完整退出重开" : ""),
+      t("liangshen.status", { label }) +
+        (state?.restartRequired ? t("liangshen.restartSuffix") : ""),
     ),
-    state?.errorDetail && h("p", { role: "alert" }, state.errorDetail),
-    state?.blocked && h("p", { role: "status" }, state.blocked),
+    state?.errorDetail &&
+      h("p", { role: "alert" }, diagnosticText(state.errorDetail)),
+    state?.blocked && h("p", { role: "status" }, diagnosticText(state.blocked)),
     !state || state.blocked
-      ? h(Btn, { tiny: true, disabled: busy, onClick: load }, "重新检查")
+      ? h(
+          Btn,
+          { tiny: true, disabled: busy, onClick: load },
+          t("liangshen.recheck"),
+        )
       : h(
           Btn,
           { tiny: true, disabled: busy, onClick: toggle },
-          busy ? "处理中…" : state.installed ? "停用梁神模式" : "启用梁神模式",
+          busy
+            ? t("liangshen.busy")
+            : state.installed
+              ? t("liangshen.disable")
+              : t("liangshen.enable"),
         ),
     notice && h("p", { className: "dshpp-scope-muted" }, notice),
   );

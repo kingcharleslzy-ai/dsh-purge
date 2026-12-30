@@ -5,7 +5,7 @@ import {
 } from "../../../../lib/patch-state.mjs";
 // UI derived from YuJunZhiXue/dsh-purge 1.1.71 (MIT). See LICENSE.
 import { h, useEffect, useState } from "../shared/react.js";
-import { useT } from "../shared/locale.js";
+import { diagnosticText, useT } from "../shared/locale.js";
 import { Pill, HelpTip } from "./primitives.js";
 import { apiJson, hostText } from "../api/client.js";
 
@@ -863,7 +863,7 @@ export function PatchGroups({ state, focusIssues = false }) {
                               " · " +
                               file.path,
                             typeof file.error === "string" &&
-                              h("div", null, file.error),
+                              h("div", null, diagnosticText(file.error)),
                           ),
                         ),
 
