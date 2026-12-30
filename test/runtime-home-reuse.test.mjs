@@ -1,6 +1,7 @@
 // Runtime hot paths must reuse the startup DSH home instead of re-running
 // createRequire/ASAR surface detection on every pause check or tuning read.
 import { test } from "node:test";
+import { Readable } from "node:stream";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -82,14 +83,17 @@ async function boot(ctxHome) {
   return ctx;
 }
 
-async function route(ctx, name) {
+async function route(ctx, name, body, owner) {
   const spec = ctx.webServer.routes.get("/dsh-purge/" + name);
   assert.ok(spec, "route " + name + " registered");
   const response = {
     headers: {}, headersSent: false, setHeader() {}, writeHead(code) { this.code = code; },
     end(body) { this.body = body; },
   };
-  await spec.handler({ method: "GET", headers: { host: "127.0.0.1:3080" } }, response);
+  const request = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
+  await spec.handler(Object.assign(request, {
+    method: body ? "POST" : "GET", headers: { host: "127.0.0.1:3080", "x-purge-instance": owner },
+  }), response);
   return JSON.parse(response.body);
 }
 
@@ -163,6 +167,15 @@ test("two live instances keep tuning and pause markers local, even during dispos
     writeTuning({ rewind: false }, runtimeHome(ctxB));
     assert.equal((await route(ctxA, "boost")).rewind, true);
     assert.equal((await route(ctxB, "boost")).rewind, false);
+    const ownerA=(await route(ctxA, "boost")).draft_namespace;
+    const ownerB=(await route(ctxB, "boost")).draft_namespace;
+    assert.ok(ownerA && ownerB && ownerA !== ownerB);
+    assert.match((await route(ctxB, "boost", {refusalRetry:true}, ownerA)).error,/切换/);
+    assert.equal(readTuning(b.home).refusalRetry, false);
+    assert.equal((await route(ctxB, "boost", {refusalRetry:true}, ownerB)).refusalRetry, true);
+    assert.equal((await route(ctxA, "boost")).refusalRetry, false);
+    assert.equal((await route(ctxB, "boost")).refusalRetry, true);
+    assert.equal((await route(ctxB, "boost", {offDefault:true})).ok, false, "Web cannot edit desktop defaults");
     marker(b.web, "b");
     assert.equal((await route(ctxA, "lifecycle")).paused, false);
     assert.equal((await route(ctxB, "lifecycle")).paused, true);

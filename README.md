@@ -269,7 +269,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 | `purge-community audit [--limit n]` | 最近动作记录 |
 | `purge-community boost [on\|off]` | 尾部强化段开关 |
 | `purge-community preset [status\|install]` | `unrestricted` 预设落盘 |
-| `purge-community retry [on\|off]` | 回答被中断时的单次重试开关 |
+| `purge-community retry [on\|off]` | 拒答自动重试开关，默认关闭，与面板共用设置 |
 | `purge-community usage` / `prune` | 备份占用与清理 |
 | `purge-community backup` / `rollback <id>` | 快照 / 回滚插件 |
 
@@ -421,4 +421,4 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 
 [上下文压缩](docs/compaction-guard.md)默认交给 DSH。需要在原会话继续时，可在「状态」开启「自动兜底（本地）」。原生摘要被拒或超限时，本地摘录由 DSH 验证后写入当前会话，可能遗漏细节。排查问题可在「状态 → 高级选项」选择「仅记录压缩失败」。白名单模式仅处理勾选的预设。
 
-「状态 → 会话容错」首卡「Off 起步 + retry」开启后，之后新建的桌面会话默认推理档设为 Off，同时开启拒答重试并清空旧的仅重试 Off 覆盖；已有会话的推理档不变。关闭后之后的新会话恢复 Max，不会自动关闭 retry。旧的「拒答 Off 纯文本救援」保留在「详细诊断」，仍只在拒答后的重试切 Off、去工具并只收纯文本。
+「状态 → 会话容错」中的「拒答自动重试」默认关闭，升级保留已有选择。开启后可能增加请求次数和等待时间。「新会话默认 Off」只影响之后新建的桌面会话，关闭时仅恢复当前实例为该模型保存的原档位。没有记录或你已手动改档时，保留 DSH 设置。两个开关互不联动。白名单模式和非桌面实例不能修改共享推理档。
