@@ -730,3 +730,47 @@ test("Web qualification requires matching CLI and components on an explicitly te
     f.close();
   }
 });
+
+test("OpenHarmony maintenance installs and restores backups in-process without a CLI", { concurrency: false }, async () => {
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-openharmony-"));
+  const profile = path.join(home, "profiles/web");
+  const current = path.join(profile, "node_modules", PACKAGE);
+  const manifestFile = path.join(profile, "package.json");
+  try {
+    fs.mkdirSync(path.join(current, "node_modules/yaml"), { recursive: true });
+    const identity = { name: PACKAGE, main: "index.js", repository: { url: "https://github.com/kingcharleslzy-ai/dsh-purge.git" }, dependencies: { yaml: "2.9.1" } };
+    fs.writeFileSync(path.join(current, "package.json"), JSON.stringify({ ...identity, version: "1.9.2" }));
+    fs.writeFileSync(path.join(current, "index.js"), "export const version = '1.9.2';\n");
+    fs.writeFileSync(path.join(current, "node_modules/yaml/package.json"), JSON.stringify({ name: "yaml", version: "2.9.1", main: "index.js" }));
+    fs.writeFileSync(path.join(current, "node_modules/yaml/index.js"), "module.exports = {};\n");
+    fs.writeFileSync(manifestFile, JSON.stringify({ dependencies: { [PACKAGE]: "https://example.invalid/old.tgz", "unrelated-plugin": "keep" }, dsh: { profile: { bundles: [PACKAGE, "unrelated-plugin"] } } }));
+    fs.writeFileSync(path.join(profile, "cordis.patch.yml"), "PRIVATE CURRENT SETTINGS");
+    const stage = path.join(home, "candidate/package");
+    fs.mkdirSync(stage, { recursive: true });
+    fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify({ ...identity, version: "1.9.10" }));
+    fs.writeFileSync(path.join(stage, "index.js"), "export const version = '1.9.10';\n");
+    const candidate = path.join(home, "candidate.tgz");
+    execFileSync("tar", ["-czf", candidate, "-C", path.dirname(stage), "package"]);
+    Object.defineProperty(process, "platform", { value: "openharmony" });
+    const manager = new Maintenance({ home, profile, aiBase: path.join(home, "host") });
+    const old = await manager.backup("before-openharmony-update");
+    const installed = await manager.install(candidate);
+    assert.equal(installed.ok, true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(current, "package.json"), "utf8")).version, "1.9.10");
+    assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.10/);
+    assert.equal(fs.existsSync(path.join(current, "node_modules/yaml/package.json")), true);
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    assert.match(manifest.dependencies[PACKAGE], /^file:/);
+    assert.equal(manifest.dependencies["unrelated-plugin"], "keep");
+    assert.deepEqual(manifest.dsh.profile.bundles, ["unrelated-plugin", PACKAGE]);
+    const rolled = await manager.rollback(old.id);
+    assert.equal(rolled.ok, true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(current, "package.json"), "utf8")).version, "1.9.2");
+    assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.2/);
+    assert.equal(fs.existsSync(path.join(current, "node_modules/yaml/package.json")), true);
+  } finally {
+    Object.defineProperty(process, "platform", platformDescriptor);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
