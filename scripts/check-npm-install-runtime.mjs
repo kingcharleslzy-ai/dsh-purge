@@ -24,6 +24,11 @@ try {
   const before=fs.readFileSync(config);
   execFileSync(process.execPath,[fileURLToPath(new URL('./verify-rollback-runtime.mjs',import.meta.url)),baseline,candidate],{env,stdio:'inherit',timeout:600000});
   assert.deepEqual(fs.readFileSync(config),before);assert.equal(fs.readFileSync(prompt,'utf8'),'PRIVATE PROMPT SENTINEL');
+  if (process.argv.length > 4) {
+    const {checkPatchUpgrade} = await import('./check-desktop-030.mjs');
+    const source = path.join(fixture, 'next/node_modules/@deepseek-ai');
+    await checkPatchUpgrade(source, process.argv.slice(4));
+  }
   console.log(JSON.stringify({platform:process.platform,realOfficialHost:true,upgradeRollbackAndRecovery:true,configPreserved:true,promptPreserved:true,restart:false}));
 } catch (error) {
   const logs=path.join(home,'profiles/web/.plugin-manager/logs');
