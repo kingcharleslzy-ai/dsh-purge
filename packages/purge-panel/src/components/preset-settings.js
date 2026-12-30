@@ -237,7 +237,9 @@ export function PresetSettings({ active, onStatus }) {
     setDraft({ ...draft, ...values });
     if (!notice?.error) setNotice(null);
   }
-  const roster = saved?.presets || [];
+  const roster = (saved?.presets || []).map((row) =>
+    row.mode ? { ...row, name: t("scope.mode." + row.mode) } : row,
+  );
   const isInternalPreset = (row) =>
     /-child-|:child:/.test(String(row.id || ""));
   const primaryCount = roster.filter((row) => !isInternalPreset(row)).length;
@@ -351,6 +353,9 @@ export function PresetSettings({ active, onStatus }) {
         ),
         saved.config.enabled === false &&
           h("p", { className: "dshpp-warn" }, t("scope.disabled")),
+        showList &&
+          roster.some((row) => row.mode === "creator") &&
+          h("p", { className: "dshpp-scope-muted" }, t("scope.migration")),
         allow &&
           h(
             "div",
@@ -423,6 +428,21 @@ export function PresetSettings({ active, onStatus }) {
                 null,
                 h("strong", null, row.name),
                 row.name !== row.id && h("code", null, row.id),
+                row.mode === "chat" &&
+                  !row.hidden &&
+                  h(
+                    "div",
+                    { className: "dshpp-scope-muted" },
+                    t("scope.chatVisibility"),
+                  ),
+                row.hidden &&
+                  h(
+                    "div",
+                    { className: "dshpp-scope-muted" },
+                    t(
+                      row.mode === "creator" ? "scope.history" : "scope.hidden",
+                    ),
+                  ),
                 allow &&
                   row.completeObserved &&
                   h(

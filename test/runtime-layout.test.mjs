@@ -525,7 +525,8 @@ for (const arch of [false, true]) {
   });
 }
 
-import {inspectRuntime} from '../lib/windows-runtime-check.mjs';
+import {inspectRuntime, runtimeVersion} from '../lib/windows-runtime-check.mjs';
+import {compatibility} from '../lib/community.js';
 import {publishRuntime, runtimeTreeDigest} from '../lib/windows-runtime-repair.mjs';
 function recoveryFixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'purge-restore-'));
@@ -544,6 +545,34 @@ function recoveryFixture(t) {
 
 test('#447 detect missing and incomplete runtime and never treat an arbitrary junction as a cache',t=>{
   const f=recoveryFixture(t);
+  const base=path.join(f.resources,'app/dsh/node_modules/@deepseek-ai');
+  const set=(pkg,version)=>{
+    fs.mkdirSync(path.join(base,pkg,'lib'),{recursive:true});
+    fs.writeFileSync(path.join(base,pkg,'package.json'),JSON.stringify({name:'@deepseek-ai/'+pkg,version}));
+  };
+  const old='0.4.0-rc.2', next='0.4.1-alpha.1';
+  set('dsh-desktop-host',next);
+  fs.writeFileSync(path.join(base,'dsh-desktop-host/lib/cli.js'),'// desktop');
+  for (const pkg of ['dsh','dsh-agent-instructions','dsh-agent-loop','dsh-system-prompt']) set(pkg,old);
+  assert.equal(compatibility(base).level,'mixed');
+  assert.match(compatibility(base).message,/0\.4\.1-alpha\.1.*0\.4\.0-rc\.2/);
+  assert.throws(()=>runtimeVersion(f.resources),/版本不一致/);
+  for (const pkg of ['dsh-agent-loop','dsh-system-prompt','dsh-agent-instructions']) set(pkg,next);
+  assert.throws(()=>runtimeVersion(f.resources),/版本不一致/);
+  set('dsh',next);
+  assert.equal(runtimeVersion(f.resources),next);
+  assert.equal(compatibility(base).runtime_supported,true);
+  const cli=path.join(base,'dsh/package.json');
+  for (const invalid of [{name:'other',version:old},{name:'@deepseek-ai/dsh',version:''}]) {
+    fs.writeFileSync(cli,JSON.stringify(invalid));
+    assert.equal(compatibility(base).level,'unverified');
+    assert.throws(()=>runtimeVersion(f.resources),/无法核实/);
+  }
+  fs.renameSync(path.dirname(cli),path.join(f.root,'old-cli'));
+  assert.equal(runtimeVersion(f.resources),next);
+  assert.equal(compatibility(base).runtime_supported,true);
+  set('dsh-desktop-host',old);
+  assert.throws(()=>runtimeVersion(f.resources),/版本不一致/);
   assert.equal(f.inspect().code,'missing_primary');
   fs.mkdirSync(f.link);
   assert.match(f.inspect().path,/runtime\.json$/);

@@ -717,14 +717,14 @@ test("Web qualification requires matching CLI and components on an explicitly te
   const f = setup();
   try {
     fs.mkdirSync(path.join(f.aiBase, "dsh"));
-    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0-rc.5", "0.3.0-rc.6", "0.4.0-alpha.1", "0.4.0-rc.1", "0.4.0-rc.2", "0.4.0-rc.3"]) {
+    for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0-rc.5", "0.3.0-rc.6", "0.4.0-alpha.1", "0.4.0-rc.1", "0.4.0-rc.2", "0.4.0-rc.3", "0.4.1-alpha.1", "0.4.1-alpha.2"]) {
       for (const pkg of ["dsh-agent-loop", "dsh-system-prompt", "dsh"]) {
         fs.writeFileSync(path.join(f.aiBase, pkg, "package.json"), JSON.stringify({
           name: "@deepseek-ai/" + pkg, version,
         }));
         if (pkg === "dsh-system-prompt") assert.equal(compatibility(f.aiBase).qualified, false);
       }
-      assert.equal(compatibility(f.aiBase).qualified, !["0.3.0-rc.6", "0.4.0-rc.3"].includes(version));
+      assert.equal(compatibility(f.aiBase).qualified, !["0.3.0-rc.6", "0.4.0-rc.3", "0.4.1-alpha.2"].includes(version));
     }
   } finally {
     f.close();

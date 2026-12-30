@@ -125,6 +125,10 @@ const panelZh = {
   "diagnostic.paused": "Purge 已暂停，请在面板查看状态。",
   "diagnostic.mixed":
     "agent-loop 和 system-prompt 版本不一致。建议先修复 DSH 安装，再点「应用」。",
+  "diagnostic.desktopMixed":
+    "桌面版 {version} 与组件 {code} {actual} 版本不一致。请先用同一版本的官方安装包修复 DSH。",
+  "diagnostic.desktopCli":
+    "桌面版命令行组件无法核实（{reason}）。请检查安装目录中的 @deepseek-ai/dsh 包。",
   "diagnostic.missing":
     "找不到 DSH 安装目录。请在「宿主诊断」核对启动路径和当前配置目录。",
   "diagnostic.unknown":
@@ -408,6 +412,17 @@ const panelZh = {
   "scope.readError": "读取失败 · ",
   "scope.confirmRefresh": "刷新会放弃本页尚未保存的选择。继续刷新？",
   "scope.removed": "已不在 DSH 列表中",
+  "scope.mode.agent": "智能体模式（原 PTC）",
+  "scope.mode.chat": "聊天模式",
+  "scope.mode.legacy": "传统模式（原标准）",
+  "scope.mode.minimal": "极简模式",
+  "scope.mode.creator": "创造模式（旧会话）",
+  "scope.chatVisibility":
+    "是否在新会话中显示，由 DSH 的「会话模式 → 高级设置」控制。",
+  "scope.hidden": "DSH 已从新会话菜单中隐藏，仍可为旧会话单独选择。",
+  "scope.history": "仅用于原来选择创造模式的会话。",
+  "scope.migration":
+    "智能体模式沿用 PTC 的选择。DSH 用传统模式继续旧的创造会话，两项在这里仍可分别勾选。",
   "scope.agents": "Agent 预设",
   "scope.title": "生效范围",
   "scope.unsaved": "未保存",
@@ -1326,6 +1341,10 @@ const panelEn = {
   "diagnostic.paused": "Purge is paused. Check its status in the panel.",
   "diagnostic.mixed":
     "The agent-loop and system-prompt versions differ. Repair the DSH installation before applying patches.",
+  "diagnostic.desktopMixed":
+    "DSH Desktop {version} and {code} {actual} have different versions. Repair DSH with the matching official installer.",
+  "diagnostic.desktopCli":
+    "Could not verify the desktop CLI ({reason}). Check the @deepseek-ai/dsh package in the installation directory.",
   "diagnostic.missing":
     "DSH installation not found. Check the launch path and active profile in host diagnostics.",
   "diagnostic.unknown":
@@ -1636,6 +1655,18 @@ const panelEn = {
   "scope.confirmRefresh":
     "Refreshing will discard unsaved selections. Continue?",
   "scope.removed": "No longer listed by DSH",
+  "scope.mode.agent": "Agent Mode (formerly PTC)",
+  "scope.mode.chat": "Chat Mode",
+  "scope.mode.legacy": "Legacy Mode (formerly Standard)",
+  "scope.mode.minimal": "Minimal Mode",
+  "scope.mode.creator": "Creator Mode (existing sessions)",
+  "scope.chatVisibility":
+    "DSH controls visibility for new sessions under Session Modes → Advanced Settings.",
+  "scope.hidden":
+    "Hidden from the new session menu. You can still select it for existing sessions.",
+  "scope.history": "Only applies to sessions that selected Creator Mode.",
+  "scope.migration":
+    "Agent Mode keeps your PTC selection. DSH resumes Creator sessions in Legacy Mode. You can still select them separately here.",
   "scope.agents": "Agent presets",
   "scope.title": "Preset scope",
   "scope.unsaved": "Unsaved",

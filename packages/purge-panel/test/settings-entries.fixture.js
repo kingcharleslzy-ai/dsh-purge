@@ -124,6 +124,19 @@ window.testEntries = async () => {
     "sidebar → bundle",
   );
   if (preset("bundle", "new").checked) throw Error("new preset auto-selected");
+  for (const [id, label] of [
+    ["ptc", "智能体模式"],
+    ["standard", "传统模式"],
+    ["cordis", "创造模式"],
+  ]) {
+    const input = preset("bundle", id);
+    if (
+      input.checked ||
+      input.disabled ||
+      !input.closest("label").textContent.includes(label)
+    )
+      throw Error("unexpected session mode " + id);
+  }
   // A change of draft must not move the next tap target under a user's finger.
   const bundlePanel = document.querySelector("#bundle");
   bundlePanel.style.maxWidth = "360px";
@@ -138,7 +151,7 @@ window.testEntries = async () => {
     document.querySelector("#bundle .dshpp-scope-toolbar").textContent;
   preset("bundle", "work-child-123").click();
   await until(
-    () => counts().includes("已选 1 / 3 · 内部子预设 1 / 1"),
+    () => counts().includes("已选 1 / 6 · 内部子预设 1 / 1"),
     "separate internal preset count",
   );
   checkPosition(top);
@@ -147,6 +160,11 @@ window.testEntries = async () => {
     () => counts().includes("内部子预设 0 / 1"),
     "deselect internal preset",
   );
+  checkPosition(top);
+  preset("bundle", "cordis").click();
+  await until(() => preset("bundle", "cordis").checked, "select Creator");
+  if (preset("bundle", "standard").checked || preset("bundle", "ptc").checked)
+    throw Error("Creator widened selection");
   checkPosition(top);
   if (
     !document
@@ -158,6 +176,11 @@ window.testEntries = async () => {
   await until(() => !button("bundle", "保存并生效").disabled, "save on bundle");
   button("bundle", "保存并生效").click();
   await until(() => preset("sidebar", "play")?.checked, "bundle → sidebar");
+  if (
+    !preset("sidebar", "cordis").checked ||
+    preset("sidebar", "standard").checked
+  )
+    throw Error("historical selection changed on reload");
   if (dialog()) throw Error("repeated restart prompt");
   const afterSave = rowTop();
   preset("bundle", "play").click();
