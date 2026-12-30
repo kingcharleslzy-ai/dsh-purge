@@ -730,3 +730,142 @@ test("Web qualification requires matching CLI and components on an explicitly te
     f.close();
   }
 });
+
+test("OpenHarmony maintenance installs and restores backups in-process without a CLI", { concurrency: false }, async () => {
+  const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+  const originalPath = process.env.PATH;
+  const execPath = Object.getOwnPropertyDescriptor(process, "execPath");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "purge-openharmony-"));
+  const profile = path.join(home, "profiles/web");
+  const current = path.join(profile, "node_modules", PACKAGE);
+  const manifestFile = path.join(profile, "package.json");
+  try {
+    fs.mkdirSync(path.join(current, "node_modules/yaml"), { recursive: true });
+    const identity = { name: PACKAGE, main: "index.js", repository: { url: "https://github.com/kingcharleslzy-ai/dsh-purge.git" }, dependencies: { yaml: "2.9.1" } };
+    fs.writeFileSync(path.join(current, "package.json"), JSON.stringify({ ...identity, version: "1.9.2" }));
+    fs.writeFileSync(path.join(current, "index.js"), "export const version = '1.9.2';\n");
+    fs.cpSync(fs.realpathSync(new URL("../node_modules/yaml", import.meta.url)), path.join(current, "node_modules/yaml"), {recursive:true});
+    fs.writeFileSync(manifestFile, JSON.stringify({ dependencies: { [PACKAGE]: "https://example.invalid/old.tgz", "unrelated-plugin": "keep" }, dsh: { profile: { bundles: [PACKAGE, "unrelated-plugin"] } } }));
+    fs.writeFileSync(path.join(profile, "cordis.patch.yml"), "PRIVATE CURRENT SETTINGS");
+    const stage = path.join(home, "candidate/package");
+    fs.mkdirSync(stage, { recursive: true });
+    fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify({ ...identity, version: "1.9.10" }));
+    fs.writeFileSync(path.join(stage, "index.js"), "export const version = '1.9.10';\n");
+    const candidate = path.join(home, "candidate.tgz");
+    execFileSync("tar", ["-czf", candidate, "-C", path.dirname(stage), "package"],
+      { env: { ...process.env, COPYFILE_DISABLE: "1" } });
+    process.env.PATH = path.join(home, "no-commands");
+    Object.defineProperty(process, "execPath", { value: path.join(home, "no-commands", "appspawn") });
+    Object.defineProperty(process, "platform", { value: "openharmony" });
+    const manager = new Maintenance({ home, profile, aiBase: path.join(home, "host") });
+    const old = await manager.backup("before-openharmony-update");
+    const personal = path.join(profile, "cordis.patch.yml");
+    const other = path.join(profile, "node_modules/unrelated-plugin/state");
+    fs.mkdirSync(path.dirname(other), {recursive:true});
+    fs.writeFileSync(other, "original");
+    const alternate = path.join(home, "profiles/other");
+    fs.mkdirSync(alternate, {recursive:true});
+    const alternateConfig = JSON.stringify({dependencies:{[PACKAGE]:"file:untouched"}});
+    fs.writeFileSync(path.join(alternate, "package.json"), alternateConfig);
+    const personalPrompt = path.join(home, "prompt-inject.md");
+    fs.writeFileSync(personalPrompt, "current personal text");
+    await assert.rejects(new Maintenance({home, profile:alternate}).rollback(old.id), /不属于/);
+    const dep = path.join(current, "node_modules/yaml/package.json");
+    const beforeDep = fs.readFileSync(dep);
+    fs.writeFileSync(dep, JSON.stringify({name:"yaml", version:"1.0.0"}));
+    await assert.rejects(manager.install(candidate), /yaml@2\.9\.1/);
+    assert.match(fs.readFileSync(path.join(current,"index.js"),"utf8"), /1\.9\.2/);
+    fs.writeFileSync(dep, beforeDep);
+    const installed = await manager.install(candidate);
+    assert.equal(installed.ok, true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(current, "package.json"), "utf8")).version, "1.9.10");
+    assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.10/);
+    assert.equal(fs.existsSync(path.join(current, "node_modules/yaml/package.json")), true);
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    assert.match(manifest.dependencies[PACKAGE], /^file:/);
+    assert.equal(manifest.dependencies["unrelated-plugin"], "keep");
+    assert.deepEqual(manifest.dsh.profile.bundles, ["unrelated-plugin", PACKAGE]);
+    const unchanged = fs.readFileSync(manifestFile);
+    const fail = new Maintenance({ home, profile, verifier(){
+      assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.2/);
+      fs.writeFileSync(other, "concurrent change");
+      throw Error("fixture verifier failed");
+    }});
+    await assert.rejects(fail.rollback(old.id), /fixture verifier failed.*已恢复/);
+    assert.deepEqual(fs.readFileSync(manifestFile), unchanged);
+    assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.10/);
+    assert.equal(fs.readFileSync(other,"utf8"),"concurrent change");
+    const rolled = await manager.rollback(old.id);
+    assert.equal(rolled.ok, true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(current, "package.json"), "utf8")).version, "1.9.2");
+    assert.match(fs.readFileSync(path.join(current, "index.js"), "utf8"), /1\.9\.2/);
+    assert.equal(fs.existsSync(path.join(current, "node_modules/yaml/package.json")), true);
+    assert.equal(fs.readFileSync(personal, "utf8"), "PRIVATE CURRENT SETTINGS");
+    assert.equal(fs.readFileSync(path.join(alternate,"package.json"), "utf8"), alternateConfig);
+    const saved = JSON.parse(fs.readFileSync(manifestFile)).dependencies[PACKAGE].slice(5);
+    const stable = path.resolve(profile, saved);
+    assert.notEqual(fs.realpathSync(stable), fs.realpathSync(current));
+    assert.match(fs.readFileSync(path.join(stable, "index.js"), "utf8"), /1\.9\.2/);
+
+    // Upgrade a disabled community bundle registered under its old market name.
+    const alias = path.join(profile, "node_modules/dsh-purge");
+    fs.renameSync(current, alias);
+    const legacy = JSON.stringify({dependencies:{"dsh-purge":"file:previous"},dsh:{profile:{bundles:[]}}});
+    const settings = "- id: dsh-purge\n  name: dsh-purge\n  config:\n    presetMode: allowlist\n    includePresets: [writer]\n";
+    fs.writeFileSync(manifestFile, legacy);
+    fs.writeFileSync(personal, settings);
+    const rename = fs.renameSync;
+    try {
+      fs.renameSync = (from,to) => {
+        const result = rename(from,to);
+        if (path.basename(path.dirname(to)) === "migrations") fs.writeFileSync(personal, settings + "# user edit\n");
+        return result;
+      };
+      await assert.rejects(manager.install(candidate), /并发修改/);
+    } finally { fs.renameSync = rename; }
+    assert.equal(fs.readFileSync(manifestFile, "utf8"), legacy);
+    assert.equal(fs.existsSync(current), false);
+    assert.equal(fs.readFileSync(personal, "utf8"), settings + "# user edit\n");
+    const upgraded = await manager.install(candidate);
+    assert.deepEqual(JSON.parse(fs.readFileSync(manifestFile)).dsh.profile.bundles, []);
+    assert.match(fs.readFileSync(personal, "utf8"), /name: "dsh-purge-community"/);
+    await manager.rollback(upgraded.backup_id);
+    assert.match(fs.readFileSync(path.join(alias, "index.js"), "utf8"), /1\.9\.2/);
+    assert.equal(fs.readFileSync(personal, "utf8"), settings.replace("name: dsh-purge", 'name: "dsh-purge"') + "# user edit\n");
+    assert.deepEqual(JSON.parse(fs.readFileSync(manifestFile)).dsh.profile.bundles, []);
+
+    // An enabled alias remains the update source even with a newer inactive copy.
+    const active = JSON.parse(fs.readFileSync(manifestFile));
+    active.dsh.profile.bundles = ["dsh-purge"];
+    fs.writeFileSync(manifestFile, JSON.stringify(active));
+    const {installForkRelease} = await import("../lib/update.js");
+    const {withUpdateEnvironment} = await import("../lib/update-http.js");
+    const release = {version:"1.9.10",ref:"v1.9.10",latest:true};
+    const result = await withUpdateEnvironment({DSH_HOME:home, DSH_PROFILE:"web"}, () => installForkRelease({}, {
+      listReleases:async()=>({rows:[release]}), prepareRelease:async()=>candidate,
+    }));
+    assert.equal(result.ok, true, result.errors?.join(" "));
+    assert.equal(result.applied, true);
+    assert.deepEqual(result.targets.map(t=>t.profile), ["web"]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(manifestFile)).dsh.profile.bundles, [PACKAGE]);
+    assert.equal(fs.readFileSync(path.join(alternate,"package.json"), "utf8"), alternateConfig);
+    assert.equal(fs.readFileSync(personalPrompt, "utf8"), "current personal text");
+
+    // If a different writer replaces the verified directory, never publish our
+    // manifest or undo that writer's work. The old package must stay recoverable.
+    const beforeConflict = fs.readFileSync(manifestFile);
+    await assert.rejects(manager.install(candidate, {verifyTarget() {
+      fs.renameSync(current, path.join(home, "claimed"));
+      fs.mkdirSync(current);
+      fs.writeFileSync(path.join(current, "owner"), "concurrent");
+    }}), /安装目录已变化.*原件保留/);
+    assert.equal(fs.readFileSync(path.join(current, "owner"), "utf8"), "concurrent");
+    assert.deepEqual(fs.readFileSync(manifestFile), beforeConflict);
+  } finally {
+    if (originalPath === undefined) delete process.env.PATH;
+    else process.env.PATH = originalPath;
+    Object.defineProperty(process, "execPath", execPath);
+    Object.defineProperty(process, "platform", platformDescriptor);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
