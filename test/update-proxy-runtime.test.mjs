@@ -202,3 +202,100 @@ test('both Windows exec wrappers keep the native promise contract in a disposabl
     await exec(process.execPath,['--input-type=module','-e',script]);
   }
 });
+
+test('Windows hide-console wrappers preserve explicit windowsHide: false while defaulting omitted options to true', async () => {
+  const hideModuleURL=new URL('../lib/hide-console.js',import.meta.url).href;
+  const facadeModuleURL=new URL('../lib/child-process-hide.mjs',import.meta.url).href;
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'purge-hide-console-'));
+  const scriptPath=path.join(tmp,'check.mjs');
+  fs.writeFileSync(scriptPath,[
+    "import assert from 'node:assert/strict';",
+    "import {promisify} from 'node:util';",
+    "const [mode,hideURL,facadeURL]=process.argv.slice(2);",
+    "const cp=process.getBuiltinModule('child_process');",
+    "const kPromisify=Symbol.for('nodejs.util.promisify.custom');",
+    "const calls=[];",
+    "const record=(name)=>(...args)=>{calls.push({name,args});return name;};",
+    "const orig={spawn:cp.spawn,spawnSync:cp.spawnSync,exec:cp.exec,execSync:cp.execSync,execFile:cp.execFile,execFileSync:cp.execFileSync,fork:cp.fork};",
+    "const execStub=record('exec');",
+    "Object.defineProperty(execStub,kPromisify,{configurable:true,value:async(...args)=>{calls.push({name:'execPromise',args});return {stdout:'',stderr:''};}});",
+    "const execFileStub=record('execFile');",
+    "Object.defineProperty(execFileStub,kPromisify,{configurable:true,value:async(...args)=>{calls.push({name:'execFilePromise',args});return {stdout:'',stderr:''};}});",
+    "cp.spawn=record('spawn');cp.spawnSync=record('spawnSync');",
+    "cp.exec=execStub;cp.execSync=record('execSync');",
+    "cp.execFile=execFileStub;cp.execFileSync=record('execFileSync');",
+    "cp.fork=record('fork');",
+    "Object.defineProperty(process,'platform',{value:'win32',configurable:true});",
+    "try {",
+    "  if (mode === 'service') {",
+    "    const {installHideConsole}=await import(hideURL);",
+    "    installHideConsole();",
+    "  } else if (mode === 'sidecar') {",
+    "    const {hideConsoleEntrySource}=await import(hideURL);",
+    "    await import('data:text/javascript,'+encodeURIComponent(hideConsoleEntrySource()));",
+    "  } else {",
+    "    await import(facadeURL);",
+    "  }",
+    "  const noop=()=>{};",
+    "  calls.length=0;",
+    "  cp.execFile('explorer.exe',['file:///C:/demo'],{encoding:'utf8',windowsHide:false},noop);",
+    "  cp.execFile('explorer.exe',{encoding:'utf8',windowsHide:false},noop);",
+    "  cp.execFile('pwsh.exe',['-v'],noop);",
+    "  cp.execFile('pwsh.exe',['-v'],{encoding:'utf8'},noop);",
+    "  cp.execFile('pwsh.exe',['-v'],{encoding:'utf8',windowsHide:undefined},noop);",
+    "  cp.execFile('pwsh.exe',['-v'],{encoding:'utf8',windowsHide:true},noop);",
+    "  cp.execFileSync('explorer.exe',['file:///C:/demo'],{windowsHide:false});",
+    "  cp.execFileSync('pwsh.exe',['-v']);",
+    "  await promisify(cp.execFile)('explorer.exe',['file:///C:/demo'],{windowsHide:false});",
+    "  await promisify(cp.execFile)('pwsh.exe',['-v'],{encoding:'utf8'});",
+    "  cp.spawn('explorer.exe',['C:\\\\demo'],{windowsHide:false});",
+    "  cp.spawn('pwsh.exe',['-v']);",
+    "  cp.spawn('pwsh.exe',['-v'],{stdio:'ignore'});",
+    "  cp.spawnSync('explorer.exe',['C:\\\\demo'],{windowsHide:false});",
+    "  cp.spawnSync('pwsh.exe',['-v']);",
+    "  cp.exec('echo hi',{windowsHide:false},noop);",
+    "  cp.exec('echo hi',noop);",
+    "  cp.execSync('echo hi',{windowsHide:false});",
+    "  cp.execSync('echo hi');",
+    "  await promisify(cp.exec)('echo hi',{windowsHide:false});",
+    "  await promisify(cp.exec)('echo hi');",
+    "  cp.fork('worker.js',['--flag'],{windowsHide:false});",
+    "  cp.fork('worker.js',['--flag']);",
+    "  const optOf=(entry)=>entry.args.find(a=>a&&typeof a==='object'&&!Array.isArray(a));",
+    "  assert.deepEqual(calls.map(c=>[c.name,c.args[0],optOf(c)?.windowsHide]),[",
+    "    ['execFile','explorer.exe',false],",
+    "    ['execFile','explorer.exe',false],",
+    "    ['execFile','pwsh.exe',true],",
+    "    ['execFile','pwsh.exe',true],",
+    "    ['execFile','pwsh.exe',true],",
+    "    ['execFile','pwsh.exe',true],",
+    "    ['execFileSync','explorer.exe',false],",
+    "    ['execFileSync','pwsh.exe',true],",
+    "    ['execFilePromise','explorer.exe',false],",
+    "    ['execFilePromise','pwsh.exe',true],",
+    "    ['spawn','explorer.exe',false],",
+    "    ['spawn','pwsh.exe',true],",
+    "    ['spawn','pwsh.exe',true],",
+    "    ['spawnSync','explorer.exe',false],",
+    "    ['spawnSync','pwsh.exe',true],",
+    "    ['exec','echo hi',false],",
+    "    ['exec','echo hi',true],",
+    "    ['execSync','echo hi',false],",
+    "    ['execSync','echo hi',true],",
+    "    ['execPromise','echo hi',false],",
+    "    ['execPromise','echo hi',true],",
+    "    ['fork','worker.js',false],",
+    "    ['fork','worker.js',true],",
+    "  ]);",
+    "} finally {",
+    "  Object.assign(cp,orig);",
+    "}",
+  ].join('\n'));
+  try {
+    for(const mode of ['service','sidecar','facade']) {
+      await exec(process.execPath,[scriptPath,mode,hideModuleURL,facadeModuleURL]);
+    }
+  } finally {
+    fs.rmSync(tmp,{recursive:true,force:true});
+  }
+});
