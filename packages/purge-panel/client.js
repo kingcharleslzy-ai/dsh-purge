@@ -13941,14 +13941,28 @@ function Switch({
     )
   );
 }
+var switchListeners = /* @__PURE__ */ new Set();
+function publishSwitch(owner, patch) {
+  if (owner) for (const receive of switchListeners) receive(owner, patch);
+}
 function PatchGroupSwitches({ state, onSaved }) {
   const t = useT();
+  const owner = state?.draft_namespace;
+  const headers = owner ? { "x-purge-instance": owner } : {};
   const [flags, setFlags] = useState(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(null);
   useEffect(() => {
     let alive = true;
-    apiJson("/dsh-purge/boost").then((d) => {
+    const newer = {};
+    const receive = (instance, patch) => {
+      if (instance !== owner) return;
+      Object.assign(newer, patch);
+      setFlags((before) => before && { ...before, ...patch });
+      setNote(null);
+    };
+    switchListeners.add(receive);
+    apiJson("/dsh-purge/boost", { headers }).then((d) => {
       if (!alive) return;
       if (!d?.ok) throw Error(d?.error || t("page.contextError"));
       setFlags({
@@ -13958,15 +13972,17 @@ function PatchGroupSwitches({ state, onSaved }) {
         refusalRetry: d.refusalRetry === true,
         offDefault: d.offDefault === true,
         nativeOff: d.nativeOff === true,
-        offStartUnavailable: d.offStartUnavailable
+        offStartUnavailable: d.offStartUnavailable,
+        ...newer
       });
     }).catch((error) => {
       if (alive) setNote({ kind: "error", text: error.message });
     });
     return () => {
       alive = false;
+      switchListeners.delete(receive);
     };
-  }, []);
+  }, [owner]);
   const { kind, rows } = patchEvidence(state);
   const contextCounts = patchGroupCounts(
     rows.filter((r) => patchGroupOf(r.id) === "context")
@@ -13982,14 +13998,15 @@ function PatchGroupSwitches({ state, onSaved }) {
     setNote(null);
     apiJson("/dsh-purge/boost", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ [key]: next })
     }).then((d) => {
       if (!d || !d.ok) throw new Error(d && d.error || "save failed");
       if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
-      const saved = { ...flags, [key]: d[key] };
+      const saved = { [key]: d[key] };
       if (key === "offDefault") saved.nativeOff = d.nativeOff === true;
-      setFlags(saved);
+      if (owner) publishSwitch(owner, saved);
+      else setFlags((before) => ({ ...before, ...saved }));
       if (key === "contextManagement") {
         setNote({ kind: "ok", text: t("sw.saved") });
         if (typeof onSaved === "function") onSaved();
@@ -18224,11 +18241,19 @@ function StatusExtras({ status = null, onStatus = () => {
     try {
       const r = await apiJson("/dsh-purge/boost", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...status?.draft_namespace && {
+            "x-purge-instance": status.draft_namespace
+          }
+        },
         body: JSON.stringify({ rescue: !rescue })
       });
       setRescue(r.refusalRetryEffort === "off");
-      onStatus();
+      if (typeof r.refusalRetry === "boolean")
+        publishSwitch(status?.draft_namespace, {
+          refusalRetry: r.refusalRetry
+        });
       setNotice(
         r.refusalRetryEffort === "off" ? translate("maint.rescueOn") : translate("maint.rescueOff")
       );
@@ -19350,7 +19375,7 @@ function PurgePage() {
           refreshKey
         }),
         info?.ok && !limited && !info?.runtime_only && h(StatusExtras, {
-          key: info.draft_namespace,
+          key: "diagnostics-" + info.draft_namespace,
           status: info,
           onStatus: refresh
         }),

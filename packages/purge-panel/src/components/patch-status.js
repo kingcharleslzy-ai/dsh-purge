@@ -441,14 +441,31 @@ export function Switch({
   );
 }
 
+// The sidebar and plugin detail can both be mounted. Share only confirmed
+// field changes from their own backend, never a full snapshot or a draft.
+const switchListeners = new Set();
+export function publishSwitch(owner, patch) {
+  if (owner) for (const receive of switchListeners) receive(owner, patch);
+}
+
 export function PatchGroupSwitches({ state, onSaved }) {
   const t = useT();
+  const owner = state?.draft_namespace;
+  const headers = owner ? { "x-purge-instance": owner } : {};
   const [flags, setFlags] = useState(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(null);
   useEffect(() => {
     let alive = true;
-    apiJson("/dsh-purge/boost")
+    const newer = {};
+    const receive = (instance, patch) => {
+      if (instance !== owner) return;
+      Object.assign(newer, patch);
+      setFlags((before) => before && { ...before, ...patch });
+      setNote(null);
+    };
+    switchListeners.add(receive);
+    apiJson("/dsh-purge/boost", { headers })
       .then((d) => {
         if (!alive) return;
         if (!d?.ok) throw Error(d?.error || t("page.contextError"));
@@ -462,6 +479,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
           offDefault: d.offDefault === true,
           nativeOff: d.nativeOff === true,
           offStartUnavailable: d.offStartUnavailable,
+          ...newer,
         });
       })
       .catch((error) => {
@@ -469,8 +487,9 @@ export function PatchGroupSwitches({ state, onSaved }) {
       });
     return () => {
       alive = false;
+      switchListeners.delete(receive);
     };
-  }, []);
+  }, [owner]);
   const { kind, rows } = patchEvidence(state);
   const contextCounts = patchGroupCounts(
     rows.filter((r) => patchGroupOf(r.id) === "context"),
@@ -492,15 +511,16 @@ export function PatchGroupSwitches({ state, onSaved }) {
     setNote(null);
     apiJson("/dsh-purge/boost", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ [key]: next }),
     })
       .then((d) => {
         if (!d || !d.ok) throw new Error((d && d.error) || "save failed");
         if (typeof d[key] !== "boolean") throw Error(t("page.contextError"));
-        const saved = { ...flags, [key]: d[key] };
+        const saved = { [key]: d[key] };
         if (key === "offDefault") saved.nativeOff = d.nativeOff === true;
-        setFlags(saved);
+        if (owner) publishSwitch(owner, saved);
+        else setFlags((before) => ({ ...before, ...saved }));
         if (key === "contextManagement") {
           setNote({ kind: "ok", text: t("sw.saved") });
           if (typeof onSaved === "function") onSaved();

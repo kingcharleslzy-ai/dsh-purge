@@ -37,6 +37,7 @@ let plugin,
 const responses = {
   "/dsh-purge/status": {
     ok: true,
+    draft_namespace: "A",
     paused: false,
     surface: "desktop",
     ai_base: "/fixture",
@@ -386,6 +387,24 @@ win.confirm = () => true;
     "下一回合生效",
   ])
     assert(renderedTolerance.includes(effect), effect);
+  const detail = async (slot, owner) => {
+    const status = responses["/dsh-purge/status"];
+    responses["/dsh-purge/status"] = { ...status, draft_namespace: owner };
+    const page = seats.find((seat) => seat.spec.name === slot).body;
+    let view;
+    await act(async () => {
+      view = create(
+        React.createElement(page, { view: "page", t: ctx.locale.bind() }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    });
+    responses["/dsh-purge/status"] = status;
+    return view;
+  };
+  const same = await detail("plugins.bundle.config", "A");
+  const other = await detail("plugins.row.config", "B");
+  const detailToggle = (view, label) =>
+    view.root.findByProps({ role: "switch", "aria-label": label });
   const boost = responses["/dsh-purge/boost"],
     waitFor = (ms = 15) => new Promise((r) => setTimeout(r, ms)),
     toggleTolerance = async (label) => {
@@ -421,6 +440,10 @@ win.confirm = () => true;
     body: { offDefault: true },
   });
   assert.equal(toleranceSwitch("新会话默认 Off").props["aria-checked"], "true");
+  for (const label of ["新会话默认 Off", "拒答自动重试"]) {
+    assert.equal(detailToggle(same, label).props["aria-checked"], "true");
+    assert.equal(detailToggle(other, label).props["aria-checked"], "false");
+  }
   assert(
     JSON.stringify(tree.toJSON()).includes("已开启：之后的新会话从 Off 起步"),
   );
@@ -447,6 +470,16 @@ win.confirm = () => true;
     "false",
   );
   assert(JSON.stringify(tree.toJSON()).includes("新会话默认档位为 low"));
+  responses["/dsh-purge/boost"] = { ok: true, refusalRetry: false };
+  await act(async () => {
+    detailToggle(same, "拒答自动重试").props.onClick();
+    await waitFor();
+  });
+  assert.equal(toleranceSwitch("拒答自动重试").props["aria-checked"], "false");
+  await act(async () => {
+    same.unmount();
+    other.unmount();
+  });
   assert.equal(toleranceSwitch("上下文管理").props["aria-checked"], "true");
   responses["/dsh-purge/boost"] = {
     ...boost,

@@ -415,7 +415,7 @@ export function PurgePage() {
           !limited &&
           !info?.runtime_only &&
           h(StatusExtras, {
-            key: info.draft_namespace,
+            key: "diagnostics-" + info.draft_namespace,
             status: info,
             onStatus: refresh,
           }),

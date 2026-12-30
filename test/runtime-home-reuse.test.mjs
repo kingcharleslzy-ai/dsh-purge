@@ -83,7 +83,7 @@ async function boot(ctxHome) {
   return ctx;
 }
 
-async function route(ctx, name, body) {
+async function route(ctx, name, body, owner) {
   const spec = ctx.webServer.routes.get("/dsh-purge/" + name);
   assert.ok(spec, "route " + name + " registered");
   const response = {
@@ -92,7 +92,7 @@ async function route(ctx, name, body) {
   };
   const request = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
   await spec.handler(Object.assign(request, {
-    method: body ? "POST" : "GET", headers: { host: "127.0.0.1:3080" },
+    method: body ? "POST" : "GET", headers: { host: "127.0.0.1:3080", "x-purge-instance": owner },
   }), response);
   return JSON.parse(response.body);
 }
@@ -167,7 +167,12 @@ test("two live instances keep tuning and pause markers local, even during dispos
     writeTuning({ rewind: false }, runtimeHome(ctxB));
     assert.equal((await route(ctxA, "boost")).rewind, true);
     assert.equal((await route(ctxB, "boost")).rewind, false);
-    assert.equal((await route(ctxB, "boost", {refusalRetry:true})).refusalRetry, true);
+    const ownerA=(await route(ctxA, "boost")).draft_namespace;
+    const ownerB=(await route(ctxB, "boost")).draft_namespace;
+    assert.ok(ownerA && ownerB && ownerA !== ownerB);
+    assert.match((await route(ctxB, "boost", {refusalRetry:true}, ownerA)).error,/切换/);
+    assert.equal(readTuning(b.home).refusalRetry, false);
+    assert.equal((await route(ctxB, "boost", {refusalRetry:true}, ownerB)).refusalRetry, true);
     assert.equal((await route(ctxA, "boost")).refusalRetry, false);
     assert.equal((await route(ctxB, "boost")).refusalRetry, true);
     assert.equal((await route(ctxB, "boost", {offDefault:true})).ok, false, "Web cannot edit desktop defaults");
