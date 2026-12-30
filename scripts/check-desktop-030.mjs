@@ -79,6 +79,17 @@ export async function checkDesktopStage(stage, expectedVersion) {
   assert.equal(hostCleanMarkersPresent(base), true);
   const details = await patchStatusDetail(base, ALL_PATCHES, options);
   for (const id of [40, 55, 58, 83, 87, 88, 92]) assert.equal(details.status[id], 'applied', String(id));
+  // A 1.9.7 installation still has the previous #55 body alongside #87 and #88.
+  // Re-enter through the real layout check and require the same result as a clean install.
+  const projection = path.join(base, 'dsh-system-prompt', 'lib', 'index.js');
+  const current = fs.readFileSync(projection, 'utf8');
+  const old = ALL_PATCHES.find(p => p.id === 55).replacements.find(r => r.pattern.includes('state.sections.some(ownsSection)'));
+  assert.ok(current.includes(old.replace));
+  fs.writeFileSync(projection, current.replace(old.replace, () => old.pattern));
+  const upgrade = await patchStatusDetail(base, ALL_PATCHES, options);
+  assert.deepEqual([55, 87, 88].map(id => upgrade.status[id]), ['pending', 'applied', 'applied']);
+  assert.equal((await apply()).applied, 1);
+  assert.deepEqual(snapshot(), after);
   if (version !== '0.3.0-rc.1') {
     for (const id of [53, 68, 74]) {
       assert.equal(details.status[id], 'applied', String(id));

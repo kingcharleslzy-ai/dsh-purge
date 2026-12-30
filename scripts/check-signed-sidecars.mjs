@@ -10,6 +10,8 @@ import {extractAsar, overlayAsarUnpacked, verifyStagedAsar} from '../lib/extract
 
 const [, , root, version] = process.argv;
 const [offset, length, asarDigest, count] = {
+  '0.4.0-rc.2-mac-arm64': [0, 0, '99810f77b491754b3b2fd9b6f4bd5c9ef364c26eb16f9026b653b86be7fa765a', 3],
+  '0.4.0-rc.2-win-x64': [889370, 312092345, 'd2be2659c803b0e228b45b58b3cfd4db1bf015e3885ac298a288ec99a401f5d4', 3],
   '0.4.0-rc.1-mac-arm64': [0, 0, '3df38dc9b5eb5fd27ea56d1ba717ead25df3bddac53868b2055bdf530fb4c0d9', 3],
   '0.4.0-rc.1-mac-arm64-develop': [0, 0, 'a2afac6fe8546408a8b29c2f162436b376dae39ca322552cde4525f9b7bd7b0b', 3],
   '0.4.0-rc.1-win-x64': [889412, 312089931, 'b641e38981f3dd26b1bc872d364df14f9958c06f31cde0dd9c8165cdb5108b29', 3],
