@@ -6,6 +6,7 @@
 - **DSH Desktop 0.4.0-rc.2 适配（#681 / PR #683）**：在 `package.json`（`dsh.compatibility.dsh` 与 `dshReleases`）和 `docs/compatibility.md` 中新增 `0.4.0-rc.2: "compatible"`；补齐官方 stable 渠道 macOS arm64 与 Windows x64 安装包、ASAR 头摘要及 3 份签名原生模块（`frame-forwarding.node`、`shared-texture-hop.node`、`shared-texture-ingress.node`）的完整性校验记录，继续保持原有签名与完整性门禁不放宽。
 - **1.9.8 会话模块原地升级误判修复（#681 / PR #683）**：修正 `lib/core.js` 中 `splitOwnerMatches()` 仅取 `#55` 首条替换规则的问题，改为汇总核对全部已知完整形态（原厂、1.9.7 旧补丁、1.9.8 新补丁）并去重，同时继续要求总命中数唯一（保留对混装与未知布局的拒绝拦截）。从 1.9.7 升级后，#55 恢复为待应用、#87 与 #88 正常保持已应用，点一次「应用」即可完成单文件原地迁移。
 - **桌面检查回归补充**：`scripts/check-desktop-030.mjs` 增加 1.9.7 已有 `#55` 会话文件经完整布局校验后原地升级与幂等断言。
+- **贡献者列表**：刷新贡献者头像。
 
 ## 验证与升级
 - 本地真实 DSH Desktop `0.4.0-rc.1`（1.9.7 已打补丁状态）隔离副本全量 73 项实测：升级前 `#55=pending`、`#87/#88=applied`、异常 0；应用后仅迁移 1 份文件、二次应用 0 写入、`revertAll` 逐字节还原原版、原版全新应用通过、篡改布局仍被拒绝。
