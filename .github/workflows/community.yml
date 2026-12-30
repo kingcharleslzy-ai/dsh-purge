@@ -221,7 +221,8 @@ jobs:
           export PATH="$PURGE_TEST_NPM_ROOT/node_modules/.bin:$PATH"
           gh release download v1.6.36 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.6.36.tgz --dir "$RUNNER_TEMP/purge-baseline"
           baseline=1.6.36
-          replay=()
+          # macOS ships Bash 3.2, where nounset rejects an empty array.
+          set --
           if [ "$RUNNER_OS" = Linux ]; then
             # Replay the reported host transition without changing the other legacy fixtures.
             baseline=1.9.1
@@ -244,11 +245,11 @@ jobs:
               echo "$sha  $dst/$file" | sha256sum --check -
               tar -xzf "$dst/$file" -C "$dst" --exclude='package/lib/redteam*' package/lib package/package.json
               ln -s "$PWD/node_modules" "$dst/package/node_modules"
-              replay+=("$dst/package")
+              set -- "$@" "$dst/package"
             done
           fi
           npm pack --ignore-scripts
-          GH_TOKEN= node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz" "${replay[@]}"
+          GH_TOKEN= node scripts/check-npm-install-runtime.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-$baseline.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz" "$@"
           gh release download v1.7.26 --repo kingcharleslzy-ai/dsh-purge --pattern dsh-purge-community-1.7.26.tgz --dir "$RUNNER_TEMP/purge-baseline"
           node test/fixtures/upgrade-imports.mjs "$RUNNER_TEMP/purge-baseline/dsh-purge-community-1.7.26.tgz" "dsh-purge-community-$(node -p 'require("./package.json").version').tgz"
           PURGE_TEST_HOST="$PURGE_TEST_NPM_ROOT/node_modules/@deepseek-ai" node scripts/check-native-skills-runtime.mjs

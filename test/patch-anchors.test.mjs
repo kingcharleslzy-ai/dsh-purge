@@ -179,7 +179,8 @@ test("route, migrate and restore session files through both known and probed hos
     const plan = () => planPresetRestore({ai_base:base, dsh_home:home, files});
     const rollback = await plan();
     assert.deepEqual(rollback.errors, []);
-    assert.ok(rollback.writes.some(row => row.file === prompt));
+    const destination = rollback.writes.find(row => row.file === prompt)?.target;
+    assert.ok(destination);
     await assert.rejects(commitPresetRestore(rollback, () => ({ok:false,error:"save rejected"})), /save rejected/);
     assert.equal(fs.readFileSync(prompt, "utf8"), legacy);
     const stale = await plan();
@@ -203,7 +204,7 @@ test("route, migrate and restore session files through both known and probed hos
       const priorStore = fs.readFileSync(store);
       const changeOwner = (file, bytes, ...args) => {
         atomicWriteSync(file, bytes, ...args);
-        if (file === prompt && bytes.toString() === original) fs.appendFileSync(consumer, " ");
+        if (file === destination && bytes.toString() === original) fs.appendFileSync(consumer, " ");
       };
       await assert.rejects(commitPresetRestore(await plan(), () => assert.fail(), changeOwner), /changed.*package\.json/);
       assert.equal(fs.readFileSync(prompt, "utf8"), legacy);
