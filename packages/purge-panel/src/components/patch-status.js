@@ -609,9 +609,7 @@ export function PatchGroupSwitches({ state, onSaved }) {
         desc: t("tolerance.reasoningStopDesc"),
         hintTitle: t("tolerance.reasoningStop"),
         hint: t("tolerance.reasoningStopHint"),
-        chip: flags.reasoningStop
-          ? t("maint.enabled")
-          : t("maint.disabled"),
+        chip: flags.reasoningStop ? t("maint.enabled") : t("maint.disabled"),
         effect: t("tolerance.nextTurn"),
         onToggle: () => toggle("reasoningStop"),
       }),

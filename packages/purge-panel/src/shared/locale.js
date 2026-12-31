@@ -2193,14 +2193,17 @@ export const en = {
     "On by default. When refusal retry is on, a refusal decision in the opening reasoning aborts and retries immediately instead of waiting for the full thinking.",
   "tolerance.reasoningStopHint":
     "Inspects the first 900 characters of reasoning (tune via reasoningPrefixChars in tuning.json). Triggers only while retry frames remain; off restores the previous checks.",
-  "tolerance.reasoningStopOn": "Enabled: early retry on a reasoning refusal decision",
-  "tolerance.reasoningStopOff": "Disabled: wait for visible text or full reasoning",
+  "tolerance.reasoningStopOn":
+    "Enabled: early retry on a reasoning refusal decision",
+  "tolerance.reasoningStopOff":
+    "Disabled: wait for visible text or full reasoning",
   "tolerance.neutralizeHostIdentity": "Neutralize host identity",
   "tolerance.neutralizeHostIdentityDesc":
     "Off by default. Removes DeepSeek Harness names and local paths from system prompt, runtime context, and tool descriptions.",
   "tolerance.neutralizeHostIdentityHint":
     "New sessions are cleanest; existing sessions may keep previously admitted host notes. Does not change User-Agent or child-process environment variables.",
-  "tolerance.neutralizeHostIdentityOn": "Enabled: host identity removed from prompts",
+  "tolerance.neutralizeHostIdentityOn":
+    "Enabled: host identity removed from prompts",
   "tolerance.neutralizeHostIdentityOff": "Disabled: host identity kept",
   "tolerance.offDefault": "New sessions start Off",
   "tolerance.offDefaultDesc":
