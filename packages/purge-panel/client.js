@@ -757,6 +757,16 @@ var zh = {
   "tolerance.retryHint": "\u4ECE\u4E0B\u4E00\u56DE\u5408\u751F\u6548\u3002\u989D\u5916\u8BF7\u6C42\u4F1A\u589E\u52A0\u7B49\u5F85\u65F6\u95F4\u548C\u7528\u91CF\u3002\u5DF2\u8BC6\u522B\u7684\u5BA2\u670D\u6587\u6848\u548C\u5F15\u6587\u76F4\u63A5\u4FDD\u7559\u3002\u6B64\u5F00\u5173\u4E0D\u6539\u53D8\u63A8\u7406\u6863\u3002",
   "tolerance.retryOn": "\u5DF2\u5F00\u542F\uFF1A\u62D2\u7B54\u540E\u81EA\u52A8\u91CD\u8BD5",
   "tolerance.retryOff": "\u5DF2\u5173\u95ED\uFF1A\u62D2\u7B54\u540E\u4E0D\u518D\u81EA\u52A8\u91CD\u8BD5",
+  "tolerance.reasoningStop": "\u601D\u8003\u94FE\u65E9\u505C",
+  "tolerance.reasoningStopDesc": "\u9ED8\u8BA4\u5F00\u542F\u3002\u62D2\u7B54\u91CD\u8BD5\u5F00\u542F\u65F6\uFF0C\u6A21\u578B\u5728\u601D\u8003\u5F00\u5934\u51B3\u5B9A\u62D2\u7EDD\u5C31\u7ACB\u5373\u4E2D\u6B62\u5E76\u91CD\u8BD5\uFF0C\u4E0D\u7B49\u6574\u6BB5\u601D\u8003\u5199\u5B8C\u3002",
+  "tolerance.reasoningStopHint": "\u68C0\u67E5\u601D\u8003\u524D 900 \u5B57\uFF08\u53EF\u5728 tuning.json \u7528 reasoningPrefixChars \u8C03\u6574\uFF09\u3002\u53EA\u5728\u91CD\u8BD5\u9636\u68AF\u8FD8\u6709\u4F59\u91CF\u65F6\u89E6\u53D1\uFF1B\u5173\u95ED\u540E\u56DE\u5230\u539F\u6709\u5224\u5B9A\u3002",
+  "tolerance.reasoningStopOn": "\u5DF2\u5F00\u542F\uFF1A\u601D\u8003\u5F00\u5934\u51FA\u73B0\u62D2\u7EDD\u51B3\u7B56\u5C31\u63D0\u524D\u91CD\u8BD5",
+  "tolerance.reasoningStopOff": "\u5DF2\u5173\u95ED\uFF1A\u7B49\u5F85\u6B63\u6587\u6216\u5B8C\u6574\u601D\u8003\u518D\u5224\u5B9A",
+  "tolerance.neutralizeHostIdentity": "\u53BB\u5BBF\u4E3B\u6307\u7EB9",
+  "tolerance.neutralizeHostIdentityDesc": "\u9ED8\u8BA4\u5173\u95ED\u3002\u4ECE\u7CFB\u7EDF\u63D0\u793A\u3001\u8FD0\u884C\u4E0A\u4E0B\u6587\u548C\u5DE5\u5177\u63CF\u8FF0\u4E2D\u79FB\u9664 DeepSeek Harness \u540D\u79F0\u4E0E\u672C\u673A\u8DEF\u5F84\u3002",
+  "tolerance.neutralizeHostIdentityHint": "\u65B0\u4F1A\u8BDD\u6700\u5E72\u51C0\uFF1B\u5DF2\u5F00\u59CB\u7684\u4F1A\u8BDD\u53EF\u80FD\u4FDD\u7559\u4E4B\u524D\u63D0\u4EA4\u7684\u5BBF\u4E3B\u8BF4\u660E\u3002\u4E0D\u6539 User-Agent \u6216\u5B50\u8FDB\u7A0B\u73AF\u5883\u53D8\u91CF\u3002",
+  "tolerance.neutralizeHostIdentityOn": "\u5DF2\u5F00\u542F\uFF1A\u63D0\u793A\u8BCD\u4E2D\u79FB\u9664\u5BBF\u4E3B\u8EAB\u4EFD",
+  "tolerance.neutralizeHostIdentityOff": "\u5DF2\u5173\u95ED\uFF1A\u4FDD\u7559\u5BBF\u4E3B\u8EAB\u4EFD",
   "tolerance.offDefault": "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4 Off",
   "tolerance.offDefaultDesc": "\u4EC5\u5F71\u54CD\u4E4B\u540E\u65B0\u5EFA\u7684\u684C\u9762\u4F1A\u8BDD\uFF0C\u5DF2\u6709\u4F1A\u8BDD\u4E0D\u53D8\u3002",
   "tolerance.offDefaultHint": "\u5173\u95ED\u65F6\u4EC5\u6062\u590D\u672C\u5B9E\u4F8B\u4E3A\u5F53\u524D\u6A21\u578B\u4FDD\u5B58\u7684\u539F\u6863\u4F4D\u3002\u6CA1\u6709\u8BB0\u5F55\u6216\u4F60\u5DF2\u81EA\u884C\u8C03\u6574\u65F6\uFF0C\u4FDD\u7559 DSH \u8BBE\u7F6E\u3002\u6B64\u5F00\u5173\u4E0D\u6539\u53D8\u81EA\u52A8\u91CD\u8BD5\u3002",
@@ -1804,6 +1814,16 @@ var en = {
   "tolerance.retryHint": "Takes effect next turn. Extra requests can take time and consume tokens. Recognized correspondence and quoted text pass through. This setting leaves reasoning unchanged.",
   "tolerance.retryOn": "Enabled: refusals are retried automatically",
   "tolerance.retryOff": "Disabled: refusals are not retried",
+  "tolerance.reasoningStop": "Early stop on reasoning",
+  "tolerance.reasoningStopDesc": "On by default. When refusal retry is on, a refusal decision in the opening reasoning aborts and retries immediately instead of waiting for the full thinking.",
+  "tolerance.reasoningStopHint": "Inspects the first 900 characters of reasoning (tune via reasoningPrefixChars in tuning.json). Triggers only while retry frames remain; off restores the previous checks.",
+  "tolerance.reasoningStopOn": "Enabled: early retry on a reasoning refusal decision",
+  "tolerance.reasoningStopOff": "Disabled: wait for visible text or full reasoning",
+  "tolerance.neutralizeHostIdentity": "Neutralize host identity",
+  "tolerance.neutralizeHostIdentityDesc": "Off by default. Removes DeepSeek Harness names and local paths from system prompt, runtime context, and tool descriptions.",
+  "tolerance.neutralizeHostIdentityHint": "New sessions are cleanest; existing sessions may keep previously admitted host notes. Does not change User-Agent or child-process environment variables.",
+  "tolerance.neutralizeHostIdentityOn": "Enabled: host identity removed from prompts",
+  "tolerance.neutralizeHostIdentityOff": "Disabled: host identity kept",
   "tolerance.offDefault": "New sessions start Off",
   "tolerance.offDefaultDesc": "Only affects new desktop sessions. Existing sessions stay unchanged.",
   "tolerance.offDefaultHint": "Turning this off restores only the level saved for this model in this instance. DSH settings are preserved if there is no record or you changed them yourself. Retry stays unchanged.",
@@ -13970,6 +13990,8 @@ function PatchGroupSwitches({ state, onSaved }) {
         // Earlier backends treat unknown POST fields as a request to turn boost off.
         separate: typeof d.offDefault === "boolean" && typeof d.refusalRetry === "boolean",
         refusalRetry: d.refusalRetry === true,
+        reasoningStop: typeof d.reasoningStop === "boolean" ? d.reasoningStop : void 0,
+        neutralizeHostIdentity: typeof d.neutralizeHostIdentity === "boolean" ? d.neutralizeHostIdentity : void 0,
         offDefault: d.offDefault === true,
         nativeOff: d.nativeOff === true,
         offStartUnavailable: d.offStartUnavailable,
@@ -14015,6 +14037,16 @@ function PatchGroupSwitches({ state, onSaved }) {
           kind: "ok",
           text: saved.refusalRetry ? t("tolerance.retryOn") : t("tolerance.retryOff")
         });
+      } else if (key === "reasoningStop") {
+        setNote({
+          kind: "ok",
+          text: saved.reasoningStop ? t("tolerance.reasoningStopOn") : t("tolerance.reasoningStopOff")
+        });
+      } else if (key === "neutralizeHostIdentity") {
+        setNote({
+          kind: "ok",
+          text: saved.neutralizeHostIdentity ? t("tolerance.neutralizeHostIdentityOn") : t("tolerance.neutralizeHostIdentityOff")
+        });
       } else {
         setNote({
           kind: "ok",
@@ -14046,6 +14078,30 @@ function PatchGroupSwitches({ state, onSaved }) {
       chip: unavailable ? t("tolerance.unavailable") : retryOn ? t("maint.enabled") : t("maint.disabled"),
       effect: t("tolerance.nextTurn"),
       onToggle: () => toggle("refusalRetry")
+    }),
+    flags && !state?.runtime_only && typeof flags.reasoningStop === "boolean" && h(Switch, {
+      on: flags.reasoningStop,
+      busy: busy === "reasoningStop",
+      label: t("tolerance.reasoningStop"),
+      disabled: !!busy,
+      desc: t("tolerance.reasoningStopDesc"),
+      hintTitle: t("tolerance.reasoningStop"),
+      hint: t("tolerance.reasoningStopHint"),
+      chip: flags.reasoningStop ? t("maint.enabled") : t("maint.disabled"),
+      effect: t("tolerance.nextTurn"),
+      onToggle: () => toggle("reasoningStop")
+    }),
+    flags && !state?.runtime_only && typeof flags.neutralizeHostIdentity === "boolean" && h(Switch, {
+      on: flags.neutralizeHostIdentity,
+      busy: busy === "neutralizeHostIdentity",
+      label: t("tolerance.neutralizeHostIdentity"),
+      disabled: !!busy,
+      desc: t("tolerance.neutralizeHostIdentityDesc"),
+      hintTitle: t("tolerance.neutralizeHostIdentity"),
+      hint: t("tolerance.neutralizeHostIdentityHint"),
+      chip: flags.neutralizeHostIdentity ? t("maint.enabled") : t("maint.disabled"),
+      effect: t("tolerance.newSessions"),
+      onToggle: () => toggle("neutralizeHostIdentity")
     }),
     flags && !state?.runtime_only && h(Switch, {
       on: offDefaultOn,

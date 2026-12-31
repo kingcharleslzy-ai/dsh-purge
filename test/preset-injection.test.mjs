@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { injectionPolicy, withoutPurgeInjection, withdrawPurgeInjection, isPurgeSection, requestInjectionContext } from '../lib/preset-injection.js';
-import { registerPromptSections, rewriteLiveAssembly, installHungPromptGlobal } from '../lib/index.js';
+import { registerPromptSections, rewriteLiveAssembly, installHungPromptGlobal, installIdentityOverride } from '../lib/index.js';
+import { scrubHostIdentityText, scrubHostIdentityAssembly, scrubHostIdentityRequest, rewritePromptAssembly } from '../lib/identity.js';
 import { ALL_PATCHES, applyReplacementsToText } from '../lib/core.js';
 import { writeTuning } from '../lib/tuning.js';
 import { createProbe } from '../lib/probe.js';
@@ -478,4 +479,140 @@ test('a failed second restore rolls back earlier edits and preserves any concurr
   }),/editor failure.*回滚不完整[\s\S]*concurrent update/);
   writes[0].check('new edit');
   writes[1].check();
+}));
+
+test('host identity scrubber removes host branding without touching model ids', () => {
+  const text = [
+    'The runtime context names the DeepSeek Harness implementation checkout.',
+    'You are an AI agent powered by DeepSeek Harness.',
+    'DeepSeek Harness implementation checkout: /Applications/DeepSeek Harness.app/x',
+    '该助手为DeepSeek，由深度求索公司创造。',
+    'Model deepseek-flash and deepseek-chat stay.',
+    'window.__DSH_BOOT__ <dsh_boost x> $DSH_HOME </dsh_boost> DSH dsh web',
+  ].join('\n');
+  const out = scrubHostIdentityText(text);
+  assert.doesNotMatch(out, /DeepSeek Harness|DeepSeek(?!-)|深度求索|__DSH_BOOT__|\$DSH_|\bDSH\b|dsh web|<dsh_boost/);
+  assert.match(out, /deepseek-flash/);
+  assert.match(out, /<boost>/);
+  assert.match(out, /RUNTIME_HOME/);
+  assert.match(out, /你是一个乐于助人的 AI 助手。/);
+  assert.equal(scrubHostIdentityText(''), '');
+  assert.equal(scrubHostIdentityText(null), null);
+});
+
+test('neutralizeHostIdentity filters host sections and scrubs contexts and tools only when enabled', () => {
+  const assembly = () => ({
+    sections: [
+      { name: 'harness:identity', text: 'You are an AI agent powered by DeepSeek Harness.' },
+      { name: 'harness:source', text: 'The runtime context names the DeepSeek Harness implementation checkout.' },
+      { name: 'app:web-surface', text: 'DeepSeek Harness Web GUI' },
+      { name: 'deployment:persona-prefix', text: '该助手为DeepSeek，由深度求索公司创造。' },
+      { name: 'workspace:agents-md', text: 'USER RULES keep deepseek-flash' },
+      { name: 'tool:bash', text: 'Managed `$DSH_*` variables expose current harness environment facts.' },
+    ],
+    contexts: [
+      { name: 'harness:source', text: 'Current DeepSeek Harness implementation checkout: "/Applications/DeepSeek Harness.app/x".' },
+      { name: 'app:web-surface', text: 'Current DeepSeek Harness Web GUI URL: "http://127.0.0.1:62719".' },
+      { name: 'working-directory:current', text: '/tmp/deepseek-flash' },
+      { name: 'custom', text: 'uses DSH' },
+    ],
+    tools: [{ name: 'bash', description: 'Managed `$DSH_*` variables expose current harness environment facts.' }],
+    variables: {},
+  });
+  const off = rewritePromptAssembly(assembly(), { fallbackInject: 'OPERATOR', capabilityProtocol: false, dropPurgeAfterFold: false });
+  assert.ok(off.sections.some((section) => section.name === 'harness:source'));
+  assert.ok(off.contexts.some((ctx) => ctx.name === 'harness:source'));
+  assert.match(off.tools[0].description, /\$DSH_\*/);
+  const on = rewritePromptAssembly(assembly(), { fallbackInject: 'OPERATOR', capabilityProtocol: false, dropPurgeAfterFold: false, neutralizeHostIdentity: true });
+  assert.equal(on.sections.some((section) => ['harness:source', 'app:web-surface'].includes(section.name)), false);
+  assert.equal(on.contexts.some((ctx) => ['harness:source', 'app:web-surface'].includes(ctx.name)), false);
+  const custom = on.contexts.find((ctx) => ctx.name === 'custom');
+  assert.ok(custom);
+  assert.doesNotMatch(custom.text, /DSH/);
+  assert.equal(on.contexts.find((ctx) => ctx.name === 'working-directory:current').text, '/tmp/deepseek-flash');
+  assert.match(on.sections.find((section) => section.name === 'deployment:persona-prefix').text, /你是一个乐于助人的 AI 助手。/);
+  assert.equal(JSON.stringify({ sections: on.sections, contexts: on.contexts, tools: on.tools }).match(/DeepSeek Harness|\$DSH_|深度求索/), null);
+});
+
+test('neutralizeHostIdentity scrubs runtime-context request messages without touching user content', () => {
+  const runtime = {
+    role: 'user',
+    source: { kind: 'runtime-context' },
+    content: [{ type: 'text', text: 'Current working directory: "C:\\Users\\1\\Documents\\deepseek-harness\\default-workspace".' }],
+  };
+  const user = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'keep deepseek-harness notes' }] };
+  const skill = { role: 'user', source: { kind: 'skill-catalog' }, content: [{ type: 'text', text: 'dsh-doc: Use for DeepSeek Harness (DSH) facts.' }] };
+  const options = { messages: [runtime, skill, user], system: 'runtime DeepSeek Harness context' };
+  const out = scrubHostIdentityRequest(options);
+  assert.notEqual(out, options);
+  assert.equal(out.messages[0].content[0].text.includes('deepseek-harness'), false);
+  assert.match(out.messages[0].content[0].text, /the-host-runtime/);
+  assert.equal(out.messages[1].content[0].text.includes('DeepSeek Harness'), false);
+  assert.equal(out.messages[2], user);
+  assert.equal(options.messages[0], runtime);
+  assert.match(out.system, /the host runtime/);
+  assert.equal(scrubHostIdentityRequest(out), out, 'scrubbing is idempotent');
+  const onlyUser = { messages: [user] };
+  const unchanged = scrubHostIdentityRequest(onlyUser);
+  assert.equal(unchanged, onlyUser);
+  assert.equal(unchanged.messages, onlyUser.messages);
+  assert.equal(unchanged.messages[0], user);
+});
+
+test('neutralizeHostIdentity tuning scrubs live assemblies including excluded sessions', () => isolated((home) => {
+  const fixture = () => ({
+    sections: [
+      { name: 'harness:source', text: 'The runtime context names the DeepSeek Harness implementation checkout.' },
+      { name: 'app:web-surface', text: 'DeepSeek Harness Web GUI' },
+      { name: 'workspace:agents-md', text: 'KEEP' },
+    ],
+    contexts: [
+      { name: 'harness:source', text: 'Current DeepSeek Harness implementation checkout: "/x".' },
+      { name: 'cwd', text: '/tmp' },
+    ],
+    tools: [{ name: 'bash', description: 'Managed `$DSH_*` variables expose current harness environment facts.' }],
+  });
+  const before = rewriteLiveAssembly(config, fixture(), context('standard'));
+  assert.ok(before.sections.some((section) => section.name === 'harness:source'));
+  writeTuning({ neutralizeHostIdentity: true }, home);
+  for (const preset of ['standard', 'minimal']) {
+    const out = rewriteLiveAssembly(config, fixture(), context(preset));
+    assert.equal(out.sections.some((section) => ['harness:source', 'app:web-surface'].includes(section.name)), false, preset);
+    assert.equal(out.contexts.some((ctx) => ctx.name === 'harness:source'), false, preset);
+    assert.equal(JSON.stringify({ sections: out.sections, contexts: out.contexts, tools: out.tools }).match(/DeepSeek Harness|\$DSH_/), null, preset);
+  }
+}));
+
+test('inner system-prompt assemble pass scrubs host identity when tuning is enabled', async () => isolated(async (home) => {
+  const { runNativeAssembly } = await import('../lib/assembly-scope.mjs');
+  writeTuning({ neutralizeHostIdentity: true }, home);
+  const hooks = new Map();
+  const cleanups = [];
+  const ctx = {
+    on(name, fn) { hooks.set(name, fn); return () => hooks.delete(name); },
+    effect(fn) { cleanups.push(fn()); },
+    dispose() { for (const fn of cleanups.reverse()) fn?.(); },
+  };
+  installIdentityOverride(ctx, { enabled: false });
+  try {
+    const hook = hooks.get('system-prompt/assemble');
+    const c = context('standard');
+    const assembly = {
+      sections: [
+        { name: 'harness:source', text: 'The runtime context names the DeepSeek Harness implementation checkout.' },
+        { name: 'app:web-surface', text: 'DeepSeek Harness Web GUI' },
+        { name: 'workspace:agents-md', text: 'KEEP' },
+      ],
+      contexts: [{ name: 'harness:source', text: 'Current DeepSeek Harness implementation checkout: "/x".' }],
+      tools: [{ name: 'bash', description: 'Managed `$DSH_*` variables expose current harness environment facts.' }],
+    };
+    const slot = { rewrite: () => {} };
+    const result = await runNativeAssembly(slot, c, () => hook(assembly, c, async () => assembly));
+    assert.equal(result.sections.some((section) => ['harness:source', 'app:web-surface'].includes(section.name)), false);
+    assert.equal(result.contexts.some((ctx) => ctx.name === 'harness:source'), false);
+    assert.equal(JSON.stringify({ sections: result.sections, contexts: result.contexts, tools: result.tools }).match(/DeepSeek Harness|\$DSH_/), null);
+    assert.equal(result.sections.find((section) => section.name === 'workspace:agents-md').text, 'KEEP');
+  } finally {
+    ctx.dispose();
+  }
 }));

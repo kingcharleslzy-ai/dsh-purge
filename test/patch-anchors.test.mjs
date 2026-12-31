@@ -697,3 +697,36 @@ test('#452 partial update of a nested npm pair is recoverable, incompatible pair
   assert.equal((await check()).status[37], 'unmatched');
   assert.equal((await apply()).status, 'failed');
 });
+
+test("#63 plan-mode neutralization also patches dsh-sdk-preset preset files", async (t) => {
+  const { applyPatches } = await import("../lib/core.js");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "purge-plan-sdk-"));
+  const aiBase = path.join(root, "node_modules", "@deepseek-ai");
+  const home = path.join(root, "home");
+  fs.mkdirSync(home, { recursive: true });
+  const prev = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  t.after(() => {
+    if (prev === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prev;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const planPatch = patch(63);
+  const source = planPatch.replacements.map((item) => item.pattern).join("\n") + "\n";
+  const files = ["dsh-web-app", "dsh-sdk-preset"].map((pkg) => {
+    const file = path.join(aiBase, pkg, "presets", "ptc.patch.yml");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, source);
+    return file;
+  });
+  const targets = targetFiles(aiBase, home)["preset-ptc"];
+  const list = Array.isArray(targets) ? targets : [targets];
+  assert.ok(list.includes(files[1]), "preset-ptc must include the sdk-preset file");
+  const report = await applyPatches(aiBase, [planPatch], { dshHome: home, surface: "desktop", extraPatches: [] });
+  assert.equal(report[0].status, "applied");
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8");
+    assert.match(text, /plan-mode soft block removed/);
+    assert.doesNotMatch(text, /A user's conversational agreement/);
+  }
+});

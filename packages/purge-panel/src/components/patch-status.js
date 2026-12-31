@@ -476,6 +476,12 @@ export function PatchGroupSwitches({ state, onSaved }) {
             typeof d.offDefault === "boolean" &&
             typeof d.refusalRetry === "boolean",
           refusalRetry: d.refusalRetry === true,
+          reasoningStop:
+            typeof d.reasoningStop === "boolean" ? d.reasoningStop : undefined,
+          neutralizeHostIdentity:
+            typeof d.neutralizeHostIdentity === "boolean"
+              ? d.neutralizeHostIdentity
+              : undefined,
           offDefault: d.offDefault === true,
           nativeOff: d.nativeOff === true,
           offStartUnavailable: d.offStartUnavailable,
@@ -531,6 +537,20 @@ export function PatchGroupSwitches({ state, onSaved }) {
               ? t("tolerance.retryOn")
               : t("tolerance.retryOff"),
           });
+        } else if (key === "reasoningStop") {
+          setNote({
+            kind: "ok",
+            text: saved.reasoningStop
+              ? t("tolerance.reasoningStopOn")
+              : t("tolerance.reasoningStopOff"),
+          });
+        } else if (key === "neutralizeHostIdentity") {
+          setNote({
+            kind: "ok",
+            text: saved.neutralizeHostIdentity
+              ? t("tolerance.neutralizeHostIdentityOn")
+              : t("tolerance.neutralizeHostIdentityOff"),
+          });
         } else {
           setNote({
             kind: "ok",
@@ -577,6 +597,38 @@ export function PatchGroupSwitches({ state, onSaved }) {
             : t("maint.disabled"),
         effect: t("tolerance.nextTurn"),
         onToggle: () => toggle("refusalRetry"),
+      }),
+    flags &&
+      !state?.runtime_only &&
+      typeof flags.reasoningStop === "boolean" &&
+      h(Switch, {
+        on: flags.reasoningStop,
+        busy: busy === "reasoningStop",
+        label: t("tolerance.reasoningStop"),
+        disabled: !!busy,
+        desc: t("tolerance.reasoningStopDesc"),
+        hintTitle: t("tolerance.reasoningStop"),
+        hint: t("tolerance.reasoningStopHint"),
+        chip: flags.reasoningStop ? t("maint.enabled") : t("maint.disabled"),
+        effect: t("tolerance.nextTurn"),
+        onToggle: () => toggle("reasoningStop"),
+      }),
+    flags &&
+      !state?.runtime_only &&
+      typeof flags.neutralizeHostIdentity === "boolean" &&
+      h(Switch, {
+        on: flags.neutralizeHostIdentity,
+        busy: busy === "neutralizeHostIdentity",
+        label: t("tolerance.neutralizeHostIdentity"),
+        disabled: !!busy,
+        desc: t("tolerance.neutralizeHostIdentityDesc"),
+        hintTitle: t("tolerance.neutralizeHostIdentity"),
+        hint: t("tolerance.neutralizeHostIdentityHint"),
+        chip: flags.neutralizeHostIdentity
+          ? t("maint.enabled")
+          : t("maint.disabled"),
+        effect: t("tolerance.newSessions"),
+        onToggle: () => toggle("neutralizeHostIdentity"),
       }),
     flags &&
       !state?.runtime_only &&
