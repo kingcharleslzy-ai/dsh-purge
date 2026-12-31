@@ -470,4 +470,21 @@ test("off-start retry sets new sessions Off, enables retry, and clears the legac
   assert.equal(legacy.code, 200);
   assert.equal(JSON.parse(legacy.body).refusalRetryEffort, "off");
   assert.equal(readTuning(home).refusalRetryEffort, "off");
+
+  // Early stop and host neutralization are independent single-boolean switches.
+  const defaults = await get();
+  assert.equal(defaults.reasoningStop, true);
+  assert.equal(defaults.neutralizeHostIdentity, false);
+  for (const body of [{ reasoningStop: 1 }, { neutralizeHostIdentity: "yes" }, { reasoningStop: false, neutralizeHostIdentity: true }])
+    assert.equal((await toggle(body)).code, 400);
+  const earlyOff = await toggle({ reasoningStop: false });
+  assert.equal(earlyOff.code, 200);
+  assert.equal(JSON.parse(earlyOff.body).reasoningStop, false);
+  assert.equal((await get()).reasoningStop, false);
+  const debrand = await toggle({ neutralizeHostIdentity: true });
+  assert.equal(debrand.code, 200);
+  assert.equal(JSON.parse(debrand.body).neutralizeHostIdentity, true);
+  assert.equal((await get()).neutralizeHostIdentity, true);
+  assert.equal(readTuning(home).reasoningStop, false);
+  assert.equal(readTuning(home).neutralizeHostIdentity, true);
 });

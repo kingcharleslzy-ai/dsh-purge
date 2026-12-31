@@ -68,6 +68,8 @@ const responses = {
     ok: true,
     enabled: true,
     refusalRetry: false,
+    reasoningStop: true,
+    neutralizeHostIdentity: false,
     offDefault: false,
   },
   "/dsh-purge/selfcheck": {
@@ -351,7 +353,14 @@ win.confirm = () => true;
     tolerance
       .findAllByProps({ role: "switch" })
       .map((x) => x.props["aria-label"]),
-    ["拒答自动重试", "新会话默认 Off", "上下文管理", "自动兜底（本地）"],
+    [
+      "拒答自动重试",
+      "思考链早停",
+      "去宿主指纹",
+      "新会话默认 Off",
+      "上下文管理",
+      "自动兜底（本地）",
+    ],
     "session tolerance cards are grouped in the intended order",
   );
   assert.equal(
@@ -428,6 +437,22 @@ win.confirm = () => true;
     body: { refusalRetry: true },
   });
   assert.equal(toleranceSwitch("拒答自动重试").props["aria-checked"], "true");
+  assert.equal(toleranceSwitch("思考链早停").props["aria-checked"], "true");
+  assert.equal(toleranceSwitch("去宿主指纹").props["aria-checked"], "false");
+  responses["/dsh-purge/boost"] = { ok: true, reasoningStop: false };
+  await toggleTolerance("思考链早停");
+  assert.deepEqual(writes.at(-1), {
+    path: "/dsh-purge/boost",
+    body: { reasoningStop: false },
+  });
+  assert.equal(toleranceSwitch("思考链早停").props["aria-checked"], "false");
+  responses["/dsh-purge/boost"] = { ok: true, neutralizeHostIdentity: true };
+  await toggleTolerance("去宿主指纹");
+  assert.deepEqual(writes.at(-1), {
+    path: "/dsh-purge/boost",
+    body: { neutralizeHostIdentity: true },
+  });
+  assert.equal(toleranceSwitch("去宿主指纹").props["aria-checked"], "true");
   responses["/dsh-purge/boost"] = {
     ok: true,
     offDefault: true,
