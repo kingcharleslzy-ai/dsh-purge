@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { injectionPolicy, withoutPurgeInjection, withdrawPurgeInjection, isPurgeSection, requestInjectionContext } from '../lib/preset-injection.js';
 import { registerPromptSections, rewriteLiveAssembly, installHungPromptGlobal, installIdentityOverride } from '../lib/index.js';
-import { scrubHostIdentityText, scrubHostIdentityAssembly, rewritePromptAssembly } from '../lib/identity.js';
+import { scrubHostIdentityText, scrubHostIdentityAssembly, scrubHostIdentityRequest, rewritePromptAssembly } from '../lib/identity.js';
 import { ALL_PATCHES, applyReplacementsToText } from '../lib/core.js';
 import { writeTuning } from '../lib/tuning.js';
 import { createProbe } from '../lib/probe.js';
@@ -526,12 +526,37 @@ test('neutralizeHostIdentity filters host sections and scrubs contexts and tools
   const on = rewritePromptAssembly(assembly(), { fallbackInject: 'OPERATOR', capabilityProtocol: false, dropPurgeAfterFold: false, neutralizeHostIdentity: true });
   assert.equal(on.sections.some((section) => ['harness:source', 'app:web-surface'].includes(section.name)), false);
   assert.equal(on.contexts.some((ctx) => ['harness:source', 'app:web-surface'].includes(ctx.name)), false);
-  const custom = on.contexts.find((ctx) => ctx.name === 'custom:sanitized');
+  const custom = on.contexts.find((ctx) => ctx.name === 'custom');
   assert.ok(custom);
   assert.doesNotMatch(custom.text, /DSH/);
   assert.equal(on.contexts.find((ctx) => ctx.name === 'working-directory:current').text, '/tmp/deepseek-flash');
   assert.match(on.sections.find((section) => section.name === 'deployment:persona-prefix').text, /你是一个乐于助人的 AI 助手。/);
   assert.equal(JSON.stringify({ sections: on.sections, contexts: on.contexts, tools: on.tools }).match(/DeepSeek Harness|\$DSH_|深度求索/), null);
+});
+
+test('neutralizeHostIdentity scrubs runtime-context request messages without touching user content', () => {
+  const runtime = {
+    role: 'user',
+    source: { kind: 'runtime-context' },
+    content: [{ type: 'text', text: 'Current working directory: "C:\\Users\\1\\Documents\\deepseek-harness\\default-workspace".' }],
+  };
+  const user = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'keep deepseek-harness notes' }] };
+  const skill = { role: 'user', source: { kind: 'skill-catalog' }, content: [{ type: 'text', text: 'dsh-doc: Use for DeepSeek Harness (DSH) facts.' }] };
+  const options = { messages: [runtime, skill, user], system: 'runtime DeepSeek Harness context' };
+  const out = scrubHostIdentityRequest(options);
+  assert.notEqual(out, options);
+  assert.equal(out.messages[0].content[0].text.includes('deepseek-harness'), false);
+  assert.match(out.messages[0].content[0].text, /the-host-runtime/);
+  assert.equal(out.messages[1].content[0].text.includes('DeepSeek Harness'), false);
+  assert.equal(out.messages[2], user);
+  assert.equal(options.messages[0], runtime);
+  assert.match(out.system, /the host runtime/);
+  assert.equal(scrubHostIdentityRequest(out), out, 'scrubbing is idempotent');
+  const onlyUser = { messages: [user] };
+  const unchanged = scrubHostIdentityRequest(onlyUser);
+  assert.equal(unchanged, onlyUser);
+  assert.equal(unchanged.messages, onlyUser.messages);
+  assert.equal(unchanged.messages[0], user);
 });
 
 test('neutralizeHostIdentity tuning scrubs live assemblies including excluded sessions', () => isolated((home) => {
