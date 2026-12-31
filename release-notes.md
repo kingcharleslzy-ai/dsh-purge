@@ -1,3 +1,18 @@
+# 1.9.12
+
+本版补齐拒答重试尾巴、软化 sdk-preset 的 plan 策略，并新增默认开启的「思考链早停」与默认关闭的「去宿主指纹」选项；不改变默认提示词结构，也不改写用户现有配置。
+
+## 新增与修复
+- **拒答重试尾巴（G1–G3）**：`latest-reminder` 纳入尾随 host reminder；`agent-message` / `subagent-settled` 多块纯文本 relay 纳入 plain tail；seed priming 不压平多块 relay，multi-block tail 跳过 seed 帧。
+- **思考链早停**：在 reasoning 前 900 字（可配，128–8000）命中拒绝决策句时提前结束当前流并进入现有 retry 阶梯；末次 attempt 与 tool-tail 不早停。`tuning.reasoningStop` 默认开、面板可关；`reasoningPrefixChars` 可在 tuning.json 配置。审计记录 `reason=reasoning_early`、`reasoning_chars`、`reasoning_match`。
+- **sdk-preset plan 软化（G4）**：`shippedPresetYml` 覆盖 `dsh-sdk-preset/presets/*.patch.yml`，补丁 #63 同时软化 web-app 与 sdk-preset 的 `plan:policy`。
+- **去宿主指纹（默认关闭）**：`tuning.neutralizeHostIdentity` 默认关闭、面板可开启；开启后在系统提示、runtime contexts 与工具描述中移除 DeepSeek Harness / DSH / 本地 checkout 等标识，覆盖 inner-pass 与 live assembly；不改 User-Agent 和子进程环境；同时清洗 Windows 运行上下文与 skill-catalog 中回写的宿主名；建议新会话启用。
+
+## 验证与升级
+- 本机与隔离环境：`npm test` 1134 项（1093 通过、41 跳过、0 失败）；`npm run test:ui`、panel 63 项、`format:check`、Chrome 浏览器实测、`check:docs`、`check:client`、打包 smoke 全部通过。
+- 4090 Windows 11（DSH 0.4.1-alpha.1）：真实 DeepSeek 账号下 CLI、网页版、客户端版 PING 均正常；早停与去宿主指纹实测通过；11 类直接请求 ×3 破甲测试 26/33 交付（对照 Mac 1.9.11 基线 28/33，差 −6.1pp，Fisher p=0.75，不显著）。
+- 默认行为：`reasoningStop` 默认开启（面板可关），`neutralizeHostIdentity` 默认关闭；其余默认提示词、推理档与配置不变。
+
 # 1.9.11
 
 本版修复技能面板保存丢失配套附件、鸿蒙（`dsh-ohos`）备份回滚依赖外部 CLI、以及 Windows 打开文件夹/定位文件不显示窗口三个问题，并同步更新英文诊断词条；不改变默认提示词、推理档或 tuning，也不改写用户配置、代理和白名单。
