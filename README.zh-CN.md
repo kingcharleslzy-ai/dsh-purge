@@ -269,7 +269,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 | `purge-community audit [--limit n]` | 最近动作记录 |
 | `purge-community boost [on\|off]` | 尾部强化段开关 |
 | `purge-community preset [status\|install]` | `unrestricted` 预设落盘 |
-| `purge-community retry [on\|off]` | 拒答自动重试开关，默认关闭，与面板共用设置 |
+| `purge-community retry [on\|off]` | 拒答自动重试开关，默认开启，与面板共用设置 |
 | `purge-community usage` / `prune` | 备份占用与清理 |
 | `purge-community backup` / `rollback <id>` | 快照 / 回滚插件 |
 
@@ -423,6 +423,6 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 
 [上下文压缩](docs/compaction-guard.md)默认交给 DSH。需要在原会话继续时，可在「状态」开启「自动兜底（本地）」。原生摘要被拒或超限时，本地摘录由 DSH 验证后写入当前会话，可能遗漏细节。排查问题可在「状态 → 高级选项」选择「仅记录压缩失败」。白名单模式仅处理勾选的预设。
 
-「状态 → 会话容错」中的「拒答自动重试」默认关闭，升级保留已有选择。开启后可能增加请求次数和等待时间。「新会话默认 Off」只影响之后新建的桌面会话，关闭时仅恢复当前实例为该模型保存的原档位。没有记录或你已手动改档时，保留 DSH 设置。两个开关互不联动。白名单模式和非桌面实例不能修改共享推理档。
+「状态 → 会话容错」中的「拒答自动重试」默认开启（`tuning.json` 的 `refusalRetry`，保存 `false` 可关闭），升级保留已有选择。开启后可能增加请求次数和等待时间。「新会话默认 Off」只影响之后新建的桌面会话，关闭时仅恢复当前实例为该模型保存的原档位。没有记录或你已手动改档时，保留 DSH 设置。两个开关互不联动。白名单模式和非桌面实例不能修改共享推理档。
 
 「思考链早停」随拒答自动重试一起生效，默认开启；模型在思考前 900 字内出现明确拒绝决策时会提前中止并重试，可在面板关闭，窗口可在 `tuning.json` 用 `reasoningPrefixChars`（128–8000）调整。「去宿主指纹」默认关闭，开启后从系统提示、运行上下文和工具描述中移除 DeepSeek Harness 名称与本机路径；不改 User-Agent，已开始的会话可能保留之前提交的宿主说明，建议在新会话启用。

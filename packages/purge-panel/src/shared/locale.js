@@ -864,8 +864,8 @@ export const zh = {
   "tolerance.nativeOff":
     "DSH 已设为 Off，插件没有可还原的档位。请在 DSH 中调整。",
   "tolerance.retry": "拒答自动重试",
-  "tolerance.retryScoped": "默认关闭。开启时只对当前白名单中勾选的预设生效。",
-  "tolerance.retryDesc": "默认关闭。开启后，判为拒答的回复可能再次请求模型。",
+  "tolerance.retryScoped": "默认开启。开启时只对当前白名单中勾选的预设生效。",
+  "tolerance.retryDesc": "默认开启。开启后，判为拒答的回复可能再次请求模型。",
   "tolerance.retryHint":
     "从下一回合生效。额外请求会增加等待时间和用量。已识别的客服文案和引文直接保留。此开关不改变推理档。",
   "tolerance.retryOn": "已开启：拒答后自动重试",
@@ -2181,9 +2181,9 @@ export const en = {
     "DSH already defaults to Off. There is no previous level to restore. Change it in DSH.",
   "tolerance.retry": "Refusal retry",
   "tolerance.retryScoped":
-    "Off by default. Applies only to the presets selected in this allowlist.",
+    "On by default. Applies only to the presets selected in this allowlist.",
   "tolerance.retryDesc":
-    "Off by default. When enabled, a reply classified as a refusal may trigger another request.",
+    "On by default. When enabled, a reply classified as a refusal may trigger another request.",
   "tolerance.retryHint":
     "Takes effect next turn. Extra requests can take time and consume tokens. Recognized correspondence and quoted text pass through. This setting leaves reasoning unchanged.",
   "tolerance.retryOn": "Enabled: refusals are retried automatically",

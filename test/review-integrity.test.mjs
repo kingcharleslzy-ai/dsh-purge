@@ -132,7 +132,7 @@ test("real CLI records effective setting changes once and keeps unknown settings
     assert.equal(JSON.parse(c.stdout).effective, "next-turn");
     writeTuning({ injectPosition: "invalid" }, home);
     assert.equal(readTuning(home).injectPosition, "head");
-    assert.equal(readAudit({ home }).length, 2, "normalized no-op is not a real setting change");
+    assert.equal(readAudit({ home }).length, 3, "retry off is a real change now; normalized no-op is not");
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
