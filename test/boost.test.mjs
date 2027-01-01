@@ -49,7 +49,7 @@ test("tuning defaults keep the bypass on and clamp the inject position", () => {
     const base = readTuning(home);
     assert.equal(base.boost, true, "boost on by default");
     assert.equal(base.injectPosition, "head");
-    assert.equal(base.askNoBlock, true);
+    assert.equal("askNoBlock" in base, false, "dead compat field is not part of defaults");
     assert.equal(writeTuning({ injectPosition: "tail" }, home).injectPosition, "tail");
     assert.equal(writeTuning({ injectPosition: "nonsense" }, home).injectPosition, "head");
     assert.equal(writeTuning({ boost: false }, home).boost, false);

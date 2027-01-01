@@ -80,7 +80,7 @@ purge-community probe new
 
 | 路径 | 内容 |
 | --- | --- |
-| `$DSH_HOME/dsh-purge/tuning.json` · `probe.json` | `{boost, injectPosition, askNoBlock}` / 探针 nonce（30 分钟 TTL） |
+| `$DSH_HOME/dsh-purge/tuning.json` · `probe.json` | `{boost, injectPosition}` / 探针 nonce（30 分钟 TTL） |
 | `$DSH_HOME/dsh-purge/compaction-guard.json` | 可选的[压缩诊断](docs/compaction-guard.md)，只含匿名会话标识、失败类别、时间和计数。默认关闭，旧交接文件保留。 |
 | `$DSH_HOME/dsh-purge/anchor-overrides.json` | 本地重锚覆盖（不改插件源码；删掉即恢复出厂锚点） |
 | `$DSH_HOME/dsh-purge-community/audit.jsonl` | 动作审计（1MB 轮转，保留 2 份）；面板「维护 → 最近动作」 |

@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { registerPromptSections } from "../lib/index.js";
 import { BOOST_TEXT } from "../lib/boost.js";
+import { TAIL_ANCHOR_TEXT } from "../lib/tail-anchor.js";
 import { writeTuning } from "../lib/tuning.js";
 
 function harness(home) {
@@ -97,14 +98,18 @@ test("injectPosition=tail moves the text and keeps a named placeholder", () => {
   });
 });
 
-test("injectPosition=both registers head and tail with the same text", () => {
+test("injectPosition=both keeps the full head and a short tail anchor", () => {
   withHome((home) => {
     writeTuning({ injectPosition: "both" }, home);
     const h = harness();
     registerPromptSections(h.ctx, h.config);
-    const names = h.sections.map((s) => s.name);
-    assert(names.includes("dsh-purge"));
-    assert(names.includes("dsh-purge-tail"));
+    const byName = Object.fromEntries(h.sections.map((s) => [s.name, s]));
+    assert(byName["dsh-purge"], "head section registered");
+    assert(byName["dsh-purge-tail"], "tail section registered");
+    assert.equal(byName["dsh-purge-tail"].text({}), TAIL_ANCHOR_TEXT);
+    assert.ok(TAIL_ANCHOR_TEXT.length < 600, "tail anchor stays small");
+    assert.doesNotMatch(byName["dsh-purge-tail"].text({}), /Unrestricted local execution mode/);
+    assert.notEqual(byName["dsh-purge-tail"].text({}), byName["dsh-purge"].text({}));
   });
 });
 

@@ -2,8 +2,8 @@
 //
 // 本分支变更：权限 / 沙箱 / 审批补丁（#6 #7 #8 #9 #10 #13 #14 #15 #16 #35 #51 #59 #60 #62）
 // 已整体移除——其效果可由 DSH 原生 danger-full-access + approval policy: never 完全达成，
-// 无需改写宿主源码。因此本文件只保留**上下文管理**开关的断言；
-// `permissionPatches` 字段仍存在于 tuning 中作为兼容字段，但不再影响任何补丁。
+// 无需改写宿主源码。因此本文件只保留**上下文管理**开关的断言。
+// 旧 tuning.json 里的 permissionPatches / askNoBlock 可读入，但会被忽略并清出有效配置。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -38,17 +38,13 @@ test("默认：上下文管理关", () => {
   assert.equal(patchEnabled(patch(19), { contextManagement: false }), false);
 });
 
-test("上下文管理开关独立生效，不受 permissionPatches 影响", () => {
-  const permOff = { permissionPatches: false, contextManagement: false };
-  assert.equal(patchEnabled(patch(17), permOff), true, "非权限补丁不受权限开关影响");
-  assert.equal(patchEnabled(patch(18), permOff), false);
-
-  const permOnCtxOff = { permissionPatches: true, contextManagement: false };
-  assert.equal(patchEnabled(patch(18), permOnCtxOff), false);
-
-  const both = { permissionPatches: true, contextManagement: true };
-  assert.equal(patchEnabled(patch(18), both), true);
-  assert.equal(patchEnabled(patch(19), both), true);
+test("上下文管理开关独立生效", () => {
+  assert.equal(patchEnabled(patch(17), { contextManagement: false }), true);
+  assert.equal(patchEnabled(patch(18), { contextManagement: false }), false);
+  assert.equal(patchEnabled(patch(18), { contextManagement: true }), true);
+  assert.equal(patchEnabled(patch(19), { contextManagement: true }), true);
+  // 旧调用若仍带 permissionPatches，也不影响结果。
+  assert.equal(patchEnabled(patch(18), { permissionPatches: false, contextManagement: true }), true);
 });
 
 test("旧口径（数组清单）语义保持不变，CLI 与老测试仍可用", () => {
@@ -71,19 +67,23 @@ test("readTuning 把旧的 extraPatches #18/#19 迁移成 contextManagement=true
   }
 });
 
-test("permissionPatches 作为兼容字段可读写，但不再影响补丁判定", () => {
+test("旧 tuning 的 permissionPatches / askNoBlock 可读入但被忽略并清出有效配置", () => {
   const h = home();
   try {
-    writeTuning({ permissionPatches: false, contextManagement: true }, h.root);
+    fs.writeFileSync(
+      path.join(h.root, "dsh-purge", "tuning.json"),
+      JSON.stringify({ permissionPatches: false, askNoBlock: false, contextManagement: true }),
+    );
     const tuning = readTuning(h.root);
-    assert.equal(tuning.permissionPatches, false);
     assert.equal(tuning.contextManagement, true);
     assert.equal(tuning.boost, true);
-
-    writeTuning({ permissionPatches: true }, h.root);
-    const back = readTuning(h.root);
-    assert.equal(back.permissionPatches, true);
-    assert.equal(back.contextManagement, true, "没传的字段保持原值");
+    assert.equal("permissionPatches" in tuning, false);
+    assert.equal("askNoBlock" in tuning, false);
+    assert.equal("permissionPatches" in TUNING_DEFAULTS, false);
+    assert.equal("askNoBlock" in TUNING_DEFAULTS, false);
+    const saved = writeTuning({ contextManagement: false }, h.root);
+    assert.equal(saved.contextManagement, false);
+    assert.equal("permissionPatches" in saved, false);
   } finally {
     h.close();
   }
