@@ -133,29 +133,34 @@ function Install-Signed([string]$Version,[string]$Channel,[string[]]$Hash,[strin
 }
 if ($Mode -eq 'candidate') {
     $pkg = (Resolve-Path -LiteralPath $Candidate).Path
-    $baseline = Join-Path $root 'baseline.tgz'
-    curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.17/dsh-purge-community-1.8.17.tgz
-    if ($LASTEXITCODE) { throw 'Historical plugin download failed' }
-    # Keep the legacy install and #657 upgrade origin. Follow the newest pinned
-    # stable desktop, never a moving network URL or a preview installer.
+    # Keep the #657 stable path intact. Test the newest pinned preview on its own runner.
+    $preview = $env:PURGE_TEST_DESKTOP_CHANNEL -eq 'develop'
+    if (!$preview) {
+        $baseline = Join-Path $root 'baseline.tgz'
+        curl.exe -fsSL --retry 2 --max-time 120 -o $baseline https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.8.17/dsh-purge-community-1.8.17.tgz
+        if ($LASTEXITCODE) { throw 'Historical plugin download failed' }
+    }
     $plan = node --input-type=module -e @'
 import {windowsRuntimes} from "./lib/windows-runtime-releases.mjs";
 import {versionIsNewer} from "./lib/update-state.js";
+const channel = process.env.PURGE_TEST_DESKTOP_CHANNEL ?? "stable";
+if (!["stable","develop"].includes(channel)) throw Error("Unexpected Desktop channel");
 const start = "0.3.0-rc.2";
-let latest = start;
+let latest = "";
 for (const [v, build] of windowsRuntimes) {
-  if (build.channel === "stable/" && versionIsNewer(v,latest)) latest = v;
+  if (build.channel === channel + "/" && versionIsNewer(v,latest)) latest = v;
 }
-if (latest === start) throw Error("No pinned Desktop upgrade target");
-const steps = {before:"0.2.2-rc.5", upgrade:start, after:latest};
+if (!latest || (channel === "stable" && !versionIsNewer(latest,start))) throw Error("No pinned Desktop target for " + channel);
+const steps = channel === "develop" ? {preview:latest} : {before:"0.2.2-rc.5", upgrade:start, after:latest};
 console.log(JSON.stringify(Object.entries(steps).map(([step,version])=>({step,version,...windowsRuntimes.get(version)}))));
-'@ | ConvertFrom-Json
-    if ($LASTEXITCODE -or $plan.Count -ne 3) { throw 'Missing official build information' }
+'@ | ConvertFrom-Json -NoEnumerate
+    $expectedSteps = if ($preview) { 1 } else { 3 }
+    if ($LASTEXITCODE -or $plan.Count -ne $expectedSteps) { throw 'Missing official build information' }
     $env:TEMP = $env:TMP = $env:RUNNER_TEMP
     foreach ($build in $plan) {
         $step = $build.step
         $release = $build.version
-        $flags = if ($step -eq 'before') { '' } else { '--updated ' }
+        $flags = if ($step -in 'before','preview') { '' } else { '--updated ' }
         $hashes = @($build.installer) + @($build.alternateInstallers | Where-Object { $_ } | ForEach-Object { $_.installer })
         Install-Signed $release $build.channel $hashes $flags
         node test/fixtures/windows-lifecycle.mjs $step $root $pkg $release

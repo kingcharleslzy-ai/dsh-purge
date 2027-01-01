@@ -752,8 +752,8 @@ var zh = {
   "tolerance.native": "\u7531 DSH \u7BA1\u7406",
   "tolerance.nativeOff": "DSH \u5DF2\u8BBE\u4E3A Off\uFF0C\u63D2\u4EF6\u6CA1\u6709\u53EF\u8FD8\u539F\u7684\u6863\u4F4D\u3002\u8BF7\u5728 DSH \u4E2D\u8C03\u6574\u3002",
   "tolerance.retry": "\u62D2\u7B54\u81EA\u52A8\u91CD\u8BD5",
-  "tolerance.retryScoped": "\u9ED8\u8BA4\u5173\u95ED\u3002\u5F00\u542F\u65F6\u53EA\u5BF9\u5F53\u524D\u767D\u540D\u5355\u4E2D\u52FE\u9009\u7684\u9884\u8BBE\u751F\u6548\u3002",
-  "tolerance.retryDesc": "\u9ED8\u8BA4\u5173\u95ED\u3002\u5F00\u542F\u540E\uFF0C\u5224\u4E3A\u62D2\u7B54\u7684\u56DE\u590D\u53EF\u80FD\u518D\u6B21\u8BF7\u6C42\u6A21\u578B\u3002",
+  "tolerance.retryScoped": "\u9ED8\u8BA4\u5F00\u542F\u3002\u5F00\u542F\u65F6\u53EA\u5BF9\u5F53\u524D\u767D\u540D\u5355\u4E2D\u52FE\u9009\u7684\u9884\u8BBE\u751F\u6548\u3002",
+  "tolerance.retryDesc": "\u9ED8\u8BA4\u5F00\u542F\u3002\u5F00\u542F\u540E\uFF0C\u5224\u4E3A\u62D2\u7B54\u7684\u56DE\u590D\u53EF\u80FD\u518D\u6B21\u8BF7\u6C42\u6A21\u578B\u3002",
   "tolerance.retryHint": "\u4ECE\u4E0B\u4E00\u56DE\u5408\u751F\u6548\u3002\u989D\u5916\u8BF7\u6C42\u4F1A\u589E\u52A0\u7B49\u5F85\u65F6\u95F4\u548C\u7528\u91CF\u3002\u5DF2\u8BC6\u522B\u7684\u5BA2\u670D\u6587\u6848\u548C\u5F15\u6587\u76F4\u63A5\u4FDD\u7559\u3002\u6B64\u5F00\u5173\u4E0D\u6539\u53D8\u63A8\u7406\u6863\u3002",
   "tolerance.retryOn": "\u5DF2\u5F00\u542F\uFF1A\u62D2\u7B54\u540E\u81EA\u52A8\u91CD\u8BD5",
   "tolerance.retryOff": "\u5DF2\u5173\u95ED\uFF1A\u62D2\u7B54\u540E\u4E0D\u518D\u81EA\u52A8\u91CD\u8BD5",
@@ -1809,8 +1809,8 @@ var en = {
   "tolerance.native": "Managed by DSH",
   "tolerance.nativeOff": "DSH already defaults to Off. There is no previous level to restore. Change it in DSH.",
   "tolerance.retry": "Refusal retry",
-  "tolerance.retryScoped": "Off by default. Applies only to the presets selected in this allowlist.",
-  "tolerance.retryDesc": "Off by default. When enabled, a reply classified as a refusal may trigger another request.",
+  "tolerance.retryScoped": "On by default. Applies only to the presets selected in this allowlist.",
+  "tolerance.retryDesc": "On by default. When enabled, a reply classified as a refusal may trigger another request.",
   "tolerance.retryHint": "Takes effect next turn. Extra requests can take time and consume tokens. Recognized correspondence and quoted text pass through. This setting leaves reasoning unchanged.",
   "tolerance.retryOn": "Enabled: refusals are retried automatically",
   "tolerance.retryOff": "Disabled: refusals are not retried",
@@ -15320,7 +15320,7 @@ function ScopeSummary({ state, active }) {
 function safeDiagnostics(state, versions) {
   const version = (v) => typeof v === "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:rc|alpha|beta)\.\d{1,5})?$/.test(v) ? v : "?";
   const known = (v, values) => values.includes(v) ? v : "?";
-  const panel = true ? "1.9.15" : "";
+  const panel = true ? "1.9.16" : "";
   const info = state?.ok === true ? state : {};
   const update = (versions ?? info.versions)?.available;
   const lines = [
@@ -19253,11 +19253,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.9.15") return null;
+  if (!backend || backend === "1.9.16") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.9.15" })
+    t("page.mismatch", { backend, panel: "1.9.16" })
   );
 }
 function PurgePage() {
@@ -19322,7 +19322,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.15")
+            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.16")
           ) : null
         )
       )
@@ -20810,7 +20810,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.9.15");
+    return h("span", null, "Purge \xB7 1.9.16");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime, namespace } = {}) {
