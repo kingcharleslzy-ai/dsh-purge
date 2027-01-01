@@ -262,13 +262,19 @@ export function LayoutNotice({ info }) {
       detail,
     );
   }
-  // 换包正常时只留一行确认，说明折进 details：它讲的是"入口不代表已重载"，
-  // 属于常驻解释，不该每次都占一行注意力。
+  // 助手的完成记录会跨重启保留。当前实例已从解包目录启动，旧的打开指引已失效。
+  const settled =
+    !failure && (phase === "complete" || phase === "already_unsealed");
   return h(
     "details",
     { className: "dshpp-layout-details" },
     h("summary", null, t("page.unpacked")),
-    h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail),
+    h(
+      "p",
+      { className: "dshpp-note" },
+      note,
+      settled ? null : [handoff, detail],
+    ),
   );
 }
 
