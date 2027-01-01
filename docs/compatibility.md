@@ -15,7 +15,7 @@
 
 | 宿主发行 | 状态 | 依据 / 备注 |
 | --- | --- | --- |
-| 0.4.1-alpha.1 | `compatible` | [#694](https://github.com/kingcharleslzy-ai/dsh-purge/issues/694) 的适配未包含在 1.9.9。macOS arm64、Windows x64 官方开发版隔离验证 7 条旧会话、重复应用及 66 个文件还原。按原选择区分创造与传统模式，智能体模式沿用 PTC 的选择。 |
+| 0.4.1-alpha.1 / 0.4.1-alpha.2 | `compatible` | alpha.2 适配见 [#729](https://github.com/kingcharleslzy-ai/dsh-purge/issues/729)，含在 1.9.15。alpha.1 见 [#694](https://github.com/kingcharleslzy-ai/dsh-purge/issues/694)，不含在 1.9.9。该版在 macOS arm64、Windows x64 官方开发版隔离验证 7 条旧会话、重复应用及 66 个文件还原。按原选择区分创造与传统模式，智能体模式沿用 PTC 的选择。 |
 | 0.4.0-rc.2 | `compatible` | 1.9.8 未含 [#681](https://github.com/kingcharleslzy-ai/dsh-purge/issues/681) 修复。macOS arm64、Windows x64 官方 stable 副本验签、拒绝篡改、迁移旧文件、重复应用及还原 67 个文件通过。预设隔离通过，未重启或调用模型。 |
 | 0.4.0-rc.1 | `compatible` | 1.9.1 未含 [#633](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633) 修复。两端 stable/develop 验签、拒绝篡改、重复应用、还原 67 个文件。Web 重载及预设隔离，[Windows](https://github.com/kingcharleslzy-ai/dsh-purge/pull/634) 验证空闲及会话中启停。[Mac arm64](https://github.com/kingcharleslzy-ai/dsh-purge/issues/633#issuecomment-8142210051)、[Windows x64](https://github.com/kingcharleslzy-ai/dsh-purge/pull/661) 实机重启后均从解包目录加载 1.9.4，61/61。Windows 重启前面板为 1.7.33。未测模型。 |
 | 0.4.0-alpha.1 | `compatible` | 1.8.24 起支持。官方 develop 渠道 macOS arm64 和 Windows x64 隔离副本验证签名原生文件、替换拒绝、52 项应用、重复应用无改写及 65 个文件还原。Web 验证设置重载及预设隔离。[验收范围 #596](https://github.com/kingcharleslzy-ai/dsh-purge/pull/596) |

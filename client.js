@@ -15320,7 +15320,7 @@ function ScopeSummary({ state, active }) {
 function safeDiagnostics(state, versions) {
   const version = (v) => typeof v === "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:rc|alpha|beta)\.\d{1,5})?$/.test(v) ? v : "?";
   const known = (v, values) => values.includes(v) ? v : "?";
-  const panel = true ? "1.9.14" : "";
+  const panel = true ? "1.9.15" : "";
   const info = state?.ok === true ? state : {};
   const update = (versions ?? info.versions)?.available;
   const lines = [
@@ -19230,11 +19230,17 @@ function LayoutNotice({ info }) {
       detail
     );
   }
+  const settled = !failure && (phase === "complete" || phase === "already_unsealed");
   return h(
     "details",
     { className: "dshpp-layout-details" },
     h("summary", null, t("page.unpacked")),
-    h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail)
+    h(
+      "p",
+      { className: "dshpp-note" },
+      note,
+      settled ? null : [handoff, detail]
+    )
   );
 }
 function VersionNotice({ info }) {
@@ -19247,11 +19253,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.9.14") return null;
+  if (!backend || backend === "1.9.15") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.9.14" })
+    t("page.mismatch", { backend, panel: "1.9.15" })
   );
 }
 function PurgePage() {
@@ -19316,7 +19322,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.14")
+            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.15")
           ) : null
         )
       )
@@ -20804,7 +20810,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.9.14");
+    return h("span", null, "Purge \xB7 1.9.15");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime, namespace } = {}) {
