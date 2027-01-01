@@ -163,8 +163,8 @@ test("two live instances keep tuning and pause markers local, even during dispos
   const ctxA = await boot(a.home);
   const ctxB = await boot(b.home);
   try {
-    writeTuning({ rewind: true }, runtimeHome(ctxA));
-    writeTuning({ rewind: false }, runtimeHome(ctxB));
+    writeTuning({ rewind: true, refusalRetry: false }, runtimeHome(ctxA));
+    writeTuning({ rewind: false, refusalRetry: false }, runtimeHome(ctxB));
     assert.equal((await route(ctxA, "boost")).rewind, true);
     assert.equal((await route(ctxB, "boost")).rewind, false);
     const ownerA=(await route(ctxA, "boost")).draft_namespace;
