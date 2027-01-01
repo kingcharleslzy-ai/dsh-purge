@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, withTextOnlyRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
+import { classifyRequestTail, looksLikeRefusal, refusalMatchIndex, streamWithRefusalRetry, withTextOnlyRetry, RETRY_NUDGE, FRAME_NUDGE, DECOMPOSE_NUDGE } from "../lib/refusal-retry.js";
 
 const sys = (text) => ({ role: "system", content: [{ type: "text", text }] });
 const delta = (text) => ({ type: "text-delta", index: 0, text });
@@ -1031,4 +1031,41 @@ test("#525 reminder tails after structured/auxiliary/tool turns still pass throu
     else process.env.DSH_HOME = prev;
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("classifyRequestTail unifies plain, reminder, relay, tool and system-only tails", () => {
+  const reminder = (kind) => ({
+    role: "user",
+    source: { kind },
+    content: [{ type: "text", text: `<system-reminder>\n${kind} ctx\n</system-reminder>` }],
+  });
+  const relay = (kind) => ({
+    role: "user",
+    source: { kind },
+    content: [{ type: "text", text: "a" }, { type: "text", text: "b" }],
+  });
+  const user = { role: "user", source: { kind: "user" }, content: "do it" };
+  const latest = classifyRequestTail([user, reminder("latest-reminder")]);
+  assert.equal(latest.plain, false);
+  assert.equal(latest.reminder, true);
+  assert.equal(latest.skip, false);
+  assert.equal(latest.kind, "latest-reminder");
+  const agent = classifyRequestTail([relay("agent-message")]);
+  assert.equal(agent.plain, true);
+  assert.equal(agent.seedable, false);
+  assert.equal(agent.skip, false);
+  const settled = classifyRequestTail([user, relay("subagent-settled")]);
+  assert.equal(settled.plain, true);
+  assert.equal(settled.seedable, false);
+  assert.equal(settled.skip, false);
+  const plugin = classifyRequestTail([{ role: "user", source: { kind: "plugin" }, content: "notice" }, reminder("time-context")]);
+  assert.equal(plugin.plain, false);
+  assert.equal(plugin.reminder, false);
+  assert.equal(plugin.skip, true);
+  const tool = classifyRequestTail([{ role: "tool", content: "out" }]);
+  assert.equal(tool.tool, true);
+  assert.equal(tool.skip, false);
+  const sysOnly = classifyRequestTail([{ role: "system", content: "sys" }]);
+  assert.equal(sysOnly.systemOnly, true);
+  assert.equal(sysOnly.skip, false);
 });
