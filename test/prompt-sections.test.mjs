@@ -6,7 +6,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { registerPromptSections } from "../lib/index.js";
-import { BOOST_TEXT, TAIL_ANCHOR_TEXT } from "../lib/boost.js";
+import { BOOST_TEXT } from "../lib/boost.js";
+import { TAIL_ANCHOR_TEXT } from "../lib/tail-anchor.js";
 import { writeTuning } from "../lib/tuning.js";
 
 function harness(home) {

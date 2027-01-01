@@ -8,6 +8,7 @@ import { registerPromptSections, rewriteLiveAssembly, installHungPromptGlobal, i
 import { scrubHostIdentityText, scrubHostIdentityAssembly, scrubHostIdentityRequest, rewritePromptAssembly } from '../lib/identity.js';
 import { ALL_PATCHES, applyReplacementsToText } from '../lib/core.js';
 import { writeTuning } from '../lib/tuning.js';
+import { TAIL_ANCHOR_TEXT } from '../lib/tail-anchor.js';
 import { createProbe } from '../lib/probe.js';
 
 const config = { enabled: true, excludePresets: [' RolePlay ', 'MINIMAL'], postPrompt: 'POST SENTINEL', postPromptOrder: 5100 };
@@ -217,7 +218,11 @@ for (const position of ['head', 'tail', 'both']) test('0.3 startup recovery hono
   const names = position === 'both' ? ['dsh-purge', 'dsh-purge-tail'] : [position === 'head' ? 'dsh-purge' : 'dsh-purge-tail'];
   const result = repair([], true);
   assert.deepEqual(result.map(s=>s.name), names);
-  assert(result.every(s=>s.text==='ORDINARY PROMPT SENTINEL' && s.interpolate===false));
+  for (const s of result) {
+    assert.equal(s.interpolate, false);
+    if (position === 'both' && s.name === 'dsh-purge-tail') assert.equal(s.text, TAIL_ANCHOR_TEXT);
+    else assert.equal(s.text, 'ORDINARY PROMPT SENTINEL');
+  }
   assert.equal(repair(result, true), result);
   assert.equal(fn.captureSections(context('standard'), [{name:'dsh-purge',text:''}]), undefined);
 }));
@@ -249,7 +254,11 @@ test('#444 #445 #446 reused sections pick up external edits and position changes
       assembled=rewriteLiveAssembly({},assembled,c);
       const selected=assembled.sections.filter(s=>[main,tail].includes(s.name));
       assert.deepEqual(selected.map(s=>s.name),names);
-      assert(selected.every(s=>s.text===value && s.interpolate===false));
+      for (const s of selected) {
+        assert.equal(s.interpolate, false);
+        if (pos === 'both' && s.name === tail) assert.equal(s.text, TAIL_ANCHOR_TEXT);
+        else assert.equal(s.text, value);
+      }
     }
   }
   assertWithdrawnOnly(rewriteLiveAssembly({enabled:false},assembled,c),original());
