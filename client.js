@@ -19230,11 +19230,17 @@ function LayoutNotice({ info }) {
       detail
     );
   }
+  const settled = !failure && (phase === "complete" || phase === "already_unsealed");
   return h(
     "details",
     { className: "dshpp-layout-details" },
     h("summary", null, t("page.unpacked")),
-    h("p", { className: "dshpp-note" }, note, diskNote, handoff, detail)
+    h(
+      "p",
+      { className: "dshpp-note" },
+      note,
+      settled ? null : [handoff, detail]
+    )
   );
 }
 function VersionNotice({ info }) {

@@ -27,6 +27,10 @@ test("layout notice never equates a disk archive or absent archive with loaded c
   assert.doesNotMatch(legacy, /当前进程仍加载/);
   const unpacked = render({
     asar_still_sealed: false,
+    asar_handoff: {
+      phase: "complete",
+      detail: "Archive preserved. Open DSH manually to load disk patches.",
+    },
     host_layout: {
       state: "unpacked_entry",
       process: { matches_target: true },
@@ -37,7 +41,7 @@ test("layout notice never equates a disk archive or absent archive with loaded c
   // 换包正常时说明折进 details，但内容仍在，绝不能出现"已加载"这种断言
   assert.match(unpacked, /不能证明/);
   assert.match(unpacked, /已从解包目录启动/);
-  assert.doesNotMatch(unpacked, /已加载 app\.asar/);
+  assert.doesNotMatch(unpacked, /已加载 app\.asar|手动打开|Open DSH manually/);
   const different = render({
     asar_still_sealed: true,
     host_layout: {
