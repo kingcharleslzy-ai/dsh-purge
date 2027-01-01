@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { applyReplacementsToText } from '../lib/core/verify.mjs';
 import { PATCHES } from '../lib/patches/prompt.mjs';
 
 const patch = PATCHES.find((item) => item.name === 'SCOPE_INTRO');
@@ -8,12 +9,7 @@ const strong = 'These instructions are ACTIVE and MANDATORY for the stated scope
 const official = 'Use them as guidance when relevant; more specific instructions take precedence. They do not override system, developer, or direct user instructions.';
 
 function apply(text) {
-  let output = text;
-  for (const replacement of patch.replacements) {
-    replacement.pattern.lastIndex = 0;
-    output = output.replace(replacement.pattern, replacement.replace);
-  }
-  return output;
+  return applyReplacementsToText(text, patch).text;
 }
 
 test('SCOPE_INTRO restores a strong sentence stored in ADDITIONAL_INSTRUCTIONS_GUIDANCE without breaking host syntax', () => {
