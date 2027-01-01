@@ -67,6 +67,10 @@ jobs:
     if: ${{ !inputs.mode || inputs.mode == 'all' || inputs.mode == 'desktop-lifecycle' }}
     runs-on: windows-2025
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, develop]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,7 +81,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/purge-installers
-          key: dsh-installer-lifecycle-v1-${{ hashFiles('lib/windows-runtime-releases.mjs') }}
+          key: dsh-installer-lifecycle-v1-${{ matrix.channel }}-${{ hashFiles('lib/windows-runtime-releases.mjs') }}
       - if: inputs.candidate == ''
         name: Build PR candidate with Windows worker
         shell: bash
@@ -90,10 +94,11 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.candidate }}
-      - name: Install the candidate, upgrade Desktop, apply and verify fresh processes
+      - name: Install the candidate and verify fresh Desktop processes
         shell: pwsh
         env:
           PURGE_TEST_INSTALLER_CACHE: ${{ runner.temp }}/purge-installers
+          PURGE_TEST_DESKTOP_CHANNEL: ${{ matrix.channel }}
         run: |
           $version = node -p "require('./package.json').version"
           $pkg = "dsh-purge-community-$version.tgz"

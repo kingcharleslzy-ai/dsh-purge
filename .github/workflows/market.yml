@@ -11,12 +11,15 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+env:
+  MARKET_URL: https://kingcharleslzy-ai.github.io/dsh-purge
 jobs:
   build:
     if: github.repository == 'kingcharleslzy-ai/dsh-purge' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      index_sha256: ${{ steps.index.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +31,23 @@ jobs:
       - run: node scripts/build-market.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: node market/validate.mjs market-dist/index.json
+      - name: Validate the market index and record its digest
+        id: index
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          index=market-dist/index.json
+          node market/validate.mjs "$index"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            version=$(git show "${RELEASE_SHA}:package.json" | jq -er .version)
+            jq -e --arg version "$version" '.plugins[] | select(.name == "dsh-purge-community") | .versions[0].version == $version' "$index" >/dev/null || {
+              echo "::error::Market index does not lead with release $version"
+              exit 1
+            }
+          fi
+          digest=$(sha256sum "$index")
+          echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Compare scheduled build with live market
         if: github.event_name == 'schedule'
         id: compare
@@ -36,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           for file in market-dist/*; do
-            url="https://kingcharleslzy-ai.github.io/dsh-purge/$(basename "$file")"
+            url="$MARKET_URL/$(basename "$file")"
             if ! curl -fsS --max-time 20 "$url" -o "$RUNNER_TEMP/live-file" || ! cmp -s "$file" "$RUNNER_TEMP/live-file"; then
               exit 0
             fi
@@ -76,3 +95,31 @@ jobs:
       - name: Deploy index
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify the public market index
+        timeout-minutes: 13
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.index_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]] || {
+            echo "::error::Missing or invalid market index digest"
+            exit 1
+          }
+          file="$RUNNER_TEMP/live-index.json"
+          # Read the same URL as DSH. Pages may cache the previous index for 600 seconds.
+          deadline=$((SECONDS + 660))
+          delay=2
+          while (( SECONDS < deadline )); do
+            if curl -fsS --max-time 15 "$MARKET_URL/index.json" -o "$file"; then
+              digest=$(sha256sum "$file")
+              if [[ "${digest%% *}" == "$EXPECTED_SHA256" ]]; then
+                jq -r '.plugins[] | select(.name == "dsh-purge-community") | .versions[0] | "Verified live index: \(.version) at \(.source.commit)"' "$file"
+                exit 0
+              fi
+              echo "Waiting for Pages to refresh index.json (received ${digest%% *})"
+            fi
+            sleep "$delay"
+            if (( delay < 32 )); then delay=$((delay * 2)); fi
+          done
+          echo "::error::Public index.json did not match the deployed SHA256 $EXPECTED_SHA256"
+          exit 1
