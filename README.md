@@ -12,7 +12,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.9.13** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
+当前版本 **1.9.14** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
 
 ## 重大更新 · Purge Community 正式支持 dsh-go
 
@@ -20,9 +20,9 @@
 
 [手机安装、升级与重启](#dsh-go) · [实测版本与限制](docs/compatibility.md#dsh-go)
 
-**1.9.13 精简 both 注入、清理废弃字段并统一重试尾判定**　`both` 注入不再重复整份提示词，改为头部全文 + 尾部短锚（`head`/`tail` 行为不变）；`askNoBlock`、`permissionPatches` 从默认配置与设置 API 退场（旧 tuning 仍可读取，字段被忽略并清出有效配置；`extraPatches` 保留）；refusal-retry 的尾判定收敛为单一 `classifyRequestTail()`，保留 `latest-reminder`、多块 `agent-message`/`subagent-settled` 及 #469 pass-through 语义。默认提示词、推理档与其余 tuning 不变。
+**1.9.14 修复 SCOPE_INTRO 误伤、加固面板访问与安装校验**　修复 `SCOPE_INTRO` 正则误替换 `agent-instructions` 导致新会话无法启动的问题；指令文件恢复只接受同文件逐字可回放备份，pnpm 宿主依赖按当前启动入口定位同一安装，保留个人预设并只修复可证明的范围；桌面与网页两个面板统一访问来源/所有者校验，配置私密写入、摘要隐藏密钥，`skillRead` 限制目录内，停止裸包自动安装，安装引导固定到正式版对应提交并强制校验摘要。默认提示词、推理档与 tuning 不变。
 
-[查看 1.9.13 发行说明](docs/releases/1.9.13.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
+[查看 1.9.14 发行说明](docs/releases/1.9.14.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
@@ -144,7 +144,7 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 下面命令适用于**已经安装 `dsh` 命令、且使用 `web` profile 的 CLI/Web 用户**，在 macOS/Linux 终端或 Windows PowerShell 中运行。桌面版用户优先用上面的界面；不要为了安装插件再用 `npx` 下载另一套宿主。
 
 ```sh
-dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.13/dsh-purge-community-1.9.13.tgz"
+dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.14/dsh-purge-community-1.9.14.tgz"
 ```
 
 `web` 必须与实际启动的 profile 一致；自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
@@ -281,7 +281,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 
 | 组件 | 值 |
 | --- | --- |
-| 插件 | `dsh-purge-community` 1.9.13 |
+| 插件 | `dsh-purge-community` 1.9.14 |
 | 已验证宿主 | DSH Desktop [0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
