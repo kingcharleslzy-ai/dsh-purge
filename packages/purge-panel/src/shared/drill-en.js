@@ -703,6 +703,11 @@ export const DRILL_EXACT = new Map([
     "Tool search dirs `binDirs` (blank = toolkit + PATH; one per line)",
   ],
   ["可选。例如：", "Optional, e.g.: "],
+  ["保存后清除", "Will be cleared on save"],
+  ["已设置，留空保留", "Already set. Leave blank to keep."],
+  ["取消清除", "Undo clear"],
+  ["保存时清除", "Clear on save"],
+  ["请到 Purge 维护页更新", "Update from the Purge maintenance page"],
   [
     "密钥与 VPS（留空＝不覆盖；进程环境变量优先）",
     "API Keys & VPS (blank = do not override; process env takes precedence)",
@@ -1043,7 +1048,7 @@ export const DRILL_EXACT = new Map([
   ],
   ["检查更新失败", "Update check failed"],
   ["检查更新", "Check Update"],
-  ["重新检查 npm 上的最新版本", "Recheck latest version on npm"],
+  ["重新检查正式发行版", "Recheck the latest release"],
   ["更新 RedTeam 模式", "Update Lab Mode"],
   ["当前版本", "Current Version"],
   ["最新版本", "Latest Version"],
@@ -1052,10 +1057,6 @@ export const DRILL_EXACT = new Map([
   ["包安装（", "Package install ("],
   ["安装位置", "Install Path"],
   ["现在不能更新：", "Cannot update now: "],
-  [
-    "更新过程：安装新版本 → 自动重启当前宿主（官方 exe / 社区版 / dsh web；当前页面会断开，约 5–10 秒后自动刷新）。重启前会检查有没有智能体在跑，有就拦住不动。",
-    "Update flow: install new version → restart host automatically (page disconnects and reloads in ~5–10s). Blocked if any agent is currently running.",
-  ],
   ["关闭", "Close"],
   ["开发态安装请用仓库流程升级", "Update development installs via Git"],
   ["先解决上面的阻塞项", "Resolve the blocking issues above first"],
@@ -1612,9 +1613,8 @@ const DRILL_PATTERNS = [
         .replace(/\n检查失败：/g, "\nCheck failed: "),
   ],
   [
-    /^发现新版本 ([^：]+)：点击查看并一键更新（会重启当前宿主）$/,
-    (_, v) =>
-      `New version ${v} available: click to inspect and update (restarts host)`,
+    /^发现新版本 ([^：]+)，点击查看详情$/,
+    (_, v) => `New version ${v} available. Click for details.`,
   ],
   [/^有新版本 v(.+)$/, (_, v) => `New v${v}`],
   [

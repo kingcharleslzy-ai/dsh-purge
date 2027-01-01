@@ -1,7 +1,7 @@
 # Run on Windows with both Windows PowerShell 5.1 and PowerShell 7.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$target = Join-Path $root 'scripts\install.ps1'
+$wrapper = Join-Path $root 'scripts\install.ps1'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('purge-wrapper-' + [guid]::NewGuid().ToString('N'))
 $fixtureHome = Join-Path $temporary ('space ' + [char]0x4e2d + [char]0x6587)
 $node = (Get-Command node -ErrorAction Stop).Source
@@ -12,12 +12,18 @@ $initialPath = $env:PATH
 $initialProtocol = [Net.ServicePointManager]::SecurityProtocol
 function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw $message } }
 $global:purgeFixtureDownloadFail = $false
-$global:purgeFixtureExitCode = 0
+$target = Join-Path $temporary 'install.ps1'
+$fixture = Join-Path $temporary 'fixture.mjs'
+function Set-FixtureBootstrap([int]$Code) {
+    $javascript = 'import fs from "node:fs";fs.writeFileSync(process.env.DSH_HOME+"/called.json",JSON.stringify({args:process.argv.slice(2),electron:process.env.ELECTRON_RUN_AS_NODE}));process.exit(' + $Code + ');'
+    [IO.File]::WriteAllText($fixture, $javascript)
+    $digest = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText($target, ([IO.File]::ReadAllText($wrapper) -replace '(?<=bootstrapSha256 = '')[0-9a-f]{64}', $digest))
+}
 function Invoke-WebRequest {
     param([switch]$UseBasicParsing, $TimeoutSec, $Uri, $OutFile)
     if ($global:purgeFixtureDownloadFail) { throw 'fixture download unavailable' }
-    $javascript = 'import fs from "node:fs";fs.writeFileSync(process.env.DSH_HOME+"/called.json",JSON.stringify({args:process.argv.slice(2),electron:process.env.ELECTRON_RUN_AS_NODE}));process.exit(' + $global:purgeFixtureExitCode + ');'
-    [IO.File]::WriteAllText($OutFile, $javascript)
+    [IO.File]::Copy($fixture, $OutFile)
 }
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $gui = Join-Path $temporary 'gui-fixture.exe'
@@ -46,6 +52,7 @@ class Fixture {
 & $compiler /nologo /target:winexe "/out:$gui" $source
 if ($LASTEXITCODE -ne 0) { throw 'GUI fixture build failed' }
 try {
+    Set-FixtureBootstrap 0
     $env:DSH_HOME = 'original-home'
     $env:ELECTRON_RUN_AS_NODE = 'original-electron'
     & $target -DshExe $node -DshHome $fixtureHome -Profile web -Version 1.6.8 -DryRun
@@ -63,7 +70,7 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $fixtureHome 'called.json')) 'GUI process returned before reading bootstrap'
     $guiCalled = Get-Content -LiteralPath (Join-Path $fixtureHome 'called.json') -Raw | ConvertFrom-Json
     Assert ($guiCalled.args -contains '--dry-run') 'GUI arguments lost'
-    $global:purgeFixtureExitCode = 17
+    Set-FixtureBootstrap 17
     $failed = $false
     try { & $target -DshExe $node -DshHome $fixtureHome } catch { $failed = $true }
     Assert $failed 'nonzero process exit was ignored'

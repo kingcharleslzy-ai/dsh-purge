@@ -122,7 +122,7 @@ test('authenticated controls retain original dispatch and resolve replacement se
     assert.equal((await f.call(path,{method:'PUT'})).status,405);
   }
   const before=readdirSync(f.home);
-  const redteam=await f.call('/redteam/api',{unreadable:false,body:{op:'platformEnvAdaptStatus'}});
+  const redteam=await f.call('/redteam/api',{unreadable:false,headers:{'content-type':'application/json'},body:{op:'platformEnvAdaptStatus'}});
   assert.equal(redteam.status,200);
   assert.equal(JSON.parse(redteam.body).ok,true);
   assert.ok(f.counters().businessReads>0);

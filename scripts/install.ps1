@@ -44,7 +44,12 @@ try {
     [void](New-Item -ItemType Directory -Path $temporary)
     $bootstrap = Join-Path $temporary 'bootstrap-install.mjs'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -UseBasicParsing -TimeoutSec 90 -Uri 'https://raw.githubusercontent.com/kingcharleslzy-ai/dsh-purge/master/scripts/bootstrap-install.mjs' -OutFile $bootstrap
+    $bootstrapRef = 'e6e142128210d70eca821bb5cda41ad8e4ae21d5'
+    $bootstrapSha256 = '14c5735b0c7d2ccd0f5e96531727a0e0285a96a9daccb7faf91887638c73784c'
+    Invoke-WebRequest -UseBasicParsing -TimeoutSec 90 -Uri "https://raw.githubusercontent.com/kingcharleslzy-ai/dsh-purge/$bootstrapRef/scripts/bootstrap-install.mjs" -OutFile $bootstrap
+    if ((Get-FileHash -LiteralPath $bootstrap -Algorithm SHA256).Hash -ne $bootstrapSha256) {
+        throw 'bootstrap-install.mjs SHA256 mismatch'
+    }
     $arguments = @($bootstrap)
     if ($Profile) { $arguments += "--profile=$Profile" }
     if ($Version) { $arguments += "--version=$Version" }
