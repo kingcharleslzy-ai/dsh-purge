@@ -12,7 +12,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.9.11** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
+当前版本 **1.9.12** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
 
 ## 重大更新 · Purge Community 正式支持 dsh-go
 
@@ -20,9 +20,9 @@
 
 [手机安装、升级与重启](#dsh-go) · [实测版本与限制](docs/compatibility.md#dsh-go)
 
-**1.9.11 修复技能保存丢附件、鸿蒙备份回滚与 Windows 打开文件夹无窗口**　修复技能面板保存现有技能时删除配套附件的问题，改为原子替换 `SKILL.md` 并保护重名与失败回滚；鸿蒙（`dsh-ohos`）备份回滚不再调用外部 CLI/解包程序，仅交换目标插件目录并按受管核心核对重启状态；修复 Windows 下打开文件夹、资源管理器定位或调用默认应用不显示窗口的问题，保留显式 `windowsHide: false` 与 Electron 原生行为。默认提示词、推理档与 tuning 未改。
+**1.9.12 补齐重试尾巴、思考链早停与可选去宿主指纹**　修复 `latest-reminder`、多块 `agent-message`/`subagent-settled` 的 retry 尾巴缺口，并软化 `dsh-sdk-preset` 的 plan 策略；思考链前 900 字命中拒绝决策句时可提前结束并入重试（`tuning.reasoningStop` 默认开、面板可关）；新增默认关闭的「去宿主指纹」开关，开启后从系统提示、运行上下文和工具描述移除 DeepSeek Harness / DSH 标识；同时修复 Windows 运行上下文写回宿主名的问题。
 
-[查看 1.9.11 发行说明](docs/releases/1.9.11.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
+[查看 1.9.12 发行说明](docs/releases/1.9.12.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 
 **原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
 
@@ -144,7 +144,7 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 下面命令适用于**已经安装 `dsh` 命令、且使用 `web` profile 的 CLI/Web 用户**，在 macOS/Linux 终端或 Windows PowerShell 中运行。桌面版用户优先用上面的界面；不要为了安装插件再用 `npx` 下载另一套宿主。
 
 ```sh
-dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.11/dsh-purge-community-1.9.11.tgz"
+dsh plugin --profile web add "https://github.com/kingcharleslzy-ai/dsh-purge/releases/download/v1.9.12/dsh-purge-community-1.9.12.tgz"
 ```
 
 `web` 必须与实际启动的 profile 一致；自定义数据目录需要沿用该实例的 `DSH_HOME`。命令使用本次发行的固定版本 URL；不是 `npm install -g`，也不是安装裸 npm 包名。本项目通过 GitHub 发行，**不要替换成 `add dsh-purge` 或 `add dsh-purge-community`**。官方 CLI 的安装不会额外运行我们安装器的 Release SHA256 比对及迁移快照；需要这些功能时选方式三。[官方 CLI 安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)
@@ -281,7 +281,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 
 | 组件 | 值 |
 | --- | --- |
-| 插件 | `dsh-purge-community` 1.9.11 |
+| 插件 | `dsh-purge-community` 1.9.12 |
 | 已验证宿主 | DSH Desktop [0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
@@ -402,7 +402,7 @@ npm run smoke            # 发行包冒烟
   </tr>
   <tr>
     <td align="center" width="120"><a href="https://github.com/xiaobaifly7"><img src="https://avatars.githubusercontent.com/u/196511160?s=112" width="56" height="56" alt="xiaobaifly7" /><br /><sub>xiaobaifly7</sub></a></td>
-    <td align="center" width="120"><a href="https://github.com/xiaoyuer0408"><img src="https://avatars.githubusercontent.com/u/86143925?s=112" width="56" height="56" alt="xiaoyuer0408" /><br /><sub>xiaoyuer0408</sub></a></td>
+
     <td align="center" width="120"><a href="https://github.com/xinspark"><img src="https://avatars.githubusercontent.com/u/109896752?s=112" width="56" height="56" alt="xinspark" /><br /><sub>xinspark</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/yan-vision"><img src="https://avatars.githubusercontent.com/u/188861323?s=112" width="56" height="56" alt="yan-vision" /><br /><sub>yan-vision</sub></a></td>
     <td align="center" width="120"><a href="https://github.com/YifanHere"><img src="https://avatars.githubusercontent.com/u/62582492?s=112" width="56" height="56" alt="YifanHere" /><br /><sub>YifanHere</sub></a></td>
@@ -427,3 +427,5 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 [上下文压缩](docs/compaction-guard.md)默认交给 DSH。需要在原会话继续时，可在「状态」开启「自动兜底（本地）」。原生摘要被拒或超限时，本地摘录由 DSH 验证后写入当前会话，可能遗漏细节。排查问题可在「状态 → 高级选项」选择「仅记录压缩失败」。白名单模式仅处理勾选的预设。
 
 「状态 → 会话容错」中的「拒答自动重试」默认关闭，升级保留已有选择。开启后可能增加请求次数和等待时间。「新会话默认 Off」只影响之后新建的桌面会话，关闭时仅恢复当前实例为该模型保存的原档位。没有记录或你已手动改档时，保留 DSH 设置。两个开关互不联动。白名单模式和非桌面实例不能修改共享推理档。
+
+「思考链早停」随拒答自动重试一起生效，默认开启；模型在思考前 900 字内出现明确拒绝决策时会提前中止并重试，可在面板关闭，窗口可在 `tuning.json` 用 `reasoningPrefixChars`（128–8000）调整。「去宿主指纹」默认关闭，开启后从系统提示、运行上下文和工具描述中移除 DeepSeek Harness 名称与本机路径；不改 User-Agent，已开始的会话可能保留之前提交的宿主说明，建议在新会话启用。
