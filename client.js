@@ -3317,6 +3317,11 @@ var DRILL_EXACT = /* @__PURE__ */ new Map([
     "Tool search dirs `binDirs` (blank = toolkit + PATH; one per line)"
   ],
   ["\u53EF\u9009\u3002\u4F8B\u5982\uFF1A", "Optional, e.g.: "],
+  ["\u4FDD\u5B58\u540E\u6E05\u9664", "Will be cleared on save"],
+  ["\u5DF2\u8BBE\u7F6E\uFF0C\u7559\u7A7A\u4FDD\u7559", "Already set. Leave blank to keep."],
+  ["\u53D6\u6D88\u6E05\u9664", "Undo clear"],
+  ["\u4FDD\u5B58\u65F6\u6E05\u9664", "Clear on save"],
+  ["\u8BF7\u5230 Purge \u7EF4\u62A4\u9875\u66F4\u65B0", "Update from the Purge maintenance page"],
   [
     "\u5BC6\u94A5\u4E0E VPS\uFF08\u7559\u7A7A\uFF1D\u4E0D\u8986\u76D6\uFF1B\u8FDB\u7A0B\u73AF\u5883\u53D8\u91CF\u4F18\u5148\uFF09",
     "API Keys & VPS (blank = do not override; process env takes precedence)"
@@ -3654,7 +3659,7 @@ var DRILL_EXACT = /* @__PURE__ */ new Map([
   ],
   ["\u68C0\u67E5\u66F4\u65B0\u5931\u8D25", "Update check failed"],
   ["\u68C0\u67E5\u66F4\u65B0", "Check Update"],
-  ["\u91CD\u65B0\u68C0\u67E5 npm \u4E0A\u7684\u6700\u65B0\u7248\u672C", "Recheck latest version on npm"],
+  ["\u91CD\u65B0\u68C0\u67E5\u6B63\u5F0F\u53D1\u884C\u7248", "Recheck the latest release"],
   ["\u66F4\u65B0 RedTeam \u6A21\u5F0F", "Update Lab Mode"],
   ["\u5F53\u524D\u7248\u672C", "Current Version"],
   ["\u6700\u65B0\u7248\u672C", "Latest Version"],
@@ -3663,10 +3668,6 @@ var DRILL_EXACT = /* @__PURE__ */ new Map([
   ["\u5305\u5B89\u88C5\uFF08", "Package install ("],
   ["\u5B89\u88C5\u4F4D\u7F6E", "Install Path"],
   ["\u73B0\u5728\u4E0D\u80FD\u66F4\u65B0\uFF1A", "Cannot update now: "],
-  [
-    "\u66F4\u65B0\u8FC7\u7A0B\uFF1A\u5B89\u88C5\u65B0\u7248\u672C \u2192 \u81EA\u52A8\u91CD\u542F\u5F53\u524D\u5BBF\u4E3B\uFF08\u5B98\u65B9 exe / \u793E\u533A\u7248 / dsh web\uFF1B\u5F53\u524D\u9875\u9762\u4F1A\u65AD\u5F00\uFF0C\u7EA6 5\u201310 \u79D2\u540E\u81EA\u52A8\u5237\u65B0\uFF09\u3002\u91CD\u542F\u524D\u4F1A\u68C0\u67E5\u6709\u6CA1\u6709\u667A\u80FD\u4F53\u5728\u8DD1\uFF0C\u6709\u5C31\u62E6\u4F4F\u4E0D\u52A8\u3002",
-    "Update flow: install new version \u2192 restart host automatically (page disconnects and reloads in ~5\u201310s). Blocked if any agent is currently running."
-  ],
   ["\u5173\u95ED", "Close"],
   ["\u5F00\u53D1\u6001\u5B89\u88C5\u8BF7\u7528\u4ED3\u5E93\u6D41\u7A0B\u5347\u7EA7", "Update development installs via Git"],
   ["\u5148\u89E3\u51B3\u4E0A\u9762\u7684\u963B\u585E\u9879", "Resolve the blocking issues above first"],
@@ -4166,8 +4167,8 @@ ${rest}`],
     ).replace(/\n安装方式：包安装/g, "\nInstall mode: Package install").replace(/\n检查失败：/g, "\nCheck failed: ")
   ],
   [
-    /^发现新版本 ([^：]+)：点击查看并一键更新（会重启当前宿主）$/,
-    (_, v) => `New version ${v} available: click to inspect and update (restarts host)`
+    /^发现新版本 ([^：]+)，点击查看详情$/,
+    (_, v) => `New version ${v} available. Click for details.`
   ],
   [/^有新版本 v(.+)$/, (_, v) => `New v${v}`],
   [
@@ -10088,6 +10089,7 @@ var __dshPurgeDrill = (() => {
         binDirs: String(draft.binDirsText || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
         tools: draft.tools,
         env: draft.env,
+        clearEnv: draft.clearEnv,
         notes: draft.notes,
         envAdaptConfigured: true,
         envAdaptSkip: false
@@ -10145,10 +10147,12 @@ var __dshPurgeDrill = (() => {
         tools: Object.assign({}, d.tools, { [id]: value })
       }) : d
     );
-    const setEnv = (key, value) => setDraft(
-      (d) => d ? Object.assign({}, d, {
-        env: Object.assign({}, d.env, { [key]: value })
-      }) : d
+    const setEnv = (key, value, clear = false) => setDraft(
+      (d) => d ? {
+        ...d,
+        env: { ...d.env, [key]: value },
+        clearEnv: { ...d.clearEnv, [key]: clear }
+      } : d
     );
     const runtime = data && data.runtime || {};
     const adapt = data && data.adapt || {};
@@ -10412,11 +10416,22 @@ var __dshPurgeDrill = (() => {
                       width: "100%",
                       marginTop: 4
                     },
-                    type: k === "FOFA_KEY" ? "password" : "text",
-                    placeholder: k === "REDTEAM_VPS_KEY" ? "\u7559\u7A7A\uFF1B\u9700\u8981\u65F6\u586B\u79C1\u94A5\u7EDD\u5BF9\u8DEF\u5F84" : k === "REDTEAM_VPS_HOST" ? "\u7559\u7A7A\uFF1B\u9700\u8981\u65F6\u586B user@host" : "\u7559\u7A7A\uFF1B\u6D4B\u7ED8\u65F6\u518D\u586B",
+                    type: k === "REDTEAM_VPS_HOST" ? "text" : "password",
+                    autoComplete: "off",
+                    placeholder: draft.clearEnv?.[k] ? "\u4FDD\u5B58\u540E\u6E05\u9664" : data?.envConfigured?.[k] ? "\u5DF2\u8BBE\u7F6E\uFF0C\u7559\u7A7A\u4FDD\u7559" : k === "REDTEAM_VPS_HOST" ? "user@host" : "\uFF08\u53EF\u9009\uFF09",
                     value: draft.env && draft.env[k] || "",
                     onChange: (e) => setEnv(k, e.target.value)
-                  })
+                  }),
+                  data?.envConfigured?.[k] ? h2(
+                    "button",
+                    {
+                      type: "button",
+                      className: "rt-btn",
+                      disabled: busy,
+                      onClick: () => setEnv(k, "", !draft.clearEnv?.[k])
+                    },
+                    draft.clearEnv?.[k] ? "\u53D6\u6D88\u6E05\u9664" : "\u4FDD\u5B58\u65F6\u6E05\u9664"
+                  ) : null
                 )
               )
             )
@@ -12228,24 +12243,7 @@ var __dshPurgeDrill = (() => {
     const [err, setErr] = import_react2.default.useState(null);
     const [busy, setBusy] = import_react2.default.useState(false);
     const [open, setOpen] = import_react2.default.useState(false);
-    const [msg, setMsg] = import_react2.default.useState(null);
-    const [countdown, setCountdown] = import_react2.default.useState(0);
-    const countdownRef = import_react2.default.useRef(null);
-    const clearCountdown = import_react2.default.useCallback(() => {
-      if (countdownRef.current) {
-        try {
-          clearInterval(countdownRef.current);
-        } catch {
-        }
-      }
-      countdownRef.current = null;
-    }, []);
-    import_react2.default.useEffect(() => () => clearCountdown(), [clearCountdown]);
-    const closeModal = import_react2.default.useCallback(() => {
-      clearCountdown();
-      setCountdown(0);
-      setOpen(false);
-    }, [clearCountdown]);
+    const closeModal = () => setOpen(false);
     const check = (silent) => {
       if (!silent) setBusy(true);
       api({ op: "updateCheck" }).then(
@@ -12281,41 +12279,6 @@ var __dshPurgeDrill = (() => {
     import_react2.default.useEffect(() => {
       check(true);
     }, []);
-    const apply2 = () => {
-      setBusy(true);
-      setMsg(null);
-      api({
-        op: "updateApply",
-        target: info && info.latest || void 0
-      }).then(
-        (r) => {
-          setBusy(false);
-          if (!r || r.ok === false) {
-            setMsg({ err: r && r.error || "\u66F4\u65B0\u5931\u8D25" });
-            return;
-          }
-          setMsg({
-            ok: "\u5DF2\u5B89\u88C5 " + (r.installed || "") + "\uFF0C\u6B63\u5728\u91CD\u542F\u5F53\u524D\u5BBF\u4E3B\u2026"
-          });
-          setCountdown(6);
-          clearCountdown();
-          countdownRef.current = setInterval(() => {
-            setCountdown((n) => {
-              if (n <= 1) {
-                clearCountdown();
-                window.location.reload();
-                return 0;
-              }
-              return n - 1;
-            });
-          }, 1e3);
-        },
-        (e) => {
-          setBusy(false);
-          setMsg({ err: String(e && e.message || e) });
-        }
-      );
-    };
     const current = info && info.current ? info.current : info && info.plugin ? info.plugin.version : null;
     const latest = info && info.latest ? info.latest : null;
     const hasNew = !!(info && info.updateAvailable);
@@ -12340,9 +12303,8 @@ var __dshPurgeDrill = (() => {
           disabled: busy,
           onClick: () => {
             setOpen(true);
-            setMsg(null);
           },
-          title: "\u53D1\u73B0\u65B0\u7248\u672C " + latest + "\uFF1A\u70B9\u51FB\u67E5\u770B\u5E76\u4E00\u952E\u66F4\u65B0\uFF08\u4F1A\u91CD\u542F\u5F53\u524D\u5BBF\u4E3B\uFF09"
+          title: "\u53D1\u73B0\u65B0\u7248\u672C " + latest + "\uFF0C\u70B9\u51FB\u67E5\u770B\u8BE6\u60C5"
         },
         busy ? "\u68C0\u67E5\u4E2D\u2026" : "\u6709\u65B0\u7248\u672C v" + latest
       ) : h2(
@@ -12351,7 +12313,7 @@ var __dshPurgeDrill = (() => {
           className: "rt-btn",
           disabled: busy,
           onClick: () => check(false),
-          title: "\u91CD\u65B0\u68C0\u67E5 npm \u4E0A\u7684\u6700\u65B0\u7248\u672C"
+          title: "\u91CD\u65B0\u68C0\u67E5\u6B63\u5F0F\u53D1\u884C\u7248"
         },
         busy ? "\u68C0\u67E5\u4E2D\u2026" : "\u68C0\u67E5\u66F4\u65B0"
       ),
@@ -12423,44 +12385,9 @@ var __dshPurgeDrill = (() => {
                 margin: "8px 0"
               }
             },
-            "\u66F4\u65B0\u8FC7\u7A0B\uFF1A\u5B89\u88C5\u65B0\u7248\u672C \u2192 \u81EA\u52A8\u91CD\u542F\u5F53\u524D\u5BBF\u4E3B\uFF08\u5B98\u65B9 exe / \u793E\u533A\u7248 / dsh web\uFF1B\u5F53\u524D\u9875\u9762\u4F1A\u65AD\u5F00\uFF0C\u7EA6 5\u201310 \u79D2\u540E\u81EA\u52A8\u5237\u65B0\uFF09\u3002\u91CD\u542F\u524D\u4F1A\u68C0\u67E5\u6709\u6CA1\u6709\u667A\u80FD\u4F53\u5728\u8DD1\uFF0C\u6709\u5C31\u62E6\u4F4F\u4E0D\u52A8\u3002"
+            "\u8BF7\u5230 Purge \u7EF4\u62A4\u9875\u66F4\u65B0"
           ),
-          msg ? h2(
-            "div",
-            { className: msg.err ? "rt-err" : "rt-foot" },
-            msg.err || msg.ok
-          ) : null,
-          countdown > 0 ? h2(
-            "div",
-            { className: "rt-foot" },
-            "\u5BBF\u4E3B\u6B63\u5728\u91CD\u542F\uFF0C" + countdown + " \u79D2\u540E\u81EA\u52A8\u5237\u65B0\u9875\u9762\u2026"
-          ) : null,
-          h2(
-            "div",
-            {
-              style: {
-                display: "flex",
-                gap: 8,
-                justifyContent: "flex-end",
-                marginTop: 10
-              }
-            },
-            h2(
-              "button",
-              { className: "rt-btn", onClick: closeModal },
-              "\u5173\u95ED"
-            ),
-            h2(
-              "button",
-              {
-                className: "rt-btn rt-btn-primary",
-                disabled: busy || blockers.length > 0 || mode === "dev",
-                title: mode === "dev" ? "\u5F00\u53D1\u6001\u5B89\u88C5\u8BF7\u7528\u4ED3\u5E93\u6D41\u7A0B\u5347\u7EA7" : blockers.length ? "\u5148\u89E3\u51B3\u4E0A\u9762\u7684\u963B\u585E\u9879" : "\u5B89\u88C5\u5E76\u91CD\u542F",
-                onClick: apply2
-              },
-              busy ? "\u66F4\u65B0\u4E2D\u2026" : "\u4E00\u952E\u66F4\u65B0\u5E76\u91CD\u542F"
-            )
-          )
+          h2("button", { className: "rt-btn", onClick: closeModal }, "\u5173\u95ED")
         )
       ) : null
     );
@@ -15393,7 +15320,7 @@ function ScopeSummary({ state, active }) {
 function safeDiagnostics(state, versions) {
   const version = (v) => typeof v === "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:rc|alpha|beta)\.\d{1,5})?$/.test(v) ? v : "?";
   const known = (v, values) => values.includes(v) ? v : "?";
-  const panel = true ? "1.9.13" : "";
+  const panel = true ? "1.9.14" : "";
   const info = state?.ok === true ? state : {};
   const update = (versions ?? info.versions)?.available;
   const lines = [
@@ -19320,11 +19247,11 @@ function VersionNotice({ info }) {
     );
   }
   const backend = info?.plugin_version;
-  if (!backend || backend === "1.9.13") return null;
+  if (!backend || backend === "1.9.14") return null;
   return h(
     "p",
     { className: "dshpp-warn", role: "status" },
-    t("page.mismatch", { backend, panel: "1.9.13" })
+    t("page.mismatch", { backend, panel: "1.9.14" })
   );
 }
 function PurgePage() {
@@ -19389,7 +19316,7 @@ function PurgePage() {
           true ? h(
             "span",
             { className: "dshpp-page-ver" },
-            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.13")
+            t("page.community") + (tab === "status" && info?.plugin_version ? "" : "1.9.14")
           ) : null
         )
       )
@@ -20877,7 +20804,7 @@ function NoticePage() {
 }
 function DetailSettings({ view } = {}) {
   if (view === "summary")
-    return h("span", null, "Purge \xB7 1.9.13");
+    return h("span", null, "Purge \xB7 1.9.14");
   return h("div", { className: "dshpp-detail-settings" }, h(NoticePage));
 }
 function PanelOverlays({ runtime, namespace } = {}) {
