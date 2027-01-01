@@ -128,8 +128,9 @@ test("downloaded Linux wrapper waits for bootstrap and cleans temporary files on
   const f = fixture(t), bin = path.join(f.tmp, "bin"), standalone = path.join(f.tmp, "standalone");
   fs.mkdirSync(bin); fs.mkdirSync(standalone);
   const script = path.join(standalone, "install.sh"), source = path.join(f.tmp, "stub.mjs"), record = path.join(f.tmp, "record.json");
-  fs.copyFileSync(path.resolve("scripts/install.sh"), script);
   fs.writeFileSync(source, `import fs from 'node:fs'; await new Promise(r=>setTimeout(r,50)); fs.writeFileSync(process.env.PURGE_TEST_RECORD,JSON.stringify({entry:process.argv[1],args:process.argv.slice(2)}));process.exitCode=Number(process.env.PURGE_TEST_EXIT||0);`);
+  const fixtureDigest = createHash("sha256").update(fs.readFileSync(source)).digest("hex");
+  fs.writeFileSync(script, fs.readFileSync("scripts/install.sh", "utf8").replace(/BOOTSTRAP_SHA256="[a-f0-9]{64}"/, 'BOOTSTRAP_SHA256="' + fixtureDigest + '"'));
   fs.writeFileSync(path.join(bin, "curl"), '#!/bin/sh\nif [ "${PURGE_TEST_CURL_EXIT:-0}" != 0 ]; then exit "$PURGE_TEST_CURL_EXIT"; fi\nwhile [ "$#" -gt 0 ]; do\n  if [ "$1" = -o ]; then shift; dest=$1; fi\n  shift\ndone\ncp "$PURGE_TEST_BOOTSTRAP" "$dest"\n', { mode: 0o755 });
   const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, DSH_APP: "", DSH_NODE: process.execPath, PURGE_DSH_CLI: f.cli, PURGE_VERSION: "", TMPDIR: f.tmp, PURGE_TEST_RECORD: record, PURGE_TEST_BOOTSTRAP: source };
   await exec("/bin/sh", [script, "--dry-run"], { env });
