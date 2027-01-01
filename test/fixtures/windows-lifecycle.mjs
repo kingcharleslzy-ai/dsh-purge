@@ -34,19 +34,26 @@ const env = {ELECTRON_RUN_AS_NODE:"1", CI:"1", DSH_HOME:home, DSH_PROFILE:"deskt
   DSH_PRODUCT_ANALYTICS_OTLP_URL:"http://127.0.0.1:1", DSH_DESKTOP_INSTALL:path.join(root,"moved"),
   HOME:home, USERPROFILE:home, LOCALAPPDATA:path.join(home,"local"), APPDATA:path.join(home,"roam"), XDG_CONFIG_HOME:home};
 for (const key of ["PATH","SystemRoot","ComSpec","PATHEXT","WINDIR","TEMP","TMP"]) env[key]=process.env[key];
-assert.equal(digest(base),"5091178809d4e0527ef0caeaa06b263265d87c92491607dc3f9e9e65ca2c7709");
+const preview = stage === "preview" || stage === "install-preview";
+if (!preview)
+  assert.equal(digest(base),"5091178809d4e0527ef0caeaa06b263265d87c92491607dc3f9e9e65ca2c7709");
 const protectedFiles = [prompt, skill, other, config];
 const preserved = () => protectedFiles.map(digest);
 const ai = layout => path.join(resources,layout,"dsh/node_modules/@deepseek-ai");
 const library = file => import(pathToFileURL(path.join(pkg, "lib", file)));
-if (stage === "install") {
+async function install() {
   assert(process.versions.electron);
   assert.equal(path.relative(process.execPath, exe), "");
   assert.equal(path.relative(process.env.DSH_HOME,home), "");
   const {Maintenance} = await library("community.js");
-  const {installForkRelease} = await library("update.js");
   const options = {home, profile, aiBase:ai("app.asar"), root:installed};
   const manager = new Maintenance(options);
+  if (preview) {
+    await manager.install(candidate, {version});
+    assert.deepEqual(json(meta).dsh.profile.bundles,[...bundles,name]);
+    return;
+  }
+  const {installForkRelease} = await library("update.js");
   await manager.install(base);
   const installedVersion = () => json(path.join(installed,"package.json")).version;
   assert.equal(installedVersion(),"1.8.17");
@@ -80,9 +87,12 @@ if (stage === "install") {
   assert.equal(installedVersion(),version);
   assert.deepEqual(json(meta).dsh.profile.bundles,[...bundles,name]);
   console.log("Verified CLI install, interrupted upgrade recovery, rollback and re-upgrade",version);
+}
+if (stage === "install" || stage === "install-preview") {
+  await install();
 } else {
-  assert(["before","upgrade","after"].includes(stage));
-  const initial = stage === "before", final = stage === "after";
+  assert(["before","upgrade","after","preview"].includes(stage));
+  const initial = stage === "before" || preview, final = stage === "after" || preview;
   const desktop = process.argv[5];
   assert(desktop);
   env.DSH_CLIENT_VERSION = desktop;
@@ -98,7 +108,7 @@ if (stage === "install") {
     write(skill,"Local skill\n");
     write(other,{enabled:true});
     write(path.join(root,"expected.json"),preserved());
-    execFileSync(exe,["--expose-internals",fileURLToPath(import.meta.url),"install",root,candidate],{
+    execFileSync(exe,["--expose-internals",fileURLToPath(import.meta.url),preview ? "install-preview" : "install",root,candidate],{
       env:{...env,DSH_BASE:ai("app.asar")}, cwd:root, stdio:"inherit",timeout:360000, windowsHide:true,
     });
   }
