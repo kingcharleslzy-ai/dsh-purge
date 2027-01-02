@@ -19,6 +19,95 @@ export function ruleLabel(r) {
   return r.id;
 }
 
+function WorkspaceBudget({ budget, files, busy, save }) {
+  const t = useT();
+  const [id, select] = useState("");
+  const { presets, choices, instance } = budget;
+  const row =
+    presets.find((p) => p.id === id) ||
+    presets.find((p) => p.isDefault) ||
+    presets[0];
+  if (!row) return null;
+  const total = files.reduce((sum, file) => sum + (file.size || 0), 0);
+  const size = (bytes) =>
+    Number.isInteger(bytes / 1024) ? bytes / 1024 + " KiB" : bytes + " B";
+  const warning =
+    row.effective !== (row.selected || row.native)
+      ? "budget.inactive"
+      : total >= row.effective
+        ? "budget.over"
+        : total >= row.effective * 0.95
+          ? "budget.near"
+          : "";
+  return h(
+    "div",
+    { className: "dshpp-block" },
+    h(
+      "div",
+      { className: "dshpp-block-head" },
+      h("h4", null, t("budget.title")),
+    ),
+    h(
+      "div",
+      { className: "dshpp-policy-row", style: { flexWrap: "wrap" } },
+      h(
+        "select",
+        {
+          className: "dshpp-field",
+          "aria-label": t("budget.preset"),
+          style: { flex: "1 1 9rem", minWidth: 0 },
+          disabled: busy,
+          value: row.id,
+          onChange: (e) => select(e.target.value),
+        },
+        presets.map((p) =>
+          h(
+            "option",
+            { key: p.id, value: p.id },
+            p.name === p.id ? p.id : p.name + " (" + p.id + ")",
+          ),
+        ),
+      ),
+      h(
+        "select",
+        {
+          className: "dshpp-field",
+          "aria-label": t("budget.title"),
+          style: { flex: "1 1 10rem", minWidth: 0 },
+          disabled: busy,
+          value: row.selected,
+          onChange: (e) =>
+            save("set-budget", {
+              instance,
+              id: row.id,
+              native: row.native,
+              previous: row.selected,
+              bytes: Number(e.target.value),
+            }),
+        },
+        h(
+          "option",
+          { value: 0 },
+          t("budget.inherit", { size: size(row.native) }),
+        ),
+        choices.map((n) => h("option", { key: n, value: n }, size(n))),
+      ),
+    ),
+    h(
+      "p",
+      { className: "dshpp-block-hint" },
+      t("budget.usage", {
+        bytes: total.toLocaleString(),
+        limit: size(row.effective),
+      }),
+    ),
+    warning
+      ? h("p", { role: "status", className: "dshpp-notice is-bad" }, t(warning))
+      : null,
+    h("p", { className: "dshpp-block-hint" }, t("budget.hint")),
+  );
+}
+
 export function RulesSection({ namespace } = {}) {
   const t = useT();
   const cwd = useCurrentCwd(namespace);
@@ -76,6 +165,7 @@ export function RulesSection({ namespace } = {}) {
 
   const doPost = useCallback(
     (action, payload, after) => {
+      const ticket = statusTicket.current;
       setBusy(true);
       setNotice({ kind: "idle", text: "" });
       rulesApi(action, payload)
@@ -84,7 +174,7 @@ export function RulesSection({ namespace } = {}) {
             setNotice({ kind: "ok", text: t("ok.done") });
             if (action === "save" || action === "activate")
               warnNeedPrompt(d, t);
-            loadStatus();
+            if (ticket === statusTicket.current) loadStatus();
             if (after) after();
           } else {
             warnNeedPrompt(d, t);
@@ -100,7 +190,11 @@ export function RulesSection({ namespace } = {}) {
             text: t("err.action", { error: e.message }),
           }),
         )
-        .finally(() => setBusy(false));
+        .finally(() => {
+          if (action === "set-budget" && ticket === statusTicket.current)
+            loadStatus();
+          setBusy(false);
+        });
     },
     [loadStatus, t],
   );
@@ -290,6 +384,15 @@ export function RulesSection({ namespace } = {}) {
       ),
       h("p", { className: "dshpp-block-hint" }, t("policy.hint")),
     ),
+    st?.budget?.presets?.length
+      ? h(WorkspaceBudget, {
+          key: st.budget.instance,
+          budget: st.budget,
+          files: cwdCandidates,
+          busy,
+          save: doPost,
+        })
+      : null,
     h(
       "div",
       { className: "dshpp-block" },

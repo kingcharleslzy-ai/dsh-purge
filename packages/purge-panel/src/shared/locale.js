@@ -459,6 +459,15 @@ const panelZh = {
   "scope.internalCount": "内部子预设 {n}",
   "scope.internal": "内部兼容",
   "page.readRules": "重新读取规则",
+  "budget.title": "DSH 原生规则容量",
+  "budget.preset": "选择要调整的预设",
+  "budget.inherit": "跟随预设（{size}）",
+  "budget.usage": "工作区候选文件共 {bytes} 字节，当前每组上限 {limit}。",
+  "budget.near": "接近上限。文件名和说明文字也占容量，部分规则可能被截断。",
+  "budget.over": "已达上限。DSH 可能截断或省略部分项目规则。",
+  "budget.inactive": "所选容量尚未生效，请刷新或改回跟随预设。",
+  "budget.hint":
+    "只调整本实例所选预设。全局规则和项目规则各用一份预算。增大容量会占用更多上下文，不改变下方勾选文件的兜底限制。",
   "page.rulesInfo":
     "这里管理 $DSH_HOME/rules 中的个人规则。Purge 的内置默认内容可在「提示词」页查看，不占用个人规则。",
   "page.selectScope": "要按 Agent 选择生效范围，请前往「预设」页。",
@@ -1731,6 +1740,19 @@ const panelEn = {
   "scope.internalCount": "Internal presets {n}",
   "scope.internal": "Internal",
   "page.readRules": "Reload rules",
+  "budget.title": "DSH instruction budget",
+  "budget.preset": "Preset to configure",
+  "budget.inherit": "Use preset ({size})",
+  "budget.usage":
+    "Workspace candidates total {bytes} bytes. Current limit per group is {limit}.",
+  "budget.near":
+    "Close to the limit. Headings also count, so some instructions may be truncated.",
+  "budget.over":
+    "Limit reached. DSH may truncate or omit project instructions.",
+  "budget.inactive":
+    "Selected limit is inactive. Refresh or use the preset value.",
+  "budget.hint":
+    "Only this preset in this profile changes. Global and project instructions each get this budget. Larger budgets use more context. The fallback limit for checked files stays unchanged.",
   "page.rulesInfo":
     "Manage personal rules in $DSH_HOME/rules here. Purge defaults are on the Prompts tab and do not take up personal rule entries.",
   "page.selectScope": "Choose the active Agent presets on the Presets tab.",
