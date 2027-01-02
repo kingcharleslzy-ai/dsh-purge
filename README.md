@@ -214,10 +214,14 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 
 ## 常用命令
 
+**查看社区版状态用 `purge-community status`，旧版入口用 `dsh-purge --status`。** 两者的参数和输出不同。按 [DSH 命令规则](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)，`dsh purge` 等同于 `dsh --profile purge`。提示 `profile "purge" does not exist` 只说明没有这个配置，无需新建配置或重装插件。
+
+这些命令通常只在安装插件的配置中可用。找不到命令时，按[命令定位说明](docs/INSTALLATION.md#cli-rollback)用该实例的运行时执行 `bin/community.js status`。先核对 `DSH_HOME` 和 `DSH_PROFILE`，不要全局安装。使用 dsh-go 时，先分清手机本机和 SSH 远端，在运行目标 DSH 的一端操作。没有终端时，直接打开 [Purge 面板](#dsh-go)查看「状态」。
+
 | 命令 | 作用 |
 | --- | --- |
 | `purge-community selfcheck [--json]` | 逐层状态与证据；不适用项单独标注 |
-| `purge-community status` | 宿主路径与计数 |
+| `purge-community status` | 宿主识别、兼容情况和备份列表 |
 | `purge-community host-status` | 只读查看安装布局与当前入口（不换包、不重启） |
 | `purge-community diagnose` | 锚点漂移诊断，给出文件、行号与候选落点 |
 | `purge-community reanchor …` | 把确认过的新锚点钉成本地覆盖，可撤销 |
@@ -238,7 +242,7 @@ macOS 用 ⌘Q 退出，Windows 从系统托盘退出。dsh-go 请按下方说�
 | 组件 | 值 |
 | --- | --- |
 | 插件 | `dsh-purge-community` 1.9.18 |
-| 已验证宿主 | DSH Desktop [0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
+| 已验证宿主 | DSH Desktop [0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](docs/compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / 0.2.1-rc.2 / 0.2.1-rc.3 / 0.2.1-rc.5 |
 | 0.2.2-rc.2 | 历史 macOS 版本补丁回归零漂移；Windows 仅验证预设卡片与启动诊断，未复测补丁。 |
 | Android | [dsh-go 2.3.3](#dsh-go) · 本机 DSH 0.3.0-rc.2 和 SSH 连接远端 DSH Web 0.3.0-rc.5 |
 | 其它宿主 | 允许安装，自检会标「未验证」；先看 `diagnose` |

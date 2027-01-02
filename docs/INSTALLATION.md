@@ -175,7 +175,11 @@ Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'dsh-purge' imported from <pro
 
 回滚恢复快照中的已有插件版本，不等于卸载。首次安装前的空快照没有可恢复的 Purge 包，CLI 会明确报错；不能把它写成“可一键回到未安装状态”。已有版本的升级/迁移快照才用于恢复旧版。
 
-有面板时优先选择「Purge → 状态 → 本机备份」中的备份，确认记录对应本次安装。面板不可用时，使用下列方式运行当前 profile 安装的 CLI。`purge-community` 是 profile 内的 bin，不保证在全局 PATH；**不要 `npm install -g` 来补命令**。
+有面板时优先选择「Purge → 状态 → 本机备份」中的备份，确认记录对应本次安装。面板不可用时，使用下列方式运行当前 profile 安装的 CLI。`purge-community` 是 profile 内的 bin，不保证在全局 PATH。**不要 `npm install -g` 来补命令**。
+
+查看社区版状态用 `purge-community status`（`bin/community.js status`），旧版入口用 `dsh-purge --status`（`bin/dsh-purge.js --status`）。`dsh purge` 会让 DSH 启动名为 `purge` 的配置，不会调用插件。出现 `profile "purge" does not exist` 时无需创建配置。
+
+多实例或 dsh-go 用户请先确认主机、数据目录和配置名。手机本机引擎与 SSH 远端各有自己的运行时和目录，不要套用下方示例中的默认路径。如果设置了 `PURGE_PROFILE_DIR`，它会优先于 `DSH_PROFILE`，请先确认两者指向同一配置。入口不确定时先用目标实例的面板查看状态，不要猜测其他安装的位置。
 
 CLI/Web（macOS、Linux；已有 Node ≥18 和该实例的 `dsh` 命令；红队工具另需 ≥22.5）：
 

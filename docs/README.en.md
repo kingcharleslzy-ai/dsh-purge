@@ -23,11 +23,15 @@ Current version 1.9.18 · supports **DSH Desktop 0.4.1-alpha.2 / 0.4.1-alpha.1 /
 
 [HTTP panel authentication and compatibility](http-owner-admission.md)
 
+**Supported hosts**　Official DSH Desktop, DSH Web and the DSH engine in dsh-go. Phone and computer settings are separate. Check the client and DSH versions separately. Other engines, TUI and headless mode are outside this scope.
+
 </div>
+<!-- zh-sync: f24f29250dee3e3c e4113a9b50aa8bf0 -->
 
 ---
 
 ## What it is
+<!-- zh-sync: 2e089ab67f21a48a 260ec1a4109420c8 -->
 
 dsh-purge Community runs entirely on your own machine and gathers the parts of daily use that cost the most attention:
 
@@ -40,7 +44,20 @@ The goal is simple: let the assistant support your learning and hands-on experim
 
 It lowers interaction friction so the agent can keep working. It does not change the model itself, and it does not change what you are trying to do.
 
+### Agent preset scope
+
+Open Purge → 预设 → 白名单, select presets and click 保存并生效. Purge reads the active DSH registry and remembers exact IDs. New, unselected or unidentified presets receive no Purge session features. An empty allowlist enables none. Existing installations retain their previous scope and injection switch.
+
+Saving keeps existing desktop shell fixes and restores verified shared edits. Fully quit and reopen DSH when prompted. Changing the selection alone needs no restart. Selected agents retain session features. Shared behavior that cannot be isolated follows DSH defaults, including log preferences on unselected requests. See the [per-item scope review](preset-isolation.md) in Chinese. Existing conversation history, personal rules, DSH skills and other plugins remain intact. The Rules page lists personal rules, separate from the default prompt. Dedicated practice files are counted separately from personal skills.
+
+### Legacy per-preset prompt exclusions
+
+Merge `excludePresets: [roleplay, minimal]` into the existing `dsh-purge` entry's config in the current profile. The default `[]` preserves existing behavior. Match effective preset IDs exactly, ignoring case and surrounding whitespace. All prompt sections, assembly rewrites and the host fallback use the same per-session decision; subagents use their own effective preset. Configured exclusions with an unknown context suppress injection rather than leaking it. Commands, UI and tools remain registered.
+
+This does not revert global host patches, deployment configuration or past chat messages. Installation does not apply patches or restart DSH; old host fallback calls need a user-scheduled apply and manual restart to pass session context. See [configuration, migration and test boundaries](maintenance-issue-53.md).
+
 ## Principles
+<!-- zh-sync: df10491c325b1d4f fecc1a047f4ad8d1 -->
 
 | Principle | Meaning |
 | --- | --- |
@@ -50,10 +67,12 @@ It lowers interaction friction so the agent can keep working. It does not change
 | Never decides for you | It only removes friction; you choose what to change and enable |
 
 ## Scope
+<!-- zh-sync: 2f2ef724bcd765c9 ffba5b673ab7cc66 -->
 
 Local learning, personal projects, automation experiments and maintenance work. Use it on machines you own or are authorized to work on; get permission before touching anyone else's systems.
 
 ## Install
+<!-- zh-sync: 3cf22e30ab41ec61 97d764077c88f8a1 -->
 
 **Ask your agent** by copying this request:
 
@@ -85,12 +104,15 @@ Dry-run verifies prerequisites, download and SHA256, **not** dependency installa
 Record the exit code, installed version and backup ID. The running app can keep the old version until the user manually reopens it. `purge-community` is a profile-local command, not necessarily on global PATH; see [CLI recovery](INSTALLATION.md#cli-rollback). Official references: [bundle installation](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) and [plugin markets](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md).
 
 ## Panel
+<!-- zh-sync: 309649231f7bc97c 6411081ef2cb397b -->
 
 Open Purge in the sidebar or the plugin settings. The Status page shows the current host, installed and loaded versions, and preset scope. If an action times out, refresh before trying again. Check **Advanced actions** for Restore and Uninstall, or **Updates and backups** for update preferences and recovery.
 
 On the **Rules** page, choose **Follow preset** or set a limit of 64, 128 or 256 KiB for the selected preset in this instance. Global and project instructions each have their own limit. The panel shows the total size of candidate files, the effective limit and warnings when you approach or exceed it.
 
 Purge updates the native instruction component only when it can identify exactly one in that preset. It leaves presets, project rules, shared host files, the default prompt, reasoning level and tuning unchanged. Custom 96 KiB presets and allowlists keep working.
+
+The Web panel accepts loopback and the configured listening address. For a reverse proxy, `PURGE_TRUSTED_HOSTS` lists additional hostnames separated by commas. Origin and cross-site checks remain active. Skill imports support ZIP, TAR and TGZ archives and check paths, entry counts and extracted sizes before installation.
 
 Save your edits before using the following controls.
 
@@ -106,15 +128,34 @@ Restart the affected DSH process after each action. A partial restore reports th
 
 - **This phone.** Wait for the local engine to show Running. Download the versioned `dsh-purge-community-*.tgz` file from [Releases](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest). Choose **Chats → All features → Plugins → Import from local file**, confirm the installation, then open **All features → Purge**. After applying, updating or rolling back, save your work, wait for the operation to finish and choose **Chats → Local engine → Restart**. Reopen Purge and check the loaded version.
 - **SSH.** [Install Purge](#install) in the profile used by the remote DSH Web service. Connect, select **Chats → All features → Web** (formerly **Switch to Web**) and open **Chats and workspaces → Global panels → Purge**. Restart the remote DSH service when required. Each host has its own settings.
-- **Updating.** Use **Status → Updates and backups → Check for community updates**. Older versions show maintenance controls farther down the page. [Local import in dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336) rejects a second copy. Keep your data by avoiding Uninstall. If the panel returns to Chats during an update or rollback, wait for it to finish and restart the correct engine before checking the version. Avoid repeating the operation.
+- **Updating.** Use **Status → Updates and backups → Check for community updates**. Older versions show maintenance controls farther down the page. [Local import in dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336) rejects a second copy. Keep your data by avoiding Uninstall. If the panel returns to Chats during an update or rollback, wait for it to finish and restart the correct engine before checking the version. Avoid repeating the operation. For `EACCES`, see [Android file permissions](INSTALLATION.md#android-profile-access).
 
 Purge Community maintains this integration. Testing used [dsh-go 2.3.3](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v2.3.3) on Android 15 ARM64 emulators, the bundled DSH 0.3.0-rc.2 and a separate DSH Web 0.3.0-rc.5 over SSH. Physical phones and other engines remain unverified.
 
 ## Commands
+<!-- zh-sync: 1a553c6f724ec31a 9463b43b10ec338e -->
 
-`selfcheck`, `status`, `host-status`, `diagnose`, `reanchor`, `probe`, `audit`, `boost`, `preset`, `retry`, `usage` / `prune`, `backup` / `rollback`. See `purge-community --help`.
+**Use `purge-community status` for Community or `dsh-purge --status` for the legacy interface.** Their arguments and output differ. The [DSH launcher](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md) treats `dsh purge` as `dsh --profile purge`. An error saying `profile "purge" does not exist` refers to that profile. You do not need to create it or reinstall the plugin.
+
+If the command is missing from your PATH, check the instance’s `DSH_HOME` and `DSH_PROFILE`. Use its runtime to run `bin/community.js status` from the installed package, as shown in [Locating the CLI](INSTALLATION.md#cli-rollback). Avoid a global install. In dsh-go, run the command on the phone for the local engine or on the remote host for SSH. Without a terminal, open [Purge → Status](#dsh-go).
+
+| Command | Purpose |
+| --- | --- |
+| `purge-community selfcheck [--json]` | Check each layer and see which checks apply |
+| `purge-community status` | Show host selection, compatibility and backups |
+| `purge-community host-status` | Inspect the installation and active entry point without making changes |
+| `purge-community diagnose` | Locate changes in the host files |
+| `purge-community reanchor …` | Record a verified local override |
+| `purge-community probe [new]` | Verify delivery to the running model |
+| `purge-community audit [--limit n]` | Review recent operations |
+| `purge-community boost [on\|off]` | Toggle the extra prompt section |
+| `purge-community preset [status\|install]` | Check or install the preset |
+| `purge-community retry [on\|off]` | Change the same retry preference as the panel |
+| `purge-community usage` / `prune` | Check backup usage or clean up backups |
+| `purge-community backup` / `rollback <id>` | Create a snapshot or restore a plugin backup |
 
 ## Updates
+<!-- zh-sync: af7f0ff3da2c6206 16783382b9c52e70 -->
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
@@ -123,12 +164,16 @@ If the plugin version changed but the host files are already up to date, use App
 Two separate preferences (check / install), default check-only every six hours. Installing never restarts the app — you decide when to reopen it.
 
 ## Compatibility
+<!-- zh-sync: 020796761e44b5a7 3784b54ca60d1537 -->
 
 Historical macOS tests on 0.2.2-rc.2 found no patch drift. Windows coverage for that version was limited to preset cards and startup diagnostics. The built-in rewind button has been retired.
 
 Plugin `dsh-purge-community` 1.9.18 · verified on DSH Desktop [0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1](compatibility.md) / 0.2.2-rc.3 / 0.2.2-rc.2 / 0.2.2-rc.1 / 0.2.1-rc.1 / rc.2 / rc.3 / rc.5 · Node ≥ 18.
 
+For Android test coverage and limits, see [dsh-go compatibility](compatibility.md#dsh-go). If the host appears as unverified, check `diagnose` first. The desktop app supplies its runtime. The optional red-team tools need Node ≥ 22.5 for `node:sqlite`.
+
 ## Troubleshooting
+<!-- zh-sync: 917f2c1cd04f53c8 ca9d1228381c03bb -->
 
 ```sh
 purge-community selfcheck --json
@@ -147,6 +192,7 @@ If you see `fetch failed`, download the installer again and run the preflight ch
 The standalone installer reports the stage, official host, transport, attempt and error code. For transient failures it retries once before trying the system curl, with time and attempt limits. Both paths verify the HTTPS source, certificate, size and SHA256. A failed download leaves the existing installation and proxy settings unchanged. The installer never restarts DSH automatically.
 
 ## Development
+<!-- zh-sync: 232b69a151797991 9c25da2123a06c1b -->
 
 `npm test`, `npm run check:docs`, `npm run check:client`, `npm run test:electron`, `npm run smoke`.
 
@@ -155,6 +201,7 @@ Agent-facing instructions live in [AGENTS.md](../AGENTS.md); when the two disagr
 **Keywords**: DSH plugin · prompt configuration · status self-check · backup and rollback · task continuity
 
 ## Contributors
+<!-- zh-sync: 06fd5d0a080ee9e8 14ee44ed0caa3c14 -->
 
 Thank you to the original author, code contributors, and everyone who provided reproductions, analysis, and verification. Each avatar links to a GitHub profile. See [contribution records](../CONTRIBUTORS.md) for individual credit and [NOTICE.md](../NOTICE.md) for third-party attribution.
 
@@ -256,18 +303,18 @@ Thank you to the original author, code contributors, and everyone who provided r
 
 The list combines GitHub commit authors with curated acknowledgements, refreshes daily, and retains historical contributors. Order is not a ranking; reporting an issue does not imply authorship of code.
 
-## Agent preset scope
+### DSH Store
 
-Open Purge → 预设 → 白名单, select presets and click 保存并生效. Purge reads the active DSH registry and remembers exact IDs. New, unselected or unidentified presets receive no Purge session features. An empty allowlist enables none. Existing installations retain their previous scope and injection switch.
+Use `.` for **Plugin path** to install the root package `dsh-purge-community`. A manifest entry does not guarantee marketplace approval. Untested versions remain `unknown`. See [store requirements and evidence](DSH-STORE.md).
 
-Saving keeps existing desktop shell fixes and restores verified shared edits. Fully quit and reopen DSH when prompted. Changing the selection alone needs no restart. Selected agents retain session features. Shared behavior that cannot be isolated follows DSH defaults, including log preferences on unselected requests. See the [per-item scope review](preset-isolation.md) in Chinese. Existing conversation history, personal rules, DSH skills and other plugins remain intact. The Rules page lists personal rules, separate from the default prompt. Dedicated practice files are counted separately from personal skills.
+### Session preferences
 
-### Legacy per-preset prompt exclusions
+The Prompts page offers optional session exclusions (`excludeSessions`) and per-layer switches (`layers`). Leaving them unset preserves the existing behavior. See [scope and layers](granular-injection.md).
 
-Merge `excludePresets: [roleplay, minimal]` into the existing `dsh-purge` entry's config in the current profile. The default `[]` preserves existing behavior. Match effective preset IDs exactly, ignoring case and surrounding whitespace. All prompt sections, assembly rewrites and the host fallback use the same per-session decision; subagents use their own effective preset. Configured exclusions with an unknown context suppress injection rather than leaking it. Commands, UI and tools remain registered.
+DSH normally handles [context compaction](compaction-guard.md). The optional local fallback may omit details. For diagnosis, choose logging only under Status → Advanced options. An allowlist limits this to selected presets.
 
-This does not revert global host patches, deployment configuration or past chat messages. Installation does not apply patches or restart DSH; old host fallback calls need a user-scheduled apply and manual restart to pass session context. See [configuration, migration and test boundaries](maintenance-issue-53.md).
+In Status, automatic retries are on by default and can increase latency and request counts. Upgrades keep your settings. The default reasoning level for new desktop sessions is independent. Allowlisted and non-desktop instances cannot change the shared level. Early stopping follows the retry setting. Host identity filtering is off by default and does not change the User-Agent.
 
 ---
 
-**Original project and author:** independently maintained from [dsh-purge by 小杨 / YuJunZhiXue](https://github.com/YuJunZhiXue/dsh-purge). The original repository is available again. Original attribution, copyright and the MIT license are retained; this community distribution is not an official upstream release.
+**Original project and author.** The historical upstream dsh-purge credits 小杨 / YuJunZhiXue. The Community edition is independently maintained and retains the upstream copyright and MIT license. This historical attribution does not verify the identity of the current owner of the GitHub account with that name. [Attribution record](../NOTICE.md) · [License](../LICENSE).
