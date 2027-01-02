@@ -8,22 +8,18 @@
 
 A self-hosted add-on for DeepSeek Harness: prompt and configuration management · 73 host patches · layered status checks
 
-[![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases)
+[![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Stars)](https://github.com/kingcharleslzy-ai/dsh-purge/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend daily rank 18 on October 21, 2026](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
 Current version 1.9.18 · supports **DSH Desktop 0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.2 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [Compatibility](compatibility.md)
 
-## Major update · Purge Community now supports dsh-go
+[Install with an agent or by hand](#install) · [Latest release notes and downloads](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest) · [All releases](https://github.com/kingcharleslzy-ai/dsh-purge/releases) · [Troubleshooting](#troubleshooting)
 
-**Use the DSH engine on your Android phone or connect to a computer running DSH Web over SSH.**
+**Android · dsh-go**　Use the DSH engine on your phone or connect to a computer running DSH Web over SSH.
 
 [Set up dsh-go](#dsh-go) · [Tested versions and limits](compatibility.md#dsh-go)
-
-**New in 1.9.18** · The Rules page can set DSH’s native instruction budget per instance and preset (Follow preset, 64/128/256 KiB), shows candidate file totals, the effective value and near/over-limit warnings; global and project rules each use their own budget, only the preset’s unique verifiable native instruction component is updated, presets/project rules/shared host files are untouched, and custom 96 KiB presets plus allowlist scopes keep working. Default prompt, reasoning level and tuning are unchanged.
-
-[Install with an agent or by hand](#install)
 
 [HTTP panel authentication and compatibility](http-owner-admission.md)
 
@@ -92,7 +88,11 @@ Record the exit code, installed version and backup ID. The running app can keep 
 
 Open Purge in the sidebar or the plugin settings. The Status page shows the current host, installed and loaded versions, and preset scope. If an action times out, refresh before trying again. Check **Advanced actions** for Restore and Uninstall, or **Updates and backups** for update preferences and recovery.
 
-The following controls are available from 1.8.11. Save edits before using them.
+On the **Rules** page, choose **Follow preset** or set a limit of 64, 128 or 256 KiB for the selected preset in this instance. Global and project instructions each have their own limit. The panel shows the total size of candidate files, the effective limit and warnings when you approach or exceed it.
+
+Purge updates the native instruction component only when it can identify exactly one in that preset. It leaves presets, project rules, shared host files, the default prompt, reasoning level and tuning unchanged. Custom 96 KiB presets and allowlists keep working.
+
+Save your edits before using the following controls.
 
 - **Restore** rolls back host patches and leaves the plugin active.
 - **Fully disable** restores host patches and pauses Purge in the current profile. The settings page, prompts, preferences, rules, presets, skills and drill data remain available for reuse. Profiles sharing a host installation share its patched files.
@@ -118,7 +118,7 @@ Purge Community maintains this integration. Testing used [dsh-go 2.3.3](https://
 
 On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
 
-If the plugin version changed but the host files are already up to date, use Apply once to refresh the version record. A pending restart stays visible until the host restarts. [Release notes](releases/1.9.18.md).
+If the plugin version changed but the host files are already up to date, use Apply once to refresh the version record. A pending restart stays visible until the host restarts.
 
 Two separate preferences (check / install), default check-only every six hours. Installing never restarts the app — you decide when to reopen it.
 
@@ -140,6 +140,12 @@ New releases use patch numbers 0–99 without leading zeros. Existing releases k
 
 If the panel does not open, confirm both sides run the same version, then follow [MAINTENANCE.md](MAINTENANCE.md); do not overwrite `Resources/app` directly.
 
+### Download troubleshooting (#52)
+
+If you see `fetch failed`, download the installer again and run the preflight check (`--dry-run` or `-DryRun` in PowerShell). If it still fails, share only [redacted diagnostics](maintenance-issue-52.md) with the failing stage and error code.
+
+The standalone installer reports the stage, official host, transport, attempt and error code. For transient failures it retries once before trying the system curl, with time and attempt limits. Both paths verify the HTTPS source, certificate, size and SHA256. A failed download leaves the existing installation and proxy settings unchanged. The installer never restarts DSH automatically.
+
 ## Development
 
 `npm test`, `npm run check:docs`, `npm run check:client`, `npm run test:electron`, `npm run smoke`.
@@ -147,10 +153,6 @@ If the panel does not open, confirm both sides run the same version, then follow
 Agent-facing instructions live in [AGENTS.md](../AGENTS.md); when the two disagree, AGENTS.md wins.
 
 **Keywords**: DSH plugin · prompt configuration · status self-check · backup and rollback · task continuity
-
-## 1.6.39
-
-Fixes opaque standalone installer download failures with stage-specific diagnostics, bounded retries and system curl fallback. Official HTTPS source, certificate and SHA256 verification remain mandatory. Failed downloads do not modify the existing installation. No proxy changes or automatic restart. See [release notes](releases/1.6.39.md) and [maintenance details](maintenance-issue-52.md).
 
 ## Contributors
 
@@ -254,17 +256,13 @@ Thank you to the original author, code contributors, and everyone who provided r
 
 The list combines GitHub commit authors with curated acknowledgements, refreshes daily, and retains historical contributors. Order is not a ranking; reporting an issue does not imply authorship of code.
 
-### Download troubleshooting (#52)
-
-The standalone installer now reports the failing stage, official host, transport, attempt and error code. Transient failures get one fetch retry followed by system curl, with bounded time and attempts. Both paths retain HTTPS source, TLS, size and SHA256 checks. Re-download the installer and run dry-run first; share only redacted diagnostic lines if it still fails. No proxy configuration or automatic restart is performed. See [maintenance details](maintenance-issue-52.md).
-
 ## Agent preset scope
 
 Open Purge → 预设 → 白名单, select presets and click 保存并生效. Purge reads the active DSH registry and remembers exact IDs. New, unselected or unidentified presets receive no Purge session features. An empty allowlist enables none. Existing installations retain their previous scope and injection switch.
 
 Saving keeps existing desktop shell fixes and restores verified shared edits. Fully quit and reopen DSH when prompted. Changing the selection alone needs no restart. Selected agents retain session features. Shared behavior that cannot be isolated follows DSH defaults, including log preferences on unselected requests. See the [per-item scope review](preset-isolation.md) in Chinese. Existing conversation history, personal rules, DSH skills and other plugins remain intact. The Rules page lists personal rules, separate from the default prompt. Dedicated practice files are counted separately from personal skills.
 
-### Legacy per-preset prompt exclusions (1.6.40)
+### Legacy per-preset prompt exclusions
 
 Merge `excludePresets: [roleplay, minimal]` into the existing `dsh-purge` entry's config in the current profile. The default `[]` preserves existing behavior. Match effective preset IDs exactly, ignoring case and surrounding whitespace. All prompt sections, assembly rewrites and the host fallback use the same per-session decision; subagents use their own effective preset. Configured exclusions with an unknown context suppress injection rather than leaking it. Commands, UI and tools remain registered.
 

@@ -11,7 +11,9 @@
 [![Звёзды GitHub](https://img.shields.io/github/stars/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Stars)](https://github.com/kingcharleslzy-ai/dsh-purge/stargazers)
 [![Форки GitHub](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 
-[Установка](#install) · [Android и dsh-go](#dsh-go) · [Последняя версия и список изменений](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest) · [Совместимость](compatibility.md)
+[Установка](#install) · [Последняя версия и список изменений](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest) · [Все выпуски](https://github.com/kingcharleslzy-ai/dsh-purge/releases) · [Диагностика](#диагностика)
+
+[Android и dsh-go](#dsh-go) · [Совместимость](compatibility.md)
 
 </div>
 

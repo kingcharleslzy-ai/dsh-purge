@@ -8,7 +8,7 @@
 
 给 DeepSeek Harness 的本地提示词与配置管理插件 · 73 条宿主补丁 · 逐层状态自检 · 左侧栏整页设置
 
-[![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases)
+[![Release](https://img.shields.io/github/v/release/kingcharleslzy-ai/dsh-purge?label=release)](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 [![Checks](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml/badge.svg)](https://github.com/kingcharleslzy-ai/dsh-purge/actions/workflows/community.yml)
 [![GitHub Stars](https://img.shields.io/github/stars/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Stars)](https://github.com/kingcharleslzy-ai/dsh-purge/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
@@ -16,17 +16,11 @@
 
 当前版本 **1.9.18** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md)
 
-## 重大更新 · Purge Community 正式支持 dsh-go
+[让 AI 安装或自己安装](#安装) · [最新发行说明与下载](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest) · [历史版本](https://github.com/kingcharleslzy-ai/dsh-purge/releases) · [排查问题](#出问题怎么办)
 
-**Android 上可以直接用手机本机引擎，也可以通过 SSH 管理电脑上的 DSH。**
+**Android · dsh-go**　可以直接用手机本机引擎，也可以通过 SSH 管理电脑上的 DSH。
 
 [手机安装、升级与重启](#dsh-go) · [实测版本与限制](docs/compatibility.md#dsh-go)
-
-**1.9.18 规则页支持调整 DSH 原生规则容量**　规则页可按当前实例与预设选择「跟随预设」、64 / 128 / 256 KiB 的原生规则容量，并展示候选文件合计、实际生效值与接近/超过上限提示；全局与项目规则各用一份预算，仅更新该预设内唯一可核验的原生规则组件，不改写预设、项目规则或共享宿主文件，旧的 96 KiB 自定义预设与白名单范围继续可用。默认提示词、推理档与 tuning 不变。
-
-[查看 1.9.18 发行说明](docs/releases/1.9.18.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
-
-[让 AI 安装或自己安装](#安装)
 
 [面板身份验证与兼容边界](docs/http-owner-admission.md)
 
@@ -48,10 +42,6 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 目标很简单：**让助手更连贯地配合你的学习与动手实验**，而不是每做一步都先停下来问一句。
 
 它降低了交互层面的摩擦，让 agent 能连续执行任务；它不改模型本身，也不改变你要做的事。
-
-### 下载时报 `fetch failed`？
-
-1.6.39 起，独立安装器会显示失败阶段和错误码，有限重试后可切换系统 curl；两条通道都保留来源、证书和 SHA256 校验。请先重新下载安装脚本再运行 dry-run，仍失败时提交脱敏诊断行即可。见 [下载排查说明](docs/maintenance-issue-52.md)。不会自动修改代理或重启 DSH。
 
 ### 让不同预设保留自己的提示词
 
@@ -75,10 +65,6 @@ dsh-purge Community 是一个跑在你自己机器上的 Harness 附加组件。
 ## 适用场景
 
 本机学习、个人项目、自动化实验与维护工作。请在你拥有或已获授权的环境中使用；涉及他人系统时，先取得许可。
-
-## 1.6.39 更新
-
-修复独立安装器只显示 `fetch failed` 的问题：分阶段诊断、有限重试和系统 curl 备用下载，继续严格校验官方来源、证书和 SHA256。下载失败不触碰现有安装。[发行说明](docs/releases/1.6.48.md) · [配置与验收](docs/maintenance-issue-52.md)
 
 ## 安装
 
@@ -185,7 +171,11 @@ sh "$PURGE_INSTALL_DIR/install.sh" --dry-run
 - **确认是否生效**　先看磁盘写入和进程加载，再看当前会话与预设范围。未启用和本端不适用的补丁不计入进度。
 - **排查异常**　打开补丁明细查看缺失、读取失败或部分写入的原因。若操作结果未知，请刷新核对，避免重复提交。反馈时可点「复制脱敏诊断」。
 - **维护**　在「更新与备份」里查看最近动作、备份和更新偏好。还原和卸载收在「高级操作」中。
-- 1.7.33 已移除插件自带的会话回退按钮、设置和命令。旧 HTTP 接口和草稿恢复仍可用。会话撤回请使用当前宿主提供的入口。
+- **会话撤回**　请使用当前宿主提供的入口。插件已移除自带的回退按钮、设置和命令，旧 HTTP 接口和草稿恢复仍可用。
+
+在「规则」页，可以为当前实例的预设选择「跟随预设」或 64、128、256 KiB 的原生规则容量。全局规则与项目规则分别计量。面板会显示候选文件总量、实际生效值，并在接近或超过上限时提醒。
+
+调整容量只更新该预设中唯一可核验的原生规则组件，不改写预设、项目规则、共享宿主文件、默认提示词、推理档或 tuning。旧的 96 KiB 自定义预设与白名单范围继续可用。
 
 Web 面板默认接受回环地址和宿主配置的监听地址。通过自有反向代理访问时，可以在启动 Web 服务的环境中用 `PURGE_TRUSTED_HOSTS` 列出需要接受的主机名，以逗号分隔。已有的 Origin 和跨站检查仍然生效。
 
@@ -193,7 +183,7 @@ Web 面板默认接受回环地址和宿主配置的监听地址。通过自有�
 
 ### 暂时停用和重新启用
 
-以下功能自 1.8.11 起可用。先保存正在编辑的内容，然后在左侧栏或插件详情打开 Purge 的「状态」页。
+先保存正在编辑的内容，然后在左侧栏或插件详情打开 Purge 的「状态」页。
 
 | 操作 | 完整退出并重开 DSH 后的效果 |
 | --- | --- |
@@ -265,6 +255,12 @@ purge-community audit --limit 20     # 最近动作
 本项目新发行的补丁号使用 0–99，不补前导零；历史版本保留原编号。见[发行版本号](docs/MAINTENANCE.md#发行版本号)。
 
 面板打不开时，先确认版本一致，再按 [维护文档](docs/MAINTENANCE.md) 恢复；不要直接覆盖 `Resources/app`。
+
+### 下载时报 `fetch failed`？
+
+请重新下载安装脚本，先运行预检（`--dry-run`，PowerShell 用 `-DryRun`）。如果仍然失败，请按[下载排查说明](docs/maintenance-issue-52.md)提交脱敏后的失败阶段和错误码。
+
+独立安装器会有限次重试，必要时改用系统 curl。两种方式都会校验官方来源、证书和 SHA256。下载失败不会改动现有安装，也不会修改代理或重启 DSH。
 
 ## 开发与验证
 
@@ -387,7 +383,7 @@ npm run smoke            # 发行包冒烟
 DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-purge-community`；不要留空或选独立面板包。逐版本兼容声明已放入 manifest，未验证版本保持 `unknown`。元数据修正不等于市场已批准安装；[路径、兼容证据和收录边界](docs/DSH-STORE.md)。
 
 
-1.7.20 起新增 `excludeSessions`（按会话 id 排除注入）与 `layers`（按层关闭 main/boost/protocol），并在面板「提示词」页提供对应 UI；两者均为可选，不写则行为与之前逐字一致。详见 [按会话排除与按层关闭](docs/granular-injection.md)。
+「提示词」页支持 `excludeSessions`（按会话 ID 排除注入）与 `layers`（按层关闭 main/boost/protocol）。两者均为可选项，未配置时保留原有行为。详见[按会话排除与按层关闭](docs/granular-injection.md)。
 
 
 [上下文压缩](docs/compaction-guard.md)默认交给 DSH。需要在原会话继续时，可在「状态」开启「自动兜底（本地）」。原生摘要被拒或超限时，本地摘录由 DSH 验证后写入当前会话，可能遗漏细节。排查问题可在「状态 → 高级选项」选择「仅记录压缩失败」。白名单模式仅处理勾选的预设。
