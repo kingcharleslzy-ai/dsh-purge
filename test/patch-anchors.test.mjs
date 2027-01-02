@@ -107,7 +107,7 @@ test("route, migrate and restore session files through both known and probed hos
   const projections = patch(55).replacements.filter(r => r !== loop);
   const stock = projections.find(r => !r.previousOutput);
   const previous = projections.find(r => r.previousOutput);
-  const assemblies = patch(87).replacements.filter(r => r.pattern.includes('"system-prompt/assemble"'));
+  const assemblies = patch(87).replacements.filter(r => r.pattern.includes('"system-prompt/assemble"') || r.pattern.includes("if (session !== void 0) {"));
   const refinements = patch(88).replacements.filter(r => assemblies.some(a => a.replace.includes(r.pattern)));
   const [assemble] = assemblies;
   const refine = refinements.find(r => assemble.replace.includes(r.pattern));
