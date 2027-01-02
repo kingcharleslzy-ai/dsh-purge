@@ -19,8 +19,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify release tag matches checked master
-        env:
+        env: &release-env
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The title is temporary. Only retries of this run can resume this draft.
+          DRAFT_TITLE: Community release ${{ github.run_id }} at ${{ github.sha }}
+          FIND_DRAFT: |
+            select(length > 0 and all(.[]; type == "array")) |
+            [.[][] | select(.tag_name == env.GITHUB_REF_NAME)] |
+            if length == 0 then 0
+            elif length == 1 and (env.GITHUB_RUN_ATTEMPT | tonumber) > 1 and
+              .[0].draft == true and .[0].prerelease == false and
+              .[0].author.login == "github-actions[bot]" and .[0].name == env.DRAFT_TITLE
+            then .[0].id | numbers | select(. > 0)
+            else error("Existing release, ambiguous tag or unrelated draft; refusing to publish") end
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
@@ -37,10 +48,7 @@ jobs:
             jq -e --arg sha "$sha" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"' >/dev/null || {
               echo "::error::Community checks must pass on this master commit before publishing"; exit 1;
             }
-          gh api --paginate --slurp "$repo/releases?per_page=100" |
-            jq -e --arg tag "$GITHUB_REF_NAME" 'all(.[][]; .tag_name != $tag)' >/dev/null || {
-              echo "::error::Release already exists or could not be checked. Verify existing assets before recovery."; exit 1;
-            }
+          gh api --paginate --slurp "$repo/releases?per_page=100" | jq -er "$FIND_DRAFT" >/dev/null
 
   # Community checks already passed full three-OS suites on this exact master commit
   # (verified above and again before publish). Build and verify the compiled Windows
@@ -148,6 +156,7 @@ jobs:
 
   release:
     needs: [build, signed-installer, desktop-lifecycle]
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: read
@@ -160,8 +169,7 @@ jobs:
         with:
           name: verified-release
       - name: Publish community release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        env: *release-env
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
@@ -183,25 +191,56 @@ jobs:
               }
           }
           require_checked_master
-          # Reject both drafts and published releases, including on a rerun.
-          # An API failure must not be treated as evidence that a tag is unused.
-          gh api --paginate --slurp "$repo/releases?per_page=100" |
-            jq -e --arg tag "$GITHUB_REF_NAME" 'all(.[][]; .tag_name != $tag)' >/dev/null || {
-              echo "::error::Release already exists or could not be checked. Verify existing assets before recovery."; exit 1;
-            }
+          notes="docs/releases/$version.md"
+          title="dsh-purge Community $version"
           files=("dsh-purge-community-$version.tgz" dsh-purge-community.tgz SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --draft \
-            --title "dsh-purge Community $version" --notes-file "docs/releases/$version.md"
-          id="$(gh api --paginate --slurp "$repo/releases?per_page=100" |
-            jq -er --arg tag "$GITHUB_REF_NAME" '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0].id')"
           expected="$(sha256sum "${files[@]}" | jq -Rn '[inputs | split("  ") | {name:.[1],digest:("sha256:"+.[0])}] | sort_by(.name)')"
-          verify_assets() {
-            gh api "$repo/releases/$id" | jq -e --arg tag "$GITHUB_REF_NAME" --argjson draft "$1" --argjson files "$expected" '
-              .tag_name == $tag and .draft == $draft and .prerelease == false and
-              (.assets | length == 3 and all(.[]; .state == "uploaded") and (map({name,digest}) | sort_by(.name)) == $files)
-            ' >/dev/null || { echo "::error::Release status or assets differ from the tested build"; exit 1; }
+          id="$(gh api --paginate --slurp "$repo/releases?per_page=100" | jq -er "$FIND_DRAFT")"
+          if [[ "$id" == 0 ]]; then
+            # Use the creation response: the paginated list can lag behind a successful POST.
+            gh api "$repo/git/ref/tags/$GITHUB_REF_NAME" --silent
+            draft="$(gh api "$repo/releases" -f tag_name="$GITHUB_REF_NAME" -f name="$DRAFT_TITLE" \
+              -F draft=true -F body=@"$notes")"
+            id="$(jq -er '.id | numbers | select(. > 0)' <<<"$draft")"
+          else
+            draft="$(gh api "$repo/releases/$id")"
+          fi
+          echo "Checking release $id for $GITHUB_REF_NAME"
+          # Never overwrite assets. Even a partial draft must match the tested build.
+          missing_assets() {
+            jq -ec --argjson id "$id" --argjson draft "$1" \
+              --arg name "$2" --rawfile notes "$notes" --argjson files "$expected" '
+              select(.id == $id and .tag_name == env.GITHUB_REF_NAME and .draft == $draft and
+                .prerelease == false and .author.login == "github-actions[bot]" and
+                .name == $name and .body == $notes) |
+              .assets | select(type == "array" and all(.[]; .state == "uploaded")) |
+              map({name,digest}) | select(length == (unique_by(.name) | length) and . - $files == []) |
+              $files - . | map(.name)'
           }
-          verify_assets true
+          verify_assets() {
+            local delay missing
+            for delay in 0 1 2 4 8; do
+              sleep "$delay"
+              if missing="$(gh api "$repo/releases/$id" | missing_assets "$1" "$2")" && [[ "$missing" == '[]' ]]; then return 0; fi
+            done
+            echo "::error::Cannot confirm release $id and its three tested assets"; exit 1
+          }
+          missing="$(missing_assets true "$DRAFT_TITLE" <<<"$draft")" || {
+            echo "::error::Draft $id or its assets differ from this run. Nothing will be replaced."; exit 1;
+          }
+          for file in "${files[@]}"; do
+            jq -e --arg file "$file" 'index($file) != null' <<<"$missing" >/dev/null || continue
+            type=application/x-gtar
+            if [[ "$file" == SHA256SUMS.txt ]]; then type='text/plain; charset=utf-8'; fi
+            gh api --method POST "https://uploads.github.com/$repo/releases/$id/assets?name=$file" \
+              -H "Content-Type: $type" --input "$file" --silent
+          done
+          verify_assets true "$DRAFT_TITLE"
+          # A stale list may omit our draft, but another release for this tag is a conflict.
+          gh api --paginate --slurp "$repo/releases?per_page=100" |
+            jq -e --argjson id "$id" 'all(.[][]; .tag_name != env.GITHUB_REF_NAME or .id == $id)' >/dev/null || {
+              echo "::error::Cannot rule out a conflicting release for $GITHUB_REF_NAME"; exit 1;
+            }
           # DSH installs a Git tree. Publish the very same verified package
           # as an append-only snapshot, without staging files from checkout.
           package="$RUNNER_TEMP/market-package"
@@ -220,11 +259,17 @@ jobs:
             if [[ -n "$remote" ]]; then
               git "${auth[@]}" fetch --no-tags --depth=1 origin "$ref"
               parent=FETCH_HEAD
+              if [[ "$(git log -1 --format=%s "$parent")" == "$GITHUB_REF_NAME $digest" ]]; then
+                test "$(git rev-parse "$parent^{tree}")" = "$tree" || {
+                  echo "::error::Existing market snapshot differs from the tested package"; exit 1;
+                }
+                exit 0
+              fi
             fi
             snapshot="$(git -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" ${parent:+-p "$parent"} -m "$GITHUB_REF_NAME $digest")"
             git "${auth[@]}" push origin "$snapshot:$ref"
           )
           require_checked_master
-          verify_assets true
-          gh api "$repo/releases/$id" --method PATCH -F draft=false --silent
-          verify_assets false
+          verify_assets true "$DRAFT_TITLE"
+          gh api "$repo/releases/$id" --method PATCH -f name="$title" -F draft=false --silent
+          verify_assets false "$title"
