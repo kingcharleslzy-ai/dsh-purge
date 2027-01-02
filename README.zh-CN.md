@@ -24,8 +24,6 @@
 
 [查看 1.9.18 发行说明](docs/releases/1.9.18.md) · [下载正式安装包](https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest)
 
-**原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
-
 [让 AI 安装或自己安装](#安装)
 
 [面板身份验证与兼容边界](docs/http-owner-admission.md)
@@ -35,40 +33,6 @@
 </div>
 
 ---
-
-## Deepfall — 基于 DSH 的 Mac 与 Windows 双端桌面 AI 助手，专为 DeepSeek 打造
-
-**按 `⌥ 空格`（Windows 是 `Alt + 空格`）说句话或打几个字，它看着屏幕跨应用替你干活。自带独立的 DSH 后台，和 Purge 互不干扰。**
-
-<table width="100%">
-<tr>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/09-hero-workspace.png" width="100%" alt="Deepfall 实拍：屏幕顶部的小窗显示“执行中”和红色“停止”按钮，下方浏览器正在自动搜索资料"><br><sub>替你干活，随时能停</sub></td>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/v019-bluebell-light.png" width="100%" alt="桌面上坐着蓝发女仆装、带鱼尾的小桌宠蓝铃，她头顶弹出白色磨砂玻璃输入条，里面写着“想让我帮你做什么？”"><br><sub>原创桌宠蓝铃</sub></td>
-<td width="33%" align="center" valign="top"><img src="https://raw.githubusercontent.com/kingcharleslzy-ai/deepfall/v0.21.0/assets/01-panel-idle-standby.png" width="100%" alt="极简胶囊待机：蓝鲸图标、Deepfall、点击打字和右侧麦克风"><br><sub>或者一条极简胶囊</sub></td>
-</tr>
-</table>
-
-- **Mac 和 Windows 双端，安装包很小**　Mac 版约 9.2 MB，经苹果官方公证，Apple 芯片和 Intel 通用；Windows 10／11 安装包约 20 MB，另有约 12 MB 免安装便携版。跟着新手引导点几下就能用，不用敲命令，也不用先装 Node 或 DSH。
-- **国内不开代理也能装好**　第一次准备后台时，自动在官方源和国内公共镜像之间挑快的那个，下不动自动换，每个文件都按锁定清单校验。
-- **后台干活，不跟你抢鼠标**　浏览器找图、在 WPS 做 PPT、填表算账。标题栏实时显示这一步在做什么和「第 N 步 · 已用 X 秒」，再说一句就改口，说“停”就停；只有你碰到它正在用的那个软件，它才马上让给你。
-- **办公直编、桌宠、胶囊随你选**　设置里可以一键装上「办公文档直编（Word / Excel / PPT）」扩展，不占主安装包；桌面默认住着原创桌宠蓝铃，右键一键切回极简胶囊。
-- **不碰你的 Purge 和日常 DSH**　它单独跑，不加载你装的任何插件，也不开监听端口；私密软件拉进「应用禁止名单」它就不碰，不想用了设置里一键卸干净。免费开源，用你自己的 DeepSeek 账号或 API Key。
-
-<p align="center">
-<a href="https://github.com/kingcharleslzy-ai/deepfall/releases/latest"><strong>⬇ 下载最新版 Deepfall（Mac .dmg ／ Windows .exe）</strong></a>　　<a href="https://github.com/kingcharleslzy-ai/deepfall"><strong>去 Deepfall 仓库看完整演示和上手指南 →</strong></a><br>
-<sub>v0.21.0 · Mac 经苹果官方公证，需要 macOS 15.4 及以上 · Windows 10／11 x64，首次运行若提示“Windows 已保护你的电脑”，点「更多信息 → 仍要运行」</sub>
-</p>
-
-<details>
-<summary>Mac 上习惯用终端？一行命令也能装</summary>
-
-```sh
-curl -fsSL https://github.com/kingcharleslzy-ai/deepfall/releases/latest/download/install.sh | sh
-```
-
-</details>
-
-<sub>第一次用，建议先在没有隐私内容的窗口里试，重要操作让它停在确认前。调用 DeepSeek 按你自己的账号计费。</sub>
 
 ## 它是什么
 
@@ -429,3 +393,7 @@ DSH Store 申请必须填写 **Plugin path：`.`**，安装根目录的 `dsh-pur
 「状态 → 会话容错」中的「拒答自动重试」默认开启（`tuning.json` 的 `refusalRetry`，保存 `false` 可关闭），升级保留已有选择。开启后可能增加请求次数和等待时间。「新会话默认 Off」只影响之后新建的桌面会话，关闭时仅恢复当前实例为该模型保存的原档位。没有记录或你已手动改档时，保留 DSH 设置。两个开关互不联动。白名单模式和非桌面实例不能修改共享推理档。
 
 「思考链早停」随拒答自动重试一起生效，默认开启；模型在思考前 900 字内出现明确拒绝决策时会提前中止并重试，可在面板关闭，窗口可在 `tuning.json` 用 `reasoningPrefixChars`（128–8000）调整。「去宿主指纹」默认关闭，开启后从系统提示、运行上下文和工具描述中移除 DeepSeek Harness 名称与本机路径；不改 User-Agent，已开始的会话可能保留之前提交的宿主说明，建议在新会话启用。
+
+---
+
+**原项目与作者**：小杨 / YuJunZhiXue 是历史上游 dsh-purge 的作者署名。本仓库独立维护社区版，保留上游版权和 MIT 许可证。历史署名不代表对当前同名 GitHub 账号身份的核实。详见[署名记录](NOTICE.md)与[许可证](LICENSE)。
