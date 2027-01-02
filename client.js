@@ -395,6 +395,14 @@ var panelZh = {
   "scope.internalCount": "\u5185\u90E8\u5B50\u9884\u8BBE {n}",
   "scope.internal": "\u5185\u90E8\u517C\u5BB9",
   "page.readRules": "\u91CD\u65B0\u8BFB\u53D6\u89C4\u5219",
+  "budget.title": "DSH \u539F\u751F\u89C4\u5219\u5BB9\u91CF",
+  "budget.preset": "\u9009\u62E9\u8981\u8C03\u6574\u7684\u9884\u8BBE",
+  "budget.inherit": "\u8DDF\u968F\u9884\u8BBE\uFF08{size}\uFF09",
+  "budget.usage": "\u5DE5\u4F5C\u533A\u5019\u9009\u6587\u4EF6\u5171 {bytes} \u5B57\u8282\uFF0C\u5F53\u524D\u6BCF\u7EC4\u4E0A\u9650 {limit}\u3002",
+  "budget.near": "\u63A5\u8FD1\u4E0A\u9650\u3002\u6587\u4EF6\u540D\u548C\u8BF4\u660E\u6587\u5B57\u4E5F\u5360\u5BB9\u91CF\uFF0C\u90E8\u5206\u89C4\u5219\u53EF\u80FD\u88AB\u622A\u65AD\u3002",
+  "budget.over": "\u5DF2\u8FBE\u4E0A\u9650\u3002DSH \u53EF\u80FD\u622A\u65AD\u6216\u7701\u7565\u90E8\u5206\u9879\u76EE\u89C4\u5219\u3002",
+  "budget.inactive": "\u6240\u9009\u5BB9\u91CF\u5C1A\u672A\u751F\u6548\uFF0C\u8BF7\u5237\u65B0\u6216\u6539\u56DE\u8DDF\u968F\u9884\u8BBE\u3002",
+  "budget.hint": "\u53EA\u8C03\u6574\u672C\u5B9E\u4F8B\u6240\u9009\u9884\u8BBE\u3002\u5168\u5C40\u89C4\u5219\u548C\u9879\u76EE\u89C4\u5219\u5404\u7528\u4E00\u4EFD\u9884\u7B97\u3002\u589E\u5927\u5BB9\u91CF\u4F1A\u5360\u7528\u66F4\u591A\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u6539\u53D8\u4E0B\u65B9\u52FE\u9009\u6587\u4EF6\u7684\u515C\u5E95\u9650\u5236\u3002",
   "page.rulesInfo": "\u8FD9\u91CC\u7BA1\u7406 $DSH_HOME/rules \u4E2D\u7684\u4E2A\u4EBA\u89C4\u5219\u3002Purge \u7684\u5185\u7F6E\u9ED8\u8BA4\u5185\u5BB9\u53EF\u5728\u300C\u63D0\u793A\u8BCD\u300D\u9875\u67E5\u770B\uFF0C\u4E0D\u5360\u7528\u4E2A\u4EBA\u89C4\u5219\u3002",
   "page.selectScope": "\u8981\u6309 Agent \u9009\u62E9\u751F\u6548\u8303\u56F4\uFF0C\u8BF7\u524D\u5F80\u300C\u9884\u8BBE\u300D\u9875\u3002",
   "page.skillError": "\u65E0\u6CD5\u8BFB\u53D6\u6280\u80FD",
@@ -1452,6 +1460,14 @@ var panelEn = {
   "scope.internalCount": "Internal presets {n}",
   "scope.internal": "Internal",
   "page.readRules": "Reload rules",
+  "budget.title": "DSH instruction budget",
+  "budget.preset": "Preset to configure",
+  "budget.inherit": "Use preset ({size})",
+  "budget.usage": "Workspace candidates total {bytes} bytes. Current limit per group is {limit}.",
+  "budget.near": "Close to the limit. Headings also count, so some instructions may be truncated.",
+  "budget.over": "Limit reached. DSH may truncate or omit project instructions.",
+  "budget.inactive": "Selected limit is inactive. Refresh or use the preset value.",
+  "budget.hint": "Only this preset in this profile changes. Global and project instructions each get this budget. Larger budgets use more context. The fallback limit for checked files stays unchanged.",
   "page.rulesInfo": "Manage personal rules in $DSH_HOME/rules here. Purge defaults are on the Prompts tab and do not take up personal rule entries.",
   "page.selectScope": "Choose the active Agent presets on the Presets tab.",
   "page.skillError": "Cannot read skills",
@@ -17298,6 +17314,80 @@ function ruleLabel(r) {
   if (r.name !== r.id) return r.name + " (" + r.id + ")";
   return r.id;
 }
+function WorkspaceBudget({ budget, files, busy, save }) {
+  const t = useT();
+  const [id, select] = useState("");
+  const { presets, choices, instance } = budget;
+  const row = presets.find((p) => p.id === id) || presets.find((p) => p.isDefault) || presets[0];
+  if (!row) return null;
+  const total = files.reduce((sum, file) => sum + (file.size || 0), 0);
+  const size = (bytes) => Number.isInteger(bytes / 1024) ? bytes / 1024 + " KiB" : bytes + " B";
+  const warning = row.effective !== (row.selected || row.native) ? "budget.inactive" : total >= row.effective ? "budget.over" : total >= row.effective * 0.95 ? "budget.near" : "";
+  return h(
+    "div",
+    { className: "dshpp-block" },
+    h(
+      "div",
+      { className: "dshpp-block-head" },
+      h("h4", null, t("budget.title"))
+    ),
+    h(
+      "div",
+      { className: "dshpp-policy-row", style: { flexWrap: "wrap" } },
+      h(
+        "select",
+        {
+          className: "dshpp-field",
+          "aria-label": t("budget.preset"),
+          style: { flex: "1 1 9rem", minWidth: 0 },
+          disabled: busy,
+          value: row.id,
+          onChange: (e) => select(e.target.value)
+        },
+        presets.map(
+          (p) => h(
+            "option",
+            { key: p.id, value: p.id },
+            p.name === p.id ? p.id : p.name + " (" + p.id + ")"
+          )
+        )
+      ),
+      h(
+        "select",
+        {
+          className: "dshpp-field",
+          "aria-label": t("budget.title"),
+          style: { flex: "1 1 10rem", minWidth: 0 },
+          disabled: busy,
+          value: row.selected,
+          onChange: (e) => save("set-budget", {
+            instance,
+            id: row.id,
+            native: row.native,
+            previous: row.selected,
+            bytes: Number(e.target.value)
+          })
+        },
+        h(
+          "option",
+          { value: 0 },
+          t("budget.inherit", { size: size(row.native) })
+        ),
+        choices.map((n) => h("option", { key: n, value: n }, size(n)))
+      )
+    ),
+    h(
+      "p",
+      { className: "dshpp-block-hint" },
+      t("budget.usage", {
+        bytes: total.toLocaleString(),
+        limit: size(row.effective)
+      })
+    ),
+    warning ? h("p", { role: "status", className: "dshpp-notice is-bad" }, t(warning)) : null,
+    h("p", { className: "dshpp-block-hint" }, t("budget.hint"))
+  );
+}
 function RulesSection({ namespace } = {}) {
   const t = useT();
   const cwd = useCurrentCwd(namespace);
@@ -17350,6 +17440,7 @@ function RulesSection({ namespace } = {}) {
   }, [loadStatus]);
   const doPost = useCallback(
     (action, payload, after) => {
+      const ticket = statusTicket.current;
       setBusy(true);
       setNotice({ kind: "idle", text: "" });
       rulesApi(action, payload).then((d) => {
@@ -17357,7 +17448,7 @@ function RulesSection({ namespace } = {}) {
           setNotice({ kind: "ok", text: t("ok.done") });
           if (action === "save" || action === "activate")
             warnNeedPrompt(d, t);
-          loadStatus();
+          if (ticket === statusTicket.current) loadStatus();
           if (after) after();
         } else {
           warnNeedPrompt(d, t);
@@ -17371,7 +17462,11 @@ function RulesSection({ namespace } = {}) {
           kind: "error",
           text: t("err.action", { error: e.message })
         })
-      ).finally(() => setBusy(false));
+      ).finally(() => {
+        if (action === "set-budget" && ticket === statusTicket.current)
+          loadStatus();
+        setBusy(false);
+      });
     },
     [loadStatus, t]
   );
@@ -17542,6 +17637,13 @@ function RulesSection({ namespace } = {}) {
       ),
       h("p", { className: "dshpp-block-hint" }, t("policy.hint"))
     ),
+    st?.budget?.presets?.length ? h(WorkspaceBudget, {
+      key: st.budget.instance,
+      budget: st.budget,
+      files: cwdCandidates,
+      busy,
+      save: doPost
+    }) : null,
     h(
       "div",
       { className: "dshpp-block" },
