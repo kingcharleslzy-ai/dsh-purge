@@ -2,6 +2,8 @@
 
 # dsh-purge Community
 
+**简体中文** · [English](docs/README.en.md) · [Русский](docs/README.ru.md)
+
 **让 AI 更专注地辅助你的学习与动手实验。**
 
 给 DeepSeek Harness 的本地提示词与配置管理插件 · 73 条宿主补丁 · 逐层状态自检 · 左侧栏整页设置
@@ -12,7 +14,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/kingcharleslzy-ai/dsh-purge?style=flat&logo=github&label=Forks)](https://github.com/kingcharleslzy-ai/dsh-purge/forks)
 [![GitTrend 日榜第 18 名，2026 年 10 月 21 日](https://img.shields.io/static/v1?label=GitTrend%20Daily&message=%2318%20%C2%B7%202026-10-21&color=7354ad)](https://gittrend.io/repo/kingcharleslzy-ai/dsh-purge)
 
-当前版本 **1.9.18** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md) · [English](docs/README.en.md)
+当前版本 **1.9.18** · 适配 **DSH Desktop 0.4.0-rc.2**，兼容 **0.4.1-alpha.2 / 0.4.1-alpha.1 / 0.4.0-rc.1 / 0.4.0-alpha.1 / 0.3.0-rc.5** · [兼容范围](docs/compatibility.md)
 
 ## 重大更新 · Purge Community 正式支持 dsh-go
 

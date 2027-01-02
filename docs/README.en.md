@@ -2,6 +2,8 @@
 
 # dsh-purge Community
 
+[简体中文](../README.md) · **English** · [Русский](README.ru.md)
+
 **Helping your AI assistant stay focused on your learning and hands-on work.**
 
 A self-hosted add-on for DeepSeek Harness: prompt and configuration management · 73 host patches · layered status checks
