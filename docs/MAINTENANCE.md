@@ -46,7 +46,11 @@ profile 不存在/有多个且未明确选择时停止。Web/Headless 只用当�
 
 ## 发布约束
 
-同步 package.json、release-notes、README.md、README.zh-CN.md、英文指南、AGENTS.md、维护与安装文档的当前版本。`npm run check:docs` 检查中文副本一致及关键安装边界。CI 运行功能/打包回归和三个操作系统的安装器测试，Windows 入口同时跑 PowerShell 5.1/7；通过后 tag 发布 tgz、稳定别名、SHA256。市场索引跟随正式 release。真实宿主验收与模拟测试分别报告，不把未知平台写成已验证。
+同步 package.json、release-notes、三语首页、AGENTS.md、维护与安装文档的当前版本。以 `README.md` 为准，保持 `README.zh-CN.md` 逐字一致。维护助手对照中文变更翻译 `docs/README.en.md` 和 `docs/README.ru.md` 的首屏及对应二级章节，增删和顺序也要同步。保留各语言的跳转目标和页尾署名，逐项核对命令、版本、默认值、限制和安装链接。
+
+译文核对后在本地运行 `npm run check:docs -- --record-translations`，再运行 `npm run check:docs` 并审阅差异。前者只记录已核对的章节，不生成译文。中文正文变化而对应译文未动时会报错，不能只改版本号。自动更新的头像表不参与比对。提交和发版检查只读，发现遗漏时会指出语言和中文章节。检查无法判断译文语义是否准确。
+
+CI 运行功能、打包回归和三个操作系统的安装器测试，Windows 入口同时跑 PowerShell 5.1/7。通过后 tag 发布 tgz、稳定别名、SHA256。市场索引跟随正式 release。真实宿主验收与模拟测试分别报告，不把未知平台写成已验证。
 
 ## Windows 换包状态与离线恢复（issue #10）
 

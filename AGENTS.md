@@ -37,9 +37,11 @@
 
 ## 3. CLI 参考（全部命令 + 退出码）
 
+社区版用 `purge-community status`，旧版入口用 `dsh-purge --status`。不要用 `dsh purge` 探测插件，它会启动名为 `purge` 的配置。即使提示配置不存在，也不要据此创建配置、换实例或重装。dsh-go 先确认当前主机是手机本机还是 SSH 远端。
+
 | 命令 | 作用 | 退出码 |
 | --- | --- | --- |
-| `purge-community status` | 宿主路径、补丁计数 | 0 |
+| `purge-community status` | 宿主识别、兼容情况和备份列表 | 0 |
 | `purge-community selfcheck [--json\|--text]` | 25 层逐层证据 | **broken → 1**，pending/ok → 0 |
 | `purge-community host-status` | 只读磁盘布局与当前服务入口证据，不退出/换包/重启 | 0，须检查 state |
 | `purge-community diagnose [--json]` / `reanchor list\|show\|apply <id> [--index n] [--lines a-b] [--yes]\|clear <id>` | 锚点漂移诊断（含行号 + 片段）/ 半自动重锚 | 0 |
@@ -132,7 +134,7 @@ purge-community probe new
 5. 变更版本号时补丁位 0–99、不写三段补丁号；历史版本保留原编号。
 6. 发布说明必须放 `docs/releases/<version>.md` 且单版不超过 8 KiB。
 
-**维护规则**：每次发版同步首部版本行、§9 表格、§3 命令表（如有新增）；`npm run check:docs` 校验 `AGENTS.md` / `README.md` / `release-notes.md` / `package.json` 版本一致，CI 里跑，不一致直接失败。
+**维护规则**　每次发版同步首部版本行、§9 表格、§3 命令表（如有新增）。修改首页或准备发版时，维护助手主动按[发布约束](docs/MAINTENANCE.md#发布约束)将中文正文的变化译成英文、俄文并核对。发版前在同一提交中完成三语同步，运行 `npm run check:docs`，不调用外部翻译接口。
 面向人的概览在 `README.md`；**面向 agent 的操作细节以本文件为准**——两者冲突时先信本文件，再去改 README。新增内容不进本文件：版本 / PR 记录进 [maintenance-archive](docs/maintenance-archive.md)，排障分支进 [troubleshooting](docs/troubleshooting.md)，兼容边界进 [compatibility](docs/compatibility.md)。
 
 ## 12. 安装 / 更新边界（细节见 troubleshooting）
