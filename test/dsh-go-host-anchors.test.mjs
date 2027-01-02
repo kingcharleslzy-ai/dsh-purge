@@ -232,3 +232,87 @@ test("#90 reports both controller and loop evidence in either direction", async 
   assert.equal((await patchStatusDetail(ai,[steering],opts)).status[90],"applied");
   assert.equal(summarizeApplyReport(await applyPatches(ai,[steering],opts),[steering]).failed.length,0);
 });
+
+// #741, dsh-go 2.4.0 (runtime r17, DSH 0.3.0-rc.2): dsh-go's system-prompt
+// patch now normalizes section orders through `effective` and no longer has
+// the old completeSection assignment / presentation block. These excerpts are
+// byte-for-byte from the pinned runtime source (sha256 520f2357…521c).
+const DSH_GO_240_ASSEMBLE = [
+  "\t\tconst transformed = await this.ctx.waterfall(scopeTarget(this, scope), \"system-prompt/assemble\", assembly, context, () => Promise.resolve(assembly));",
+  "\t\tconst effective = completeSection === void 0 ? [...transformed.sections] : [completeSection];",
+  "\t\tif (session !== void 0) {",
+  "\t\t\tfor (const [index, section] of effective.entries()) {",
+  "\t\t\t\tif (section.order !== void 0 && !Object.is(section.order, -0)) continue;",
+  "\t\t\t\tconst order = section.order ?? sectionByName.get(section.name)?.order;",
+  "\t\t\t\teffective[index] = { ...section, order: order || 0 };",
+  "\t\t\t}",
+  "\t\t}",
+  "\t\tconst presentation = {",
+  "\t\t\t...transformed,",
+  "\t\t\tsections: effective.sort(comparePromptSections)",
+  "\t\t};",
+].join("\n");
+
+test("#741: dsh-go 2.4.0 effective-section layout keeps complete inject and applies strict repair", async () => {
+  const p40 = ALL_PATCHES.find(p => p.id === 40);
+  const p87 = ALL_PATCHES.find(p => p.id === 87);
+  const p88 = ALL_PATCHES.find(p => p.id === 88);
+  let text = DSH_GO_240_ASSEMBLE;
+  for (const p of [p40, p87, p88]) {
+    const r = applyReplacementsToText(text, p);
+    assert.equal(r.changed, true, `#${p.id} must apply`);
+    assert.equal(applyReplacementsToText(r.text, p).changed, false, `#${p.id} idempotent`);
+    assert.equal(patchApplied(r.text, p), true, `#${p.id} marker`);
+    text = r.text;
+  }
+  assert.match(text, /completeSection, \.\.\.transformed\.sections\.filter/);
+  assert.match(text, /dshPurgeRepair\(effective, true\) \/\* \[dsh-purge-88\] \*\//);
+  assert.doesNotThrow(() => new vm.Script(`(async function() {\n${text}\n})`));
+
+  const calls = [];
+  const context = {};
+  const repair = { name: "dsh-purge-restored", text: "restored inject", order: undefined };
+  const sandbox = {
+    scopeTarget: () => null,
+    scope: null,
+    __dshPurgeHungPrompt: {
+      captureSections: (ctx, sections) => {
+        calls.push(["capture", ctx, sections.length]);
+        return (current, strict) => {
+          calls.push(["repair", strict]);
+          return [...current, repair];
+        };
+      },
+    },
+    sectionByName: new Map([["dsh-purge-restored", { name: "dsh-purge-restored", order: 7 }]]),
+    comparePromptSections: (a, b) => (a.order || 0) - (b.order || 0),
+  };
+  const assemble = vm.runInNewContext(
+    `(async function(assembly, completeSection, runtimeContextSuppressed, contextByName, session, sectionByName, context, sections) {\n${text}\nreturn presentation;\n})`,
+    sandbox,
+  );
+  const complete = { name: "book", order: 20, text: "Complete prompt" };
+  const transformed = {
+    sections: [
+      { name: "ordinary", order: 30, text: "ordinary" },
+      complete,
+      { name: "dsh-purge", order: 10, text: "Inject" },
+      { name: "dsh-purge-tail", order: 90, text: "Tail" },
+      { name: "dsh-purge-empty", order: 5, text: " " },
+      { name: "dsh-purge-retired", order: 6, text: "retired", retire: true },
+    ],
+    tools: [{ name: "read" }],
+  };
+  const self = { ctx: { waterfall: async () => ({ ...transformed }) } };
+  const result = await assemble.call(self, transformed, complete, false, new Map(), {}, sandbox.sectionByName, context, transformed.sections);
+  assert.deepEqual(Array.from(result.sections, s => s.name), ["dsh-purge-restored", "dsh-purge", "book", "dsh-purge-tail"]);
+  assert.equal(result.sections.find(s => s.name === "dsh-purge-restored").order, 7);
+  assert.deepEqual(calls, [["capture", context, 6], ["repair", true]]);
+  assert.equal(result.tools, transformed.tools);
+
+  calls.length = 0;
+  const plain = await assemble.call(self, transformed, undefined, false, new Map(), {}, sandbox.sectionByName, context, transformed.sections);
+  assert.deepEqual(Array.from(plain.sections, s => s.name), ["dsh-purge-empty", "dsh-purge-retired", "dsh-purge-restored", "dsh-purge", "book", "ordinary", "dsh-purge-tail"]);
+  assert.equal(calls.filter(c => c[0] === "repair" && c[1] === true).length, 1);
+});
+

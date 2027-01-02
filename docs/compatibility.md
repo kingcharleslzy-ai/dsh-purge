@@ -122,6 +122,8 @@ Purge Community 正式维护 dsh-go 的 DSH 面板接入。[安装、更新与�
 | SSH 连接 DSH Web 0.3.0-rc.5 | 从 dsh-go 进入远端 Web 面板，读取版本、状态、会话和预设。切回手机后核对本机版本及白名单。[另一次隔离连接](https://github.com/kingcharleslzy-ai/dsh-purge/issues/621)验证了远端白名单保存和切回本机。远端宿主补丁写入未验收。 |
 | APK 内核文件 | 在隔离的 macOS 目录解出随包内核，应用再还原，20,467 个原始文件逐个核对摘要。此项验证文件恢复，Android 交互另测。 |
 
+**dsh-go 2.4.0（内置 runtime `r17-dsh0.3.0-rc.2-node24.22.3-ubuntu24.04.5-2bc66a5cfd92`）**　其 DSH 内核仍为 0.3.0-rc.2，但 dsh-go 的 `dsh-system-prompt` 补丁改写了 `completeSection` 与 section 排序布局。已按 dsh-go v2.4.0 的固定补丁摘要重建该文件（`dsh-system-prompt/lib/index.js` sha256 `520f2357…521c`），为 #40/#87/#88 增加新布局锚点与回归测试（[issue #741](https://github.com/kingcharleslzy-ai/dsh-purge/issues/741)）；尚未在实体设备或发行 APK 上重跑本机/SSH 面板、安装与更新流程。
+
 dsh-go 2.3.3 [拒绝重复导入同名本地包](https://github.com/ccch1mneyyy/dsh-Go/blob/v2.3.3/app/lib/state/plugins/plugin_install_queue.dart#L317-L336)。更新和回滚期间可能暂时回到会话首页，等操作结束后重启目标引擎再核对加载版本。实体手机、手机市场安装、其他引擎和模型实际回复尚未验证。
 
 **后续维护**　保留 `npm test` 内的 [dsh-go 宿主回归](../test/dsh-go-host-anchors.test.mjs) 和 [面板双入口回归](../packages/purge-panel/test/settings-entries-browser.mjs)。Linux 检查窄屏 Web 的首次确认、预设保存和重启提示。涉及宿主布局、面板加载、安装或更新的更改，还需在隔离的发行 APK 上复核受影响的本机与 SSH 流程，记录 App 及两端内核版本。浏览器模拟不代替 APK 验收。
